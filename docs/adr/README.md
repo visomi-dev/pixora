@@ -8,6 +8,7 @@
 | [0004 · Layout wrapper over a swappable engine](0004-layout-wrapper.md)      | Proposed |
 | [0005 · Optional 3D through @pixi/3d](0005-optional-3d.md)                   | Proposed |
 | [0006 · Events, input, and assets carried over](0006-events-input-assets.md) | Proposed |
+| [0007 · Dependency injection](0007-dependency-injection.md)                  | Proposed |
 
 ## Legacy decisions
 
@@ -24,3 +25,5 @@
 | [0009 · Declarative runtime](../legacy/adr/0009-declarative-runtime.md)                 | Superseded | [0002](0002-game-objects.md) uses explicit object composition. [0001](0001-reactive-core.md) schedules property writes.             |
 | [0010 · Unified Pixora API](../legacy/adr/0010-unified-pixora-api.md)                   | Superseded | [0003](0003-app-scenes-lifecycle.md) defines app creation and [0002](0002-game-objects.md) covers object construction.              |
 | [0011 · Gameplay subtree boundaries](../legacy/adr/0011-gameplay-subtree-boundaries.md) | Superseded | [0002](0002-game-objects.md) and [0003](0003-app-scenes-lifecycle.md) make HUD and gameplay ordinary scoped objects within a scene. |
+
+[ADR 0007](0007-dependency-injection.md) replaces the [legacy service registry](../legacy/specs/services.md) with app and scene injectors.

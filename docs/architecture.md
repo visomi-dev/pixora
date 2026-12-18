@@ -6,23 +6,26 @@ PixiJS owns rendering, GPU resources, the display tree, and hit testing. Pixora 
 
 Each row lists direct dependencies. The app wires the modules together through their public contracts and supplies the clock to tweens and the viewport bounds to layout.
 
-| Module                    | Responsibility                                                                       | Allowed dependencies                                                                     |
-| ------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| Reactive core             | Signals, disposal scopes, and the queue for frame-bound writes                       | `@preact/signals-core`                                                                   |
-| Objects                   | Display object ownership, child composition, property bindings, and optional updates | Reactive core, `pixi.js`                                                                 |
-| Input and events          | Device state and typed event dispatch                                                | Reactive core, browser APIs, `pixi.js` for pointer integration                           |
-| Assets and tweens         | Keyed loading and interpolation                                                      | Reactive core, PixiJS Assets for loading                                                 |
-| Layout and UI             | Layout roots and slots, adapters, and 2D UI objects                                  | Reactive core, objects, `pixi.js`, selected layout engine packages inside their adapters |
-| App, viewport, and scenes | Renderer, logical viewport, ticker phases, scene transitions, and overlays           | All preceding modules, `pixi.js`                                                         |
-| `pixora/3d`               | Experimental wrappers for 3D views and objects                                       | Reactive core, objects, app integration hooks, `pixi.js`, `@pixi/3d`                     |
+| Module                    | Responsibility                                                                     | Allowed dependencies                                                                     |
+| ------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Reactive core             | Signals, disposal scopes, and the queue for frame-bound writes                     | `@preact/signals-core`                                                                   |
+| Dependency injection      | Provider registration, injector hierarchy, and synchronous construction context    | Reactive core, `injection-js`                                                            |
+| Objects                   | Display ownership, signal inputs, child composition, bindings, and lifecycle hooks | Reactive core, dependency injection, `pixi.js`                                           |
+| Input and events          | Device state and typed event dispatch                                              | Reactive core, browser APIs, `pixi.js` for pointer integration                           |
+| Assets and tweens         | Keyed loading and interpolation                                                    | Reactive core, PixiJS Assets for loading                                                 |
+| Layout and UI             | Layout roots and slots, adapters, and 2D UI objects                                | Reactive core, objects, `pixi.js`, selected layout engine packages inside their adapters |
+| App, viewport, and scenes | Renderer, logical viewport, ticker phases, scene transitions, and overlays         | All preceding modules, `pixi.js`                                                         |
+| `pixora/3d`               | Experimental wrappers for 3D views and objects                                     | Reactive core, objects, app integration hooks, `pixi.js`, `@pixi/3d`                     |
 
 The optional 3D entry depends on the core. The core entry and its declarations have zero imports or re-exports from the 3D entry or `@pixi/3d`.
 
 ## Ownership and disposal
 
-The app owns renderer and ticker resources, long-lived services, and the scene stack. Each scene is a game object with its own scope. Each game object owns its display object, its children, and a scope. Put each binding, listener, subscription, tween, or other disposable in the scope that matches its lifetime.
+The app owns the renderer, ticker, app injector, and scene stack. The app injector provides the ticker, viewport, input, assets, event bus, and scene manager. Each scene has a child injector for its services. Pixora constructs objects inside their scene's injection context. See [ADR 0007](adr/0007-dependency-injection.md).
 
-On scene exit, remove it from input and updates, dispose its scopes and children, then detach and destroy its display objects. Scope disposal is idempotent and cancels queued writes. Async work checks its scope before publishing results. An object releases asset references when disposed. The asset registry controls the lifetime of shared textures.
+Each game object owns its display object, children, and disposal scope. Its declared inputs and state signals drive display bindings. Put bindings, listeners, subscriptions, and tweens in the scope that matches their lifetime. See [ADR 0002](adr/0002-game-objects.md).
+
+On scene exit, stop input and updates. Dispose its objects, then release scene services and the injector. Scope disposal is idempotent and cancels queued writes. Async work checks its scope before publishing results. Objects release asset references on disposal. The asset registry controls the lifetime of shared textures.
 
 ## Frame order
 
@@ -33,3 +36,5 @@ On scene exit, remove it from input and updates, dispose its scopes and children
 5. **Render.** PixiJS renders the resulting stage.
 
 The app runs these phases before PixiJS renders. Scene changes requested during a frame take effect between frames.
+
+The example shooter exercises these phases with playable scenes and a pause overlay. Its menus and HUD are the layout and visual acceptance fixtures. See the [product requirements](prd.md#reference-game).

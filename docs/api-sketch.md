@@ -1,43 +1,61 @@
 # API sketch
 
-**Design sketch only. This API is proposed and is not implemented.**
+This sketch shows the proposed API for the player ship in the example shooter.
 
-The play scene binds a square's position to a signal. Pressing Right updates the signal. Pressing Escape enters the menu and disposes the play scene, including its two keyboard listeners and the square's binding.
+The scene passes a signal for `x` and a plain value for the required `speed` input. The ship owns its vertical position and health. The app applies `x`, `y`, and `visible` to the ship's display object in the frame's binding flush.
 
 ```ts
 import { Graphics } from 'pixi.js';
-import { createApp, GameObject, Scene, signal } from 'pixora';
+import { computed, createApp, effect, EventBus, GameObject, inject, input, Input, Scene, signal } from 'pixora';
 
-type ScenePayloads = {
-  menu: undefined;
-  play: { startX: number };
+type PlayEvents = {
+  'ship-lost': undefined;
 };
 
-const app = await createApp<ScenePayloads>({ mount: document.body });
+class Player extends GameObject {
+  private readonly controls = inject(Input);
+  private readonly events = inject<EventBus<PlayEvents>>(EventBus);
 
-app.scenes.register('menu', () => new Scene());
-app.scenes.register('play', ({ startX }) => {
-  const scene = new Scene();
-  const x = signal(startX);
-  const player = new GameObject(new Graphics().rect(0, 0, 24, 24).fill(0x55bbff));
+  readonly x = input(0);
+  readonly speed = input.required<number>();
+  readonly y = signal(100);
+  readonly hp = signal(3);
+  readonly alive = computed(() => this.hp.value > 0);
+  readonly visible = computed(() => this.alive.value);
 
-  player.bind('x', x);
-  player.bind('y', 100);
-  scene.add(player);
+  constructor() {
+    super(new Graphics().moveTo(0, -12).lineTo(10, 10).lineTo(-10, 10).closePath().fill(0x55bbff));
+  }
 
-  scene.scope.own(
-    app.input.keyboard.onDown('ArrowRight', () => {
-      x.value += 12;
-    }),
-  );
-  scene.scope.own(
-    app.input.keyboard.onDown('Escape', () => {
-      void app.scenes.goTo('menu');
-    }),
-  );
+  onUpdate(dt: number): void {
+    if (this.alive.value && this.controls.keyboard.isHeld('ArrowUp').value) {
+      this.y.value -= (this.speed.value * dt) / 1000;
+    }
+  }
 
-  return scene;
-});
+  takeHit(): void {
+    this.hp.value = Math.max(0, this.hp.value - 1);
+  }
 
-await app.scenes.goTo('play', { startX: 40 });
+  readonly publishLossEffect = effect(() => {
+    if (!this.alive.value) {
+      this.events.emit('ship-lost', undefined);
+    }
+  });
+}
+
+const playerX = signal(40);
+
+class Play extends Scene {
+  onInit(): void {
+    this.add(Player, { inputs: { x: playerX, speed: 180 } });
+  }
+}
+
+const app = await createApp<{ play: undefined }>({ mount: document.body });
+app.scenes.register('play', () => new Play());
+await app.scenes.goTo('play');
+playerX.value = 64;
 ```
+
+`scene.add` constructs the ship in the scene's [injection context](adr/0007-dependency-injection.md). `inject()`, `input()`, and the scoped `effect()` throw if called outside the object's construction context. Inputs are readable in `onInit` and later. On scene exit, the ship's scope disposes the effect and bindings. A game object can register other cleanup with `this.scope.onDestroy(cleanup)`. See [ADR 0002](adr/0002-game-objects.md) for the lifecycle.

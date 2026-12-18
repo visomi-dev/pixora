@@ -4,17 +4,23 @@ Pixora is a TypeScript framework for building web games on PixiJS 8.23 or later 
 
 ## Audience
 
-Michael's own games come first. Catfé Express, a café time-management game, is the first design reference. Its gameplay scene, HUD, and pause overlay are practical tests of the model. Other TypeScript game developers are the next audience. [Legacy product requirements](legacy/prd.md)
+Pixora first serves Michael's games. It also serves TypeScript developers building web games. [Legacy product requirements](legacy/prd.md)
 
 ## MVP scope
 
 - Start a PixiJS app and expose a logical viewport that responds to resize.
 - Build scenes from game objects and ordinary PixiJS display objects. Give each scene and game object a clear lifetime.
-- Bind object properties to signals. Run gameplay updates and tweens on the app ticker.
+- Declare object inputs and state with signals. Apply display changes on the app ticker alongside gameplay updates and tweens.
+- Inject shared and scene-scoped services into game objects.
 - Switch scenes with typed payloads and stack overlays for menus such as pause.
 - Port typed events, keyboard input, touch gestures, a virtual gamepad, device motion, and a keyed asset registry.
 - Position menus, HUDs, and overlays with an opt-in 2D layout API. Start with anchors and stacks, pending the [layout decision](adr/0004-layout-wrapper.md).
-- Demonstrate a playable 2D scene with input-driven movement, a HUD that follows viewport resize, and a scene exit that releases its listeners and bindings.
+
+## Reference game
+
+The example shooter is a simple, original game in the fixed-shooter genre. VIS-255 will choose its working title. It will have its own name, characters, and art.
+
+The example shooter demonstrates every 2D MVP feature. It uses class-based game objects, signal inputs and state, dependency injection, and scene transitions with a pause overlay. It shows keyboard and touch input, an on-screen virtual gamepad, and device motion where supported. It uses typed events, keyed assets, and tweens. Its menus and HUD are the layout and visual acceptance fixtures. Resize the viewport to check placement. Exit gameplay to check that scene listeners and bindings are released. See [ADR 0004](adr/0004-layout-wrapper.md).
 
 ## Non-goals
 

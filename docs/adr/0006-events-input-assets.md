@@ -10,7 +10,7 @@ The legacy library shipped device input, typed events, tweens, keyed assets, and
 
 ## Decision
 
-Port the behavior of these modules and adapt their APIs to object and scene scopes.
+Port the behavior of these modules and adapt their APIs to object and scene scopes. Provide input, the event bus, assets, the viewport, and the ticker through the app injector. Game objects resolve them through their scene injector and register their own cleanup in their object scopes. See [ADR 0007](0007-dependency-injection.md).
 
 | Legacy module   | Target behavior                                                                                                                                                       |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

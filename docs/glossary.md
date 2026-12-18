@@ -1,20 +1,26 @@
 # Glossary
 
-| Term                  | Meaning                                                                                                                      |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Signal                | A value that tracks who reads it. A write to its `.value` can invalidate computed values and trigger effects.                |
-| Computed              | A read-only signal derived from other signals. It caches its result until a dependency changes.                              |
-| Effect                | Work that runs when its tracked signals change. It can return cleanup and should belong to a scope.                          |
-| Batch                 | A group of signal writes whose dependent effects run after the group completes.                                              |
-| Untracked read        | A signal read that does not register a reactive dependency.                                                                  |
-| Scope                 | The lifetime of owned cleanup work such as listeners, bindings, tweens, and child scopes. Disposing it releases that work.   |
-| Game object           | A wrapper around a PixiJS display object or 3D node. It owns children and a scope and may update each frame.                 |
-| Binding               | A connection from a value or signal to a game object property. Pixora applies bound writes during the frame's effects flush. |
-| Scene                 | A root game object for a screen or game mode. The app controls when it enters and exits.                                     |
-| Overlay               | A scene stacked above the active scene. A modal overlay pauses updates below it and gets input focus.                        |
-| Viewport              | The logical drawing area used to size and anchor 2D layout roots.                                                            |
-| Layout slot           | The rectangle a layout root or parent allocates to an item. A wrapper container positions that item.                         |
-| Intrinsic size        | The size content asks for when its parent has yet to assign a slot.                                                          |
-| Layout engine adapter | The contract that translates Pixora layout options and measurements into parent-local rectangles.                            |
-| View3D                | A 2D PixiJS display object that renders its own 3D tree through its own camera.                                              |
-| Ticker                | The PixiJS frame clock that drives input, updates, queued writes, layout, and rendering.                                     |
+| Term                  | Meaning                                                                                                                       |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Signal                | A value that tracks who reads it. A write to its `.value` can invalidate computed values and trigger effects.                 |
+| Input                 | A read-only signal field declared with `input()`. The creator can supply a plain value or a signal.                           |
+| Computed              | A read-only signal derived from other signals. It caches its result until a dependency changes.                               |
+| Effect                | Work that runs when its tracked signals change. It can return cleanup and should belong to a scope.                           |
+| Batch                 | A group of signal writes whose dependent effects run after the group completes.                                               |
+| Untracked read        | A signal read that does not register a reactive dependency.                                                                   |
+| Injector              | Resolves service and configuration tokens from its providers or its parent.                                                   |
+| Injection context     | The synchronous call stack in which `inject()` can resolve a token. Pixora opens it during construction.                      |
+| Scope                 | Owns cleanup work for listeners, bindings, tweens, and child scopes. An object can register work with `scope.onDestroy()`.    |
+| DestroyRef            | An injectable handle for registering service cleanup with the app or scene scope through `onDestroy(cleanup)`.                |
+| Game object           | A wrapper around a PixiJS display object or 3D node. It owns children and a scope and may update each frame.                  |
+| Binding               | A connection from a game object's signal field to a display property. Pixora applies writes during the frame's effects flush. |
+| Lifecycle hooks       | Optional object methods that Pixora calls after input setup, during active frames, or before disposal.                        |
+| Scene                 | A root game object for a screen or game mode. The app controls when it enters and exits.                                      |
+| Overlay               | A scene stacked above the active scene. A modal overlay pauses updates below it and gets input focus.                         |
+| Example shooter       | The original fixed-shooter reference game. Its menus and HUD serve as layout and visual acceptance fixtures.                  |
+| Viewport              | The logical drawing area used to size and anchor 2D layout roots.                                                             |
+| Layout slot           | The rectangle a layout root or parent allocates to an item. A wrapper container positions that item.                          |
+| Intrinsic size        | The size content asks for when its parent has yet to assign a slot.                                                           |
+| Layout engine adapter | The contract that translates Pixora layout options and measurements into parent-local rectangles.                             |
+| View3D                | A 2D PixiJS display object that renders its own 3D tree through its own camera.                                               |
+| Ticker                | The PixiJS frame clock that drives input, updates, queued writes, layout, and rendering.                                      |

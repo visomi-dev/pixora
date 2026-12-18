@@ -11,13 +11,13 @@ Pixora needs predictable placement for HUDs, menus, and overlays. Michael ran in
 The history records two regressions.
 
 - `c4f8c64` restored per-item flex offsets and cross-axis alignment in `flex-engine.ts`. At `128ec10`, `applyTransforms` in that file still has no transform writes. Computing a rectangle and placing the displayed object need separate checks. [Flex placement patch](https://github.com/visomi-dev/pixora/commit/c4f8c641581d293f667ec8197a44d00d470a76ca)
-- `c3754bc` preserved viewport dimensions at the root and changed recursion to pass the parent's measured size at a local origin of `(0, 0)`. Previously it passed each child's own position and size as its available bounds. The same change also gave legacy flex a fallback when a container had no measured size. [Space Invaders layout patch](https://github.com/visomi-dev/pixora/commit/c3754bcc842b359bf653bffc0b35e5c6646b8fb6)
+- `c3754bc` preserved viewport dimensions at the root and changed recursion to pass the parent's measured size at a local origin of `(0, 0)`. Previously it passed each child's own position and size as its available bounds. The same change also gave legacy flex a fallback when a container had no measured size. [Viewport bounds patch](https://github.com/visomi-dev/pixora/commit/c3754bcc842b359bf653bffc0b35e5c6646b8fb6)
 
 The remaining risks below come from reading the old paths or from the proposed integration. They are hypotheses about what Michael encountered.
 
 ## Decision
 
-Adopt the wrapper. Start with one small built-in 2D adapter for anchors and stacks. Keep the old flex engine as a port candidate. Extract its arithmetic into an adapter only if Catfé Express needs flex features and the port passes the same placement tests.
+Adopt the wrapper. Start with one small built-in 2D adapter for anchors and stacks. Keep the old flex engine as a port candidate. Port its arithmetic if the example shooter needs flex features and the port passes the same placement tests.
 
 ### Public layout API
 
@@ -74,12 +74,12 @@ The app runs this phase once per frame after updates and binding writes, before 
 
 Games use one layout API across engine choices. Pixora owns coordinate conversion, display writes, and regression tests. The wrapper adds scene graph nodes for opted-in objects. The first adapter covers common HUDs and menus. A flex port adds maintenance only if adopted.
 
-Run shared rectangle goldens and visual fixtures on every candidate adapter. Use a resized menu and HUD, nested padded containers, scaled and anchored objects, and delayed text and textures. Keep a regression fixture for the viewport bounds and flex placement bugs.
+Use the example shooter's menus and HUD as the layout and visual acceptance fixtures. Run shared rectangle goldens and visual fixtures on every candidate adapter. Check viewport resize, nested padded containers, scaled and anchored objects, and delayed text and textures. Keep a regression fixture for the viewport bounds and flex placement bugs.
 
 ### Open questions for Michael
 
-- Which Catfé Express HUD or menu should be the first acceptance fixture?
-- Is anchor and stack enough for that screen, or does it need a flex feature such as wrapping or distributed spacing?
+- Which screen of the example shooter should be the first fixture, the main menu, the pause menu, or the gameplay HUD?
+- Does that screen need wrapping or distributed spacing beyond anchors and stacks?
 - Should initial intrinsic sizing support constrained text wrapping and explicit loading placeholders, or can those wait for a screen that needs them?
-- Which HUDs need integer renderer-pixel snapping, and at which resolutions should visual acceptance run?
+- Does the example shooter's HUD need integer renderer-pixel snapping? At which resolutions should visual acceptance run?
 - Should game code choose among bundled adapters at launch, or should Pixora keep adapter selection internal until a second engine proves the contract?
