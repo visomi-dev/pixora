@@ -1,0 +1,21 @@
+set -eu
+
+export NX_DAEMON=false
+. "$(dirname "$0")/node.sh"
+
+zero=0000000000000000000000000000000000000000
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  # Deleting a remote ref does not publish code to validate.
+  if [ "$local_sha" = "$zero" ]; then
+    continue
+  fi
+
+  base=$remote_sha
+  if [ "$base" = "$zero" ]; then
+    base=$(git merge-base "$local_sha" origin/main)
+  fi
+
+  # Keep Git's ref list on stdin available for subsequent ref updates.
+  run_hook nx affected -t lint typecheck --base="$base" --head="$local_sha" --nxBail </dev/null
+done

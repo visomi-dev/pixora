@@ -1,3 +1,10 @@
+autoInstallPeers: true
 packages:
-  - 'apps/*'
-  - 'libs/*'
+  - libs/*
+allowBuilds:
+  nx: true
+  unrs-resolver: true
+  '@parcel/watcher': false
+  esbuild: true
+  lmdb: false
+  msgpackr-extract: false

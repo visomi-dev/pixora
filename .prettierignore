@@ -1,6 +1,10 @@
-# Add files here to ignore them from prettier formatting
 /dist
 /coverage
 /.nx/cache
 /.nx/workspace-data
-.angular
+/tmp
+pnpm-lock.yaml
+
+# Preserve the historical docs byte for byte while formatting the archive notice.
+/docs/legacy/*
+!/docs/legacy/README.md
