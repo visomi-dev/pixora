@@ -1,62 +1,64 @@
 import { configs as nxConfigs } from '@nx/eslint-plugin';
+import stylistic from '@stylistic/eslint-plugin';
+import * as tsParser from '@typescript-eslint/parser';
 import eslintConfigPrettier from 'eslint-config-prettier/flat';
 import { importX } from 'eslint-plugin-import-x';
-import tsParser from '@typescript-eslint/parser';
+import perfectionist from 'eslint-plugin-perfectionist';
 import eslintPluginUnicorn from 'eslint-plugin-unicorn';
 import globals from 'globals';
 
-const importXFiles = ['**/*.ts', '**/*.tsx', '**/*.cts', '**/*.mts', '**/*.js', '**/*.jsx', '**/*.cjs', '**/*.mjs'];
+import maxLogicalNesting from './tools/lint-rules/max-logical-nesting.mjs';
+import { scriptFiles, scriptLintConfig } from './tools/lint-rules/script-config.mjs';
+
+const workspacePlugin = {
+  rules: {
+    'max-logical-nesting': maxLogicalNesting,
+  },
+};
+
+const functionOrClassDeclaration = {
+  selector:
+    ':matches(FunctionDeclaration, ClassDeclaration, ExportNamedDeclaration[declaration.type=/^(FunctionDeclaration|ClassDeclaration)$/], ExportDefaultDeclaration[declaration.type=/^(FunctionDeclaration|ClassDeclaration)$/])',
+};
+const awaitedStatement = { selector: 'ExpressionStatement[expression.type="AwaitExpression"]' };
+
+const propertyVisibility = ['private', 'protected', 'public'];
+
+export const statementPadding = [
+  'error',
+  { blankLine: 'always', prev: ['const', 'let', 'var'], next: '*' },
+  { blankLine: 'any', prev: ['const', 'let', 'var'], next: ['const', 'let', 'var'] },
+  // Separate the import block from code without splitting imports or their attached comments.
+  { blankLine: 'always', prev: 'import', next: '*' },
+  { blankLine: 'any', prev: 'import', next: 'import' },
+  { blankLine: 'always', prev: 'export', next: 'expression' },
+  { blankLine: 'always', prev: '*', next: functionOrClassDeclaration },
+  { blankLine: 'always', prev: '*', next: awaitedStatement },
+  { blankLine: 'always', prev: awaitedStatement, next: '*' },
+  { blankLine: 'always', prev: '*', next: ['return', 'throw'] },
+  { blankLine: 'always', prev: '*', next: 'if' },
+  { blankLine: 'always', prev: 'if', next: '*' },
+  { blankLine: 'always', prev: '*', next: 'try' },
+];
 
 export default [
   ...nxConfigs['flat/base'],
   ...nxConfigs['flat/typescript'],
   ...nxConfigs['flat/javascript'],
   eslintConfigPrettier,
-
   {
     ...importX.flatConfigs.recommended,
-    files: importXFiles,
+    files: scriptFiles,
   },
   {
     ...importX.flatConfigs.typescript,
-    files: importXFiles,
+    files: scriptFiles,
   },
-
   {
-    ignores: [
-      '**/dist',
-      '**/vite.config.*.timestamp*',
-      '**/vitest.config.*.timestamp*',
-      '**/node_modules',
-      '**/legacy',
-      '**/examples',
-      'apps/docs/.astro/',
-      'apps/docs/public/',
-      'apps/docs/static/docs/api/generated/',
-    ],
+    ignores: ['**/dist', '**/tmp', '**/vitest.config.*.timestamp*', '**/node_modules'],
   },
-
   {
-    files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx'],
-    rules: {
-      '@nx/enforce-module-boundaries': [
-        'error',
-        {
-          enforceBuildableLibDependency: true,
-          allow: ['^.*/eslint(\\.base)?\\.config\\.[cm]?[jt]s$'],
-          depConstraints: [
-            {
-              sourceTag: '*',
-              onlyDependOnLibsWithTags: ['*'],
-            },
-          ],
-        },
-      ],
-    },
-  },
-
-  {
-    files: importXFiles,
+    files: scriptFiles,
     languageOptions: {
       parser: tsParser,
       ecmaVersion: 'latest',
@@ -65,9 +67,57 @@ export default [
     },
     plugins: {
       unicorn: eslintPluginUnicorn,
+      perfectionist,
+      '@stylistic': stylistic,
+      workspace: workspacePlugin,
     },
     rules: {
       '@typescript-eslint/consistent-type-definitions': ['error', 'type'],
+      '@stylistic/lines-between-class-members': 'off',
+      'perfectionist/sort-classes': [
+        'error',
+        {
+          // Group properties by visibility, then role; initialization dependencies still take precedence.
+          type: 'unsorted',
+          // Keep fields compact within groups and separate behavioral members.
+          newlinesBetween: 1,
+          newlinesInside: 0,
+          newlinesBetweenOverloadSignatures: 0,
+          groups: [
+            'index-signature',
+            ...propertyVisibility.map((visibility) => `${visibility}-static-property`),
+            { group: 'static-block', newlinesInside: 1 },
+            ...propertyVisibility.flatMap((visibility) => [
+              `${visibility}-readonly-property`,
+              `${visibility}-property`,
+            ]),
+            'constructor',
+            {
+              group: ['public-get-method', 'public-set-method', 'public-method', 'public-function-property'],
+              newlinesInside: 1,
+            },
+            {
+              group: [
+                'protected-get-method',
+                'protected-set-method',
+                'protected-method',
+                'protected-function-property',
+              ],
+              newlinesInside: 1,
+            },
+            {
+              group: ['private-get-method', 'private-set-method', 'private-method', 'private-function-property'],
+              newlinesInside: 1,
+            },
+            'unknown',
+          ],
+          customGroups: propertyVisibility.map((visibility) => ({
+            groupName: `${visibility}-static-property`,
+            selector: 'property',
+            modifiers: [visibility, 'static'],
+          })),
+        },
+      ],
       '@typescript-eslint/no-unused-vars': [
         'error',
         {
@@ -81,11 +131,27 @@ export default [
         },
       ],
       '@typescript-eslint/no-non-null-assertion': 'off',
-
       'import-x/order': ['error', { 'newlines-between': 'always' }],
-      'import-x/no-named-as-default': ['off'],
-      'import-x/no-unresolved': ['error', { ignore: ['pixora'] }],
-
+      'import-x/no-named-as-default': 'off',
+      'import-x/no-duplicates': 'error',
+      'import-x/no-unresolved': 'off',
+      'import-x/extensions': [
+        'error',
+        'never',
+        {
+          checkTypeImports: true,
+          ignorePackages: true,
+          pattern: {
+            js: 'always',
+            json: 'always',
+            mjs: 'always',
+            cjs: 'always',
+            mts: 'always',
+            cts: 'always',
+          },
+          fix: true,
+        },
+      ],
       'unicorn/filename-case': [
         'error',
         {
@@ -93,6 +159,57 @@ export default [
         },
       ],
       'unicorn/no-null': 'off',
+      curly: ['error', 'all'],
+      'no-nested-ternary': 'error',
+      'no-else-return': ['error', { allowElseIf: false }],
+      'no-lonely-if': 'error',
+      'object-shorthand': 'error',
+      eqeqeq: ['error', 'smart'],
+      'no-useless-return': 'error',
+      'unicorn/no-negated-condition': 'error',
+      'max-depth': ['error', 3],
+      'unicorn/no-negated-array-predicate': 'error',
+      'unicorn/no-unreadable-array-destructuring': 'error',
+      'unicorn/prefer-else-if': 'error',
+      'unicorn/prefer-string-replace-all': 'error',
+      'unicorn/prefer-spread': 'error',
+      'unicorn/prefer-at': 'error',
+      'no-implicit-coercion': 'error',
+      'prefer-arrow-callback': 'error',
+      '@typescript-eslint/consistent-type-imports': ['error', { fixStyle: 'inline-type-imports' }],
+      '@typescript-eslint/method-signature-style': 'error',
+      '@typescript-eslint/array-type': 'error',
+      '@typescript-eslint/consistent-indexed-object-style': 'error',
+      'unicorn/prefer-early-return': 'error',
+      complexity: ['error', 15],
+      'max-params': ['error', 5],
+      'prefer-template': 'error',
+      'unicorn/consistent-function-scoping': 'error',
+      '@typescript-eslint/no-shadow': 'error',
+      'workspace/max-logical-nesting': 'error',
+      '@stylistic/max-len': [
+        'error',
+        {
+          code: 120,
+          tabWidth: 2,
+          ignoreUrls: true,
+          ignoreStrings: true,
+          ignoreTemplateLiterals: true,
+          ignoreRegExpLiterals: true,
+        },
+      ],
+      'max-lines': ['error', { max: 500, skipBlankLines: true, skipComments: true }],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'AwaitExpression:not(VariableDeclarator > AwaitExpression.init):not(ExpressionStatement > AwaitExpression.expression)',
+          message: 'Assign the awaited result to a variable before using it in another expression.',
+        },
+      ],
+      'padding-line-between-statements': 'off',
+      '@stylistic/padding-line-between-statements': statementPadding,
     },
   },
+  ...scriptLintConfig(import.meta.dirname),
 ];

@@ -2,24 +2,27 @@
   "name": "pixora",
   "version": "0.7.0",
   "type": "module",
+  "license": "MIT",
+  "sideEffects": false,
   "repository": {
     "type": "git",
     "url": "https://github.com/visomi-dev/pixora"
   },
-  "homepage": "https://visomi-dev.github.io/pixora/",
+  "files": [
+    "index.js",
+    "index.js.map",
+    "index.d.ts"
+  ],
   "exports": {
     ".": {
       "types": "./index.d.ts",
       "import": "./index.js"
     }
   },
-  "main": "./index.js",
-  "types": "./index.d.ts",
-  "dependencies": {
-    "pixi.js": "^8.17.0",
-    "@pixi/devtools": "^2.0.1"
+  "peerDependencies": {
+    "pixi.js": "^8.23.0"
   },
   "devDependencies": {
-    "@pixi/devtools": "^2.0.1"
+    "pixi.js": "^8.23.0"
   }
 }

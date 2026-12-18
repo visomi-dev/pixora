@@ -1,29 +1,29 @@
 {
-  "name": "pixora",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "pixora",
   "sourceRoot": "libs/pixora/src",
   "projectType": "library",
-  "release": {
-    "version": {
-      "manifestRootsToUpdate": ["dist/{projectRoot}"],
-      "currentVersionResolver": "git-tag",
-      "fallbackCurrentVersionResolver": "disk"
-    }
-  },
-  "tags": [],
+  "tags": ["scope:pixora", "type:lib"],
   "targets": {
-    "generate-llmstxt": {
-      "executor": "nx:run-commands",
-      "options": {
-        "command": "node tools/scripts/generate-llmstxt.mjs"
-      }
+    "test": {
+      "inputs": [
+        "default",
+        "{workspaceRoot}/vitest.config.mts",
+        "{workspaceRoot}/eslint.config.mjs",
+        "{workspaceRoot}/tools/lint-rules/**/*"
+      ]
     },
     "build": {
-      "dependsOn": ["generate-llmstxt"]
-    },
-    "nx-release-publish": {
+      "executor": "@nx/js:tsc",
+      "cache": true,
+      "inputs": ["production"],
+      "outputs": ["{options.outputPath}"],
       "options": {
-        "packageRoot": "dist/{projectRoot}"
+        "main": "libs/pixora/src/index.ts",
+        "rootDir": "libs/pixora/src",
+        "outputPath": "dist/libs/pixora",
+        "tsConfig": "libs/pixora/tsconfig.lib.json",
+        "assets": ["libs/pixora/README.md"]
       }
     }
   }
