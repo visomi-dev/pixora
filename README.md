@@ -3,6 +3,7 @@
 Pixora is a TypeScript library for building web games with [PixiJS v8](https://pixijs.com/) (8.23.0 or later within v8). The API is being rebuilt around signals and game objects.
 
 The workspace currently contains the library scaffold, a version export, and development tooling. The game framework is still to come.
+See the [design documentation](docs/) for the signals and game objects model.
 
 ## Development
 
