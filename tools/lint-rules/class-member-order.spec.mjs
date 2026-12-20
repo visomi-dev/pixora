@@ -21,19 +21,45 @@ test.each(['../../', '../../libs/pixora/'])('orders TypeScript class members fro
     rules: { [ruleId]: resolved.rules[ruleId] },
   };
   const source = `class Example {
+  readonly renderEffect = effect(() => this.total.value);
   constructor() {}
+  private readonly updateEffect = effect (() => this.total.value);
   readonly label = 'Pixora';
   private count = 0;
+  private readonly service = inject(Service);
+  readonly step = input(1);
+  readonly score = signal(this.service.start);
+  readonly total = computed(() => this.score.value + this.step.value);
+  readonly render = afterRenderEffect(() => {});
   private static readonly limit = 1;
+  private readonly syncEffect = effect(() => this.service.sync());
+  protected readonly cacheEffect = effect(() => this.total.value);
+  onUpdate() {}
 }`;
   const expected = `class Example {
   private static readonly limit = 1;
 
+  private readonly service = inject(Service);
+
   private count = 0;
 
   readonly label = 'Pixora';
+  readonly step = input(1);
+  readonly score = signal(this.service.start);
+  readonly total = computed(() => this.score.value + this.step.value);
+  readonly render = afterRenderEffect(() => {});
 
   constructor() {}
+
+  onUpdate() {}
+
+  private readonly updateEffect = effect (() => this.total.value);
+
+  private readonly syncEffect = effect(() => this.service.sync());
+
+  protected readonly cacheEffect = effect(() => this.total.value);
+
+  readonly renderEffect = effect(() => this.total.value);
 }`;
   const fixed = linter.verifyAndFix(source, config, { filename });
 
