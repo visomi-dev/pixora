@@ -19,11 +19,12 @@
 | Overlay               | A scene above the base scene. A modal pauses updates below it and gives the top scene exclusive input while preserving visibility. |
 | Example shooter       | Lantern Harbor, the playable fixed-shooter reference game.                                                                         |
 | Viewport              | The logical drawing area, with resize and fit modes and read-only size, scale, and orientation signals.                            |
+| Layout root           | An opt-in layout tree owned by a scene or container object. Its bounds come from the logical viewport or a supplied rectangle.     |
 | Layout slot           | The rectangle a layout root or parent allocates to an item. A wrapper container positions that item.                               |
 | Intrinsic size        | The size content asks for when its parent has yet to assign a slot.                                                                |
 | Layout engine adapter | The contract that translates Pixora layout options and measurements into parent-local rectangles.                                  |
 | View3D                | A 2D PixiJS display object that renders its own 3D tree through its own camera.                                                    |
-| Ticker                | The PixiJS frame clock that drives updates, binding flush, and rendering.                                                          |
+| Ticker                | The PixiJS frame clock that drives updates, binding flush, layout, and rendering.                                                  |
 | Event bus             | Dispatches typed transient messages to current subscribers. A scene can provide its own bus.                                       |
 | Input view            | A scene or app’s lazy keyboard, gesture, and motion services. The scene stack controls keyboard and gesture routing.               |
 | Input phase           | The part of a tick that publishes captured device and pointer events before game object updates.                                   |

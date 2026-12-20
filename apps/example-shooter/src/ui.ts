@@ -1,12 +1,12 @@
-import { Rectangle } from 'pixi.js';
+import type { TextStyleOptions } from 'pixi.js';
 import {
-  ContainerObject,
+  Button,
   type GameObject,
-  GraphicsObject,
-  injectPointer,
-  input,
+  Label,
+  type LayoutItem,
+  type LayoutItemOptions,
+  type LayoutRoot,
   type ReadonlySignal,
-  TextObject,
 } from 'pixora';
 
 import { FONT } from './settings';
@@ -18,82 +18,67 @@ export const AMBER = 0xffc97e;
 export const PANEL = 0x102635;
 export const LINE = 0x3a6270;
 
-type LabelOptions = {
-  text: string | ReadonlySignal<string>;
-  x: number;
-  y: number;
+type TextAppearance = {
   size?: number;
   color?: number;
   align?: 'left' | 'center' | 'right';
   face?: 'display' | 'body';
+  stroke?: TextStyleOptions['stroke'];
 };
 
-export function label(
-  parent: GameObject,
-  { text, x, y, size = 14, color = INK, align = 'left', face = 'display' }: LabelOptions,
-): TextObject {
-  const centered = align === 'center';
+export function textStyle({
+  size = 14,
+  color = INK,
+  align = 'left',
+  face = 'display',
+  stroke,
+}: TextAppearance = {}): TextStyleOptions {
   const heading = face === 'display';
-  const object = parent.add(TextObject, {
-    inputs: {
-      x,
-      y,
-      text,
-      style: {
-        fontFamily: heading ? FONT : 'system-ui',
-        fontSize: size,
-        fontWeight: heading ? '600' : 'normal',
-        letterSpacing: heading && size < 17 ? 1.15 : 0,
-        fill: color,
-        align,
-        lineHeight: size * 1.37,
-      },
-    },
-  });
 
-  object.display.anchor.set(centered ? 0.5 : Number(align === 'right'), 0.5);
-
-  return object;
+  return {
+    fontFamily: heading ? FONT : 'system-ui',
+    fontSize: size,
+    fontWeight: heading ? '600' : 'normal',
+    letterSpacing: heading && size < 17 ? 1.15 : 0,
+    fill: color,
+    align,
+    lineHeight: size * 1.37,
+    stroke,
+  };
 }
 
-export class Button extends ContainerObject {
-  private readonly pointer = injectPointer();
+export function addLabel(
+  parent: GameObject,
+  layout: LayoutRoot | LayoutItem,
+  { text, ...appearance }: TextAppearance & { text: string | ReadonlySignal<string> },
+  slot?: LayoutItemOptions,
+): void {
+  layout.add(parent.add(Label, { inputs: { text, style: textStyle(appearance) } }), slot);
+}
 
-  readonly width = input(320);
-  readonly height = input(52);
-  readonly caption = input.required<string>();
-  readonly action = input.required<() => void>();
-  readonly primary = input(false);
+export function addButton(
+  parent: GameObject,
+  layout: LayoutRoot | LayoutItem,
+  options: { label: string; onTap: () => void; primary?: boolean; width?: number; height?: number },
+  slot?: LayoutItemOptions,
+): void {
+  const { label, onTap, primary, width = 320, height = 52 } = options;
 
-  override onInit(): void {
-    this.display.cursor = 'pointer';
-    const width = this.width.value;
-    const height = this.height.value;
-
-    this.display.hitArea = new Rectangle(-width / 2, -height / 2, width, height);
-    this.display.interactiveChildren = false;
-    this.add(GraphicsObject, {
+  layout.add(
+    parent.add(Button, {
       inputs: {
-        draw: (g) => {
-          const primary = this.primary.value;
-          const hot = this.pointer.hovered.value || this.pointer.pressed.value;
-          const primaryFill = hot ? 0xbaf7e8 : MINT;
-          const secondaryFill = hot ? 0x244957 : PANEL;
-
-          g.roundRect(-width / 2, -height / 2, width, height, 9)
-            .fill(primary ? primaryFill : secondaryFill)
-            .stroke({ color: primary ? primaryFill : LINE, width: 1.25 });
-        },
+        label,
+        onTap,
+        width,
+        height,
+        radius: 9,
+        fill: primary ? MINT : PANEL,
+        hoverFill: primary ? 0xbaf7e8 : 0x244957,
+        pressedFill: primary ? 0x69ceb8 : 0x183b4b,
+        stroke: { color: primary ? MINT : LINE, width: 1.25 },
+        textStyle: textStyle({ size: height < 48 ? 11 : 15, color: primary ? 0x091e24 : INK }),
       },
-    });
-    label(this, {
-      text: this.caption,
-      x: 0,
-      y: 0,
-      size: this.height.value < 48 ? 11 : 15,
-      align: 'center',
-      color: this.primary.value ? 0x091e24 : INK,
-    });
-    this.pointer.onTap(() => this.action.value());
-  }
+    }),
+    slot,
+  );
 }

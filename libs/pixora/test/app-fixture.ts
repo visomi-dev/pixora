@@ -156,3 +156,21 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
+
+export function stubTextCanvas() {
+  vi.stubGlobal('CanvasRenderingContext2D', class TestCanvasContext {});
+
+  // Let Pixi run its real word-wrap algorithm with deterministic glyph widths in Node.
+  vi.stubGlobal(
+    'OffscreenCanvas',
+    class TestCanvas {
+      getContext() {
+        return {
+          measureText(text: string) {
+            return { width: text.length * 5, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 };
+          },
+        };
+      }
+    },
+  );
+}

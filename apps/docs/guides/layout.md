@@ -1,0 +1,31 @@
+---
+title: Layout and UI
+description: Place HUDs and menus with anchors, stacks, and reactive game objects.
+order: 9
+---
+
+## Lay out existing game objects
+
+Inject `Layout` in your scene or game object. Create a root on a scene or another container, then register existing direct children with `root.add(object, options)`. Use the returned item handle to register its children. A root defaults to the logical viewport. Supply `bounds: { x, y, width, height }` to use a logical rectangle in the host's local space.
+
+```ts include=layout
+
+```
+
+The panel's `50%` width comes from the root's content width. Its label and button take the panel's full content width after padding. The panel grows vertically with its children. Change `margin.value` to move the panel, or change `score.value` to update the label.
+
+## Choose how siblings are placed
+
+- Use the default anchor layout for HUD corners or centered overlays. Set each child's `anchor.x` and `anchor.y` to `start`, `center`, or `end`. An `offset` adds logical pixels after alignment.
+- Use `direction: 'row'` or `'column'` with a `gap` for a stack. Set `align` for the cross axis and `justify` for placement of the whole stack on its main axis. A child's cross-axis anchor overrides `align`. Offsets move items independently of stack spacing.
+- Use numbers for fixed sizes, `'intrinsic'` for measured content, and strings such as `'50%'` for a fraction of the immediate parent's content size. A percentage requires an explicit parent size on that axis. Padding can be one number or an object with individual edges.
+
+A `Panel` uses its allocated size to draw its rounded fill and stroke. A `Button` provides a caption, tap handler, and visual states driven by pointer input. A `Label` uses PixiJS text styles and wraps at its allocated width. For plain `TextObject` content, set `wordWrap: true` on its style to opt into width constraints.
+
+## Change layout at runtime
+
+Pass a signal for any top-level option or call `handle.update({ ... })` to replace selected options. Read `handle.rect` after layout for the most recent allocation in the parent's content coordinates. The root uses host-local coordinates. Call `handle.invalidate()` when custom display content changes its intrinsic size. Pixora observes text, font, texture, and graphics changes for registered items.
+
+Layout runs after binding writes and before render. Invalidations during layout take effect on a later frame. An item with a pending texture or font contributes zero intrinsic size while loading. Load web fonts through the scene's asset registry or register the faces with the document so Pixora can observe readiness.
+
+Layout positions a wrapper around each item. The object's authored position, rotation, pivot, and scale continue to affect the content in the slot. The allocation remains independent of the display width and height. Descendant slots use their parent's slot coordinates. Enable `snap: true` on an axis-aligned root to snap slot edges at renderer resolution. The game object and scene scopes release layout automatically. Call `detach()` to remove the layout while keeping the objects alive.

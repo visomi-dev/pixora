@@ -2,7 +2,7 @@ import { Assets, Container, DOMAdapter, Texture } from 'pixi.js';
 import { type App } from 'pixora';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 
-import { mountFixture, nextFrame, rootOf } from '../../../libs/pixora/test/app-fixture';
+import { mountFixture, nextFrame, rootOf, stubTextCanvas } from '../../../libs/pixora/test/app-fixture';
 import { createGame } from '../src/game';
 import { GameState } from '../src/game-state';
 import { type Screens } from '../src/navigation';
@@ -19,6 +19,7 @@ afterEach(() => {
 });
 
 async function openGame() {
+  stubTextCanvas();
   // Only the renderer and browser asset decoding need substitutes in Node.
   vi.spyOn(DOMAdapter.get(), 'getBaseUrl').mockReturnValue('http://example.test/');
   vi.spyOn(Assets.loader, 'load').mockImplementation(async (sources) =>

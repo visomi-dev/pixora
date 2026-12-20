@@ -5,6 +5,7 @@ import { DestroyRef } from '../di/destroy-ref';
 import { createInjector, InjectionToken, type Injector, type Provider } from '../di/injector';
 import { createEventBus, EventBus } from '../events/create-event-bus';
 import { createInputRuntime, createInputView, Input } from '../input/input-runtime';
+import { createLayoutRuntime, Layout } from '../layout/layout-runtime';
 import { ObjectWriteQueue } from '../objects/construction';
 import { FrameWriteQueue } from '../reactive/frame-write-queue';
 import { Scope } from '../reactive/scope';
@@ -111,6 +112,7 @@ function mountApp<Scenes extends object>(
   const root = pixi.stage.addChild(new Container());
   const { viewport, apply } = createViewport(mount, pixi, root, scope, design);
   const queue = new FrameWriteQueue();
+  const layout = createLayoutRuntime(pixi.stage, viewport, mount.ownerDocument, services, () => readResolution(mount));
   let closing = false;
   let inFrame = false;
   const isClosing = () => closing;
@@ -153,6 +155,7 @@ function mountApp<Scenes extends object>(
     { provide: Input, useValue: appInput.input },
     { provide: DestroyRef, useValue: services },
     { provide: Viewport, useValue: viewport },
+    { provide: Layout, useValue: layout.layout },
     { provide: AppTicker, useValue: pixi.ticker },
     { provide: SceneManager, useValue: scenes.manager },
     { provide: ObjectWriteQueue, useValue: queue },
@@ -170,7 +173,11 @@ function mountApp<Scenes extends object>(
     inFrame = true;
 
     try {
-      runFrameStep(apply);
+      let viewportChanged = false;
+
+      runFrameStep(() => {
+        viewportChanged = apply();
+      });
 
       if (closing) {
         return;
@@ -187,7 +194,10 @@ function mountApp<Scenes extends object>(
 
       runFrameStep(() => queue.flush());
 
-      // Layout will run here, after the binding writes and before rendering.
+      if (!closing) {
+        runFrameStep(() => layout.flush(viewportChanged));
+      }
+
       if (!closing && !pixi.canvas.hidden) {
         runFrameStep(() => pixi.render());
       }

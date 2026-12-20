@@ -2,7 +2,7 @@
 
 Pixora is a TypeScript library for building web games with [PixiJS v8](https://pixijs.com/) (8.23.0 or later within v8). The 1.0 alpha API is built around signals and game objects.
 
-Pixora provides signals, game objects, typed events, device input, scoped assets, signal tweens, and a browser app with scene transitions. See the [App and scenes example](libs/pixora/README.md#app-and-scenes) and the [design documentation](docs/).
+Pixora provides signals, game objects, typed events, device input, scoped assets, signal tweens, layout and UI objects, and a browser app with scene transitions. See the [App and scenes example](libs/pixora/README.md#app-and-scenes) and the [design documentation](docs/).
 
 See the [documentation site setup](apps/docs/) for the guides, API reference, and browser demo.
 
@@ -17,6 +17,10 @@ Use `inject<EventBus<MyEvents>>(EventBus)` for transient messages and `inject(In
 ## Assets and tweens
 
 Declare asset keys and bundles in the app manifest and load them through `inject(AssetRegistry)`. Use `tween` to animate a signal over active scene time. See [assets and tweens](libs/pixora/README.md#assets-and-tweens).
+
+## Layout and UI
+
+Inject `Layout` in a scene or game object to anchor and stack HUD or menu elements. Compose them with `Panel`, `Button`, and `Label`. See the [layout guide](apps/docs/guides/layout.md).
 
 ## Development
 

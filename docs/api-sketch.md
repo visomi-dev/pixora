@@ -135,3 +135,26 @@ await app.scenes.goTo('play');
 ```
 
 An already active loading screen can read `assets.progress.value` and `assets.status.value` while the incoming scene prepares. The scene retains its textures until its displays are destroyed on exit. The tween advances before the scene's `onUpdate`, pauses if a modal blocks the scene, and cancels when the scene is disposed.
+
+## Layout
+
+Inject `Layout` to place existing children. For example, a scene can anchor a button inside the logical viewport.
+
+```ts
+import { Button, inject, Layout, Scene } from 'pixora';
+
+class PlayHud extends Scene {
+  private readonly layout = inject(Layout);
+
+  override onInit(): void {
+    const root = this.layout.root(this, { snap: true });
+    const pause = this.add(Button, {
+      inputs: { label: 'Pause', onTap: () => console.log('Pause tapped') },
+    });
+
+    root.add(pause, { anchor: { x: 'end' }, offset: { x: -12, y: 12 } });
+  }
+}
+```
+
+Register an item's children through its handle and set `direction: 'row'` or `'column'` to stack them. Options can follow signals. `Panel` can supply padding and draw the allocated box, and `Label` wraps to a constrained width. See the [layout guide](../apps/docs/guides/layout.md).

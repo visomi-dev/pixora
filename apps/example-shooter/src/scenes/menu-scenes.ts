@@ -1,13 +1,18 @@
-import { computed, GraphicsObject, inject, Input, Scene, signal, tween } from 'pixora';
+import { computed, ContainerObject, GraphicsObject, inject, Input, Layout, Panel, Scene, signal, tween } from 'pixora';
 
 import { drawBody, drawShip } from '../flight-art';
 import { Navigation, type Results } from '../navigation';
 import { HEIGHT, TITLE, WIDTH } from '../settings';
-import { AMBER, Button, INK, label, LINE, MINT, MUTED, PANEL } from '../ui';
+import { addButton, addLabel, AMBER, LINE, MINT, MUTED, PANEL } from '../ui';
 
 import { HarborScene } from './harbor-scene';
 
+const center = { x: 'center', y: 'center' } as const;
+const centered = { x: 'center' } as const;
+const outline = { color: LINE, width: 1 };
+
 export class MenuScene extends HarborScene {
+  private readonly layout = inject(Layout);
   private readonly shipY = signal(335);
 
   override onEnter(): void {
@@ -26,8 +31,7 @@ export class MenuScene extends HarborScene {
       inputs: {
         draw: (g) => {
           g.rect(0, 0, WIDTH, 205).fill({ color: 0x081320, alpha: 0.38 });
-          g.roundRect(26, 455, 368, 212, 17).fill({ color: 0x0a1b29, alpha: 0.94 }).stroke({ color: LINE, width: 1 });
-          g.moveTo(42, 91).lineTo(126, 91).moveTo(294, 91).lineTo(378, 91).stroke({ color: LINE, width: 1 });
+          g.moveTo(42, 91).lineTo(126, 91).moveTo(294, 91).lineTo(378, 91).stroke(outline);
           g.circle(210, 335, 52).stroke({ color: MINT, width: 1, alpha: 0.38 });
           g.circle(210, 335, 72).stroke({ color: MINT, width: 1, alpha: 0.16 });
           g.moveTo(129, 335)
@@ -38,32 +42,53 @@ export class MenuScene extends HarborScene {
         },
       },
     });
-    label(this, { text: 'A PIXORA GAME', x: 210, y: 91, size: 11, align: 'center', color: MINT });
-    label(this, { text: TITLE, x: 210, y: 137, size: 34, align: 'center' });
-    label(this, {
-      text: 'Keep the glass above the tide line.',
-      x: 210,
-      y: 185,
-      size: 17,
+    this.add(GraphicsObject, { inputs: { x: 210, y: this.shipY, scale: 1.55, draw: drawShip } });
+
+    const root = this.layout.root(this, { snap: true });
+    const title = this.add(ContainerObject);
+    const header = root.add(title, {
+      anchor: centered,
+      offset: { y: 83 },
+      direction: 'column',
+      gap: 12,
       align: 'center',
+    });
+
+    addLabel(title, header, { text: 'A PIXORA GAME', size: 11, color: MINT });
+    addLabel(title, header, { text: TITLE, size: 34 });
+    addLabel(title, header, {
+      text: 'Keep the glass above the tide line.',
+      size: 17,
       face: 'body',
       color: MUTED,
     });
-    this.add(GraphicsObject, { inputs: { x: 210, y: this.shipY, scale: 1.55, draw: drawShip } });
-    this.add(Button, {
-      inputs: { x: 210, y: 499, primary: true, caption: 'Start patrol', action: () => void this.nav.go('play') },
+
+    const panel = this.add(Panel, {
+      inputs: { fill: { color: 0x0a1b29, alpha: 0.94 }, stroke: outline, radius: 17, padding: { top: 18 } },
     });
-    this.add(Button, {
-      inputs: { x: 210, y: 566, caption: 'How to play', action: () => void this.nav.go('instructions') },
-    });
-    label(this, {
-      text: computed(() => `BEST  ${this.best.value.value.toString().padStart(4, '0')}`),
-      x: 210,
-      y: 630,
+    const actions = root.add(panel, {
+      width: 368,
+      height: 212,
+      anchor: { x: 'center', y: 'end' },
+      offset: { y: -73 },
+      direction: 'column',
       align: 'center',
-      color: AMBER,
-      size: 12,
+      gap: 15,
     });
+
+    addButton(panel, actions, { primary: true, label: 'Start patrol', onTap: () => void this.nav.go('play') });
+    addButton(panel, actions, { label: 'How to play', onTap: () => void this.nav.go('instructions') });
+    addLabel(
+      panel,
+      actions,
+      {
+        text: computed(() => `BEST  ${this.best.value.value.toString().padStart(4, '0')}`),
+        color: AMBER,
+        size: 12,
+      },
+      { offset: { y: 15 } },
+    );
+
     this.keyboard.onDown((code) => {
       if (code === 'Enter') {
         void this.nav.go('play');
@@ -75,68 +100,83 @@ export class MenuScene extends HarborScene {
 }
 
 export class InstructionsScene extends HarborScene {
+  private readonly layout = inject(Layout);
+
   protected override compose(): void {
-    this.add(GraphicsObject, {
-      inputs: { draw: (g) => g.roundRect(23, 54, 374, 632, 18).fill(0x0d2231).stroke({ color: LINE, width: 1 }) },
+    const root = this.layout.root(this, { snap: true });
+    const panel = this.add(Panel, {
+      inputs: { fill: 0x0d2231, stroke: outline, radius: 18, padding: { left: 26, right: 26 } },
     });
-    label(this, { text: 'How to play', x: 210, y: 108, size: 30, align: 'center' });
-    label(this, {
-      text: 'Protect the harbor through three waves.',
-      x: 210,
-      y: 158,
-      size: 16,
-      align: 'center',
-      face: 'body',
-      color: MUTED,
-    });
+    const card = root.add(panel, { width: 374, height: 632, anchor: center });
 
-    this.add(GraphicsObject, { inputs: { x: 70, y: 225, draw: (g) => drawBody(g, 'lantern') } });
-    this.add(GraphicsObject, { inputs: { x: 70, y: 286, draw: (g) => drawBody(g, 'splitter') } });
-    this.add(GraphicsObject, { inputs: { x: 70, y: 347, draw: (g) => drawBody(g, 'ember') } });
-    label(this, {
-      text: 'Any glass that crosses the tide line\ncosts a life. Shoot it first.',
-      x: 109,
-      y: 225,
-      size: 15,
-      face: 'body',
-    });
-    label(this, {
-      text: 'Pink glass splits into two shards.\nClear both before they drift past.',
-      x: 109,
-      y: 286,
-      size: 15,
-      face: 'body',
-    });
-    label(this, {
-      text: 'Amber glass drops sparks.\nDodge them or shoot them down.',
-      x: 109,
-      y: 347,
-      size: 15,
-      face: 'body',
-    });
+    addLabel(panel, card, { text: 'How to play', size: 30 }, { anchor: centered, offset: { y: 33 } });
+    addLabel(
+      panel,
+      card,
+      {
+        text: 'Protect the harbor through three waves.',
+        size: 16,
+        face: 'body',
+        color: MUTED,
+      },
+      { anchor: centered, offset: { y: 93 } },
+    );
 
-    this.add(GraphicsObject, {
-      inputs: { draw: (g) => g.moveTo(48, 399).lineTo(372, 399).stroke({ color: LINE, width: 1 }) },
-    });
-    label(this, { text: 'KEYBOARD', x: 49, y: 432, size: 11, color: MINT });
-    label(this, {
+    const guide = panel.add(ContainerObject);
+    const rows = card.add(guide, { width: '100%', direction: 'column', gap: 16, offset: { y: 150 } });
+    const rules = [
+      { kind: 'lantern', text: 'Any glass that crosses the tide line costs a life. Shoot it first.' },
+      { kind: 'splitter', text: 'Pink glass splits into two shards. Clear both before they drift past.' },
+      { kind: 'ember', text: 'Amber glass drops sparks. Dodge them or shoot them down.' },
+    ] as const;
+
+    for (const rule of rules) {
+      const entry = guide.add(ContainerObject);
+      const row = rows.add(entry, { width: '100%', height: 45, direction: 'row', align: 'center', gap: 18 });
+      const icon = entry.add(ContainerObject);
+      const tile = row.add(icon, { width: 42, height: '100%' });
+
+      tile.add(icon.add(GraphicsObject, { inputs: { draw: (g) => drawBody(g, rule.kind) } }), { anchor: center });
+      addLabel(entry, row, { text: rule.text, size: 15, face: 'body' }, { width: 260 });
+    }
+
+    card.add(
+      panel.add(GraphicsObject, {
+        inputs: { draw: (g) => g.rect(0, 0, 322, 1).fill(LINE) },
+      }),
+      { offset: { y: 345 } },
+    );
+
+    const controls = panel.add(ContainerObject);
+    const keys = card.add(controls, { width: '100%', direction: 'column', gap: 5, offset: { y: 371 } });
+
+    addLabel(controls, keys, { text: 'KEYBOARD', size: 11, color: MINT });
+    addLabel(controls, keys, {
       text: '← → or A / D to steer. Space to fire.\nEsc or P to pause.',
-      x: 49,
-      y: 466,
       size: 15,
       face: 'body',
     });
-    label(this, { text: 'TOUCH', x: 49, y: 514, size: 11, color: MINT });
-    label(this, {
-      text: 'Use the stick and hold a button to fire,\nor drag in the water to steer and fire.',
-      x: 49,
-      y: 550,
-      size: 15,
-      face: 'body',
-    });
-    this.add(Button, {
-      inputs: { x: 210, y: 627, primary: true, caption: 'Back to menu', action: () => void this.nav.go('menu') },
-    });
+    addLabel(controls, keys, { text: 'TOUCH', size: 11, color: MINT }, { offset: { y: 10 } });
+    addLabel(
+      controls,
+      keys,
+      {
+        text: 'Use the stick and hold a button to fire,\nor drag in the water to steer and fire.',
+        size: 15,
+        face: 'body',
+      },
+      { width: '100%', offset: { y: 10 } },
+    );
+    addButton(
+      panel,
+      card,
+      { primary: true, label: 'Back to menu', onTap: () => void this.nav.go('menu') },
+      {
+        anchor: { x: 'center', y: 'end' },
+        offset: { y: -33 },
+      },
+    );
+
     this.keyboard.onDown((code) => {
       if (code === 'Escape' || code === 'Enter') {
         void this.nav.go('menu');
@@ -146,44 +186,46 @@ export class InstructionsScene extends HarborScene {
 }
 
 export class PauseScene extends Scene {
+  private readonly layout = inject(Layout);
   private readonly nav = inject(Navigation);
   private readonly keyboard = inject(Input).keyboard;
 
   override onInit(): void {
     this.add(GraphicsObject, {
-      inputs: {
-        draw: (g) =>
-          g
-            .rect(0, 0, WIDTH, HEIGHT)
-            .fill({ color: 0x060e17, alpha: 0.76 })
-            .roundRect(32, 228, 356, 282, 18)
-            .fill(PANEL)
-            .stroke({ color: LINE, width: 1 }),
-      },
+      inputs: { draw: (g) => g.rect(0, 0, WIDTH, HEIGHT).fill({ color: 0x060e17, alpha: 0.76 }) },
     });
-    label(this, { text: 'Patrol paused', x: 210, y: 291, size: 27, align: 'center' });
-    label(this, {
-      text: 'The harbor can wait.',
-      x: 210,
-      y: 331,
-      face: 'body',
-      size: 16,
+
+    const root = this.layout.root(this, { snap: true });
+    const panel = this.add(Panel, {
+      inputs: { fill: PANEL, stroke: outline, radius: 18, padding: { top: 42, bottom: 18 } },
+    });
+    const card = root.add(panel, { width: 356, height: 282, anchor: center });
+    const actions = panel.add(ContainerObject);
+    const buttons = card.add(actions, {
+      anchor: { x: 'center', y: 'end' },
+      direction: 'column',
+      gap: 16,
       align: 'center',
-      color: MUTED,
     });
-    this.add(Button, {
-      inputs: {
-        x: 210,
-        y: 398,
-        width: 286,
-        primary: true,
-        caption: 'Resume patrol',
-        action: () => void this.nav.resume(),
+
+    addLabel(panel, card, { text: 'Patrol paused', size: 27 }, { anchor: centered });
+    addLabel(
+      panel,
+      card,
+      { text: 'The harbor can wait.', face: 'body', size: 16, color: MUTED },
+      {
+        anchor: centered,
+        offset: { y: 49 },
       },
+    );
+    addButton(actions, buttons, {
+      width: 286,
+      primary: true,
+      label: 'Resume patrol',
+      onTap: () => void this.nav.resume(),
     });
-    this.add(Button, {
-      inputs: { x: 210, y: 466, width: 286, caption: 'Return to menu', action: () => void this.nav.go('menu') },
-    });
+    addButton(actions, buttons, { width: 286, label: 'Return to menu', onTap: () => void this.nav.go('menu') });
+
     this.keyboard.onDown((code) => {
       if (code === 'Escape' || code === 'KeyP' || code === 'Enter') {
         void this.nav.resume();
@@ -193,68 +235,95 @@ export class PauseScene extends Scene {
 }
 
 abstract class DebriefScene extends HarborScene<Results> {
+  private readonly layout = inject(Layout);
+
   protected abstract readonly won: boolean;
 
   protected override compose(): void {
     const color = this.won ? MINT : AMBER;
+    const root = this.layout.root(this, { snap: true });
+    const panel = this.add(Panel, {
+      inputs: { fill: { color: 0x0b1e2d, alpha: 0.96 }, stroke: outline, radius: 18, padding: { top: 39, bottom: 57 } },
+    });
+    const card = root.add(panel, { width: 368, height: 536, anchor: center });
 
-    this.add(GraphicsObject, {
-      inputs: {
-        draw: (g) =>
-          g
-            .roundRect(26, 102, 368, 536, 18)
-            .fill({ color: 0x0b1e2d, alpha: 0.96 })
-            .stroke({ color: LINE, width: 1 })
-            .moveTo(55, 357)
-            .lineTo(365, 357)
-            .moveTo(55, 427)
-            .lineTo(365, 427)
-            .stroke({ color: LINE, width: 1 }),
-      },
-    });
-    label(this, {
-      text: this.won ? 'PATROL COMPLETE' : 'PATROL ENDED',
-      x: 210,
-      y: 149,
-      size: 11,
-      color,
-      align: 'center',
-    });
-    this.add(GraphicsObject, {
-      inputs: { x: 210, y: 205, scale: 1.15, draw: this.won ? drawShip : (g) => drawBody(g, 'ember') },
-    });
-    label(this, { text: this.won ? 'Harbor secured' : 'Lights out', x: 210, y: 270, size: 30, align: 'center' });
-    label(this, {
-      text: this.won ? 'All three waves are behind you.' : `Your patrol ended in wave ${this.payload.wave}.`,
-      x: 210,
-      y: 312,
-      size: 16,
-      align: 'center',
-      face: 'body',
-      color: MUTED,
-    });
-    label(this, { text: 'SCORE', x: 62, y: 382, size: 10, color: MUTED });
-    label(this, { text: String(this.payload.score), x: 62, y: 405, size: 18, color: INK });
-    label(this, { text: 'BEST', x: 358, y: 382, size: 10, color: MUTED, align: 'right' });
-    label(this, { text: String(this.best.value.value), x: 358, y: 405, size: 18, color, align: 'right' });
+    addLabel(
+      panel,
+      card,
+      { text: this.won ? 'PATROL COMPLETE' : 'PATROL ENDED', size: 11, color },
+      { anchor: centered },
+    );
 
-    this.add(Button, {
-      inputs: {
-        x: 210,
-        y: 488,
-        primary: true,
-        caption: this.won ? 'Back to menu' : 'Retry patrol',
-        action: () => this.confirm(),
+    const icon = panel.add(ContainerObject);
+    const art = card.add(icon, { width: 58, height: 54, anchor: centered, offset: { y: 36 } });
+
+    art.add(
+      icon.add(GraphicsObject, {
+        inputs: { scale: 1.15, draw: this.won ? drawShip : (g) => drawBody(g, 'ember') },
+      }),
+      { anchor: center },
+    );
+    addLabel(
+      panel,
+      card,
+      { text: this.won ? 'Harbor secured' : 'Lights out', size: 30 },
+      {
+        anchor: centered,
+        offset: { y: 108 },
       },
-    });
-    this.add(Button, {
-      inputs: {
-        x: 210,
-        y: 555,
-        caption: this.won ? 'Play again' : 'Back to menu',
-        action: () => void this.nav.go(this.won ? 'play' : 'menu'),
+    );
+    addLabel(
+      panel,
+      card,
+      {
+        text: this.won ? 'All three waves are behind you.' : `Your patrol ended in wave ${this.payload.wave}.`,
+        size: 16,
+        face: 'body',
+        color: MUTED,
       },
+      { anchor: centered, offset: { y: 159 } },
+    );
+
+    const stats = panel.add(ContainerObject);
+    const statsBox = card.add(stats, { anchor: centered, offset: { y: 216 }, width: 310, height: 70, padding: 7 });
+
+    statsBox.add(
+      stats.add(GraphicsObject, {
+        inputs: { draw: (g) => g.rect(0, 0, 310, 1).fill(LINE).rect(0, 70, 310, 1).fill(LINE) },
+      }),
+      { offset: { x: -7, y: -7 } },
+    );
+    addLabel(stats, statsBox, { text: 'SCORE', size: 10, color: MUTED }, { offset: { y: 11 } });
+    addLabel(stats, statsBox, { text: String(this.payload.score), size: 18 }, { offset: { y: 29 } });
+    addLabel(stats, statsBox, { text: 'BEST', size: 10, color: MUTED }, { anchor: { x: 'end' }, offset: { y: 11 } });
+    addLabel(
+      stats,
+      statsBox,
+      { text: String(this.best.value.value), size: 18, color },
+      {
+        anchor: { x: 'end' },
+        offset: { y: 29 },
+      },
+    );
+
+    const actions = panel.add(ContainerObject);
+    const buttons = card.add(actions, {
+      anchor: { x: 'center', y: 'end' },
+      direction: 'column',
+      align: 'center',
+      gap: 15,
     });
+
+    addButton(actions, buttons, {
+      primary: true,
+      label: this.won ? 'Back to menu' : 'Retry patrol',
+      onTap: () => this.confirm(),
+    });
+    addButton(actions, buttons, {
+      label: this.won ? 'Play again' : 'Back to menu',
+      onTap: () => void this.nav.go(this.won ? 'play' : 'menu'),
+    });
+
     this.keyboard.onDown((code) => {
       if (code === 'Enter') {
         this.confirm();

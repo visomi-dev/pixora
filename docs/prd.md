@@ -22,7 +22,7 @@ Lantern Harbor is Pixora's playable [reference game](../apps/example-shooter/), 
 
 The game uses class-based game objects, signal inputs and state, dependency injection, and scene transitions with a pause overlay. It demonstrates keyboard and touch controls, an on-screen virtual gamepad, typed events, keyed assets, and tweens.
 
-The menus and HUD use explicit coordinates until the layout API (VIS-254) is available. The gameplay HUD will be the first layout and visual acceptance fixture, followed by the pause overlay and main menu. Resize the viewport to check placement. Exit gameplay to check that scene listeners and bindings are released. See [ADR 0004](adr/0004-layout-wrapper.md).
+The menus and HUD use layout roots. The gameplay HUD, pause overlay, and main menu serve as layout and visual acceptance fixtures. Resize the viewport to check placement. Exit gameplay to check that scene listeners and bindings are released. See [ADR 0004](adr/0004-layout-wrapper.md).
 
 ## Non-goals
 

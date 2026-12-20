@@ -100,13 +100,13 @@ export function createViewport(
   scope.onDestroy(() => observer.disconnect());
   observer.observe(mount);
 
-  function apply(): void {
+  function apply(): boolean {
     const nextResolution = readResolution(mount);
     const { width, height } = desired;
     const sizeChanged = applied?.width !== width || applied.height !== height;
 
     if (!sizeChanged && resolution === nextResolution) {
-      return;
+      return false;
     }
 
     const backing = rendererSize(desired, nextResolution);
@@ -119,7 +119,7 @@ export function createViewport(
     canvas.style.display = canvas.hidden ? 'none' : 'block';
 
     if (!sizeChanged) {
-      return;
+      return true;
     }
 
     const factor = design ? Math.min(width / design.width, height / design.height) : 1;
@@ -143,6 +143,8 @@ export function createViewport(
         size.value = Object.freeze(desired);
       }
     });
+
+    return true;
   }
 
   apply();
