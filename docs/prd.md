@@ -13,14 +13,16 @@ Pixora first serves Michael's games. It also serves TypeScript developers buildi
 - Declare object inputs and state with signals. Apply display changes on the app ticker alongside gameplay updates and tweens.
 - Inject shared and scene-scoped services into game objects.
 - Switch scenes with typed payloads and stack overlays for menus such as pause.
-- Port typed events, keyboard input, touch gestures, a virtual gamepad, device motion, and a keyed asset registry.
+- Support typed events, keyboard input, touch gestures, a virtual gamepad, device motion, and a keyed asset registry.
 - Position menus, HUDs, and overlays with an opt-in 2D layout API. Start with anchors and stacks, pending the [layout decision](adr/0004-layout-wrapper.md).
 
 ## Reference game
 
-The example shooter is a simple, original game in the fixed-shooter genre. VIS-255 will choose its working title. It will have its own name, characters, and art.
+Lantern Harbor is Pixora's playable [reference game](../apps/example-shooter/), an original fixed shooter.
 
-The example shooter demonstrates every 2D MVP feature. It uses class-based game objects, signal inputs and state, dependency injection, and scene transitions with a pause overlay. It shows keyboard and touch input, an on-screen virtual gamepad, and device motion where supported. It uses typed events, keyed assets, and tweens. Its menus and HUD are the layout and visual acceptance fixtures. Resize the viewport to check placement. Exit gameplay to check that scene listeners and bindings are released. See [ADR 0004](adr/0004-layout-wrapper.md).
+The game uses class-based game objects, signal inputs and state, dependency injection, and scene transitions with a pause overlay. It demonstrates keyboard and touch controls, an on-screen virtual gamepad, typed events, keyed assets, and tweens.
+
+The menus and HUD use explicit coordinates until the layout API (VIS-254) is available. They will serve as layout and visual acceptance fixtures. Resize the viewport to check placement. Exit gameplay to check that scene listeners and bindings are released. See [ADR 0004](adr/0004-layout-wrapper.md).
 
 ## Non-goals
 

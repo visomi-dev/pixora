@@ -4,6 +4,8 @@ Pixora is a TypeScript library for building web games with [PixiJS v8](https://p
 
 Pixora provides signals, game objects, typed events, device input, scoped assets, signal tweens, and a browser app with scene transitions. See the [App and scenes example](libs/pixora/README.md#app-and-scenes) and the [design documentation](docs/).
 
+See the [documentation site setup](apps/docs/) for the guides, API reference, and browser demo.
+
 ## Play the example
 
 The [example shooter](apps/example-shooter/) is a playable harbor defense game with three waves. Run `pnpm nx serve example-shooter` to try it locally.

@@ -17,7 +17,7 @@
 | Lifecycle hooks       | Optional object methods that Pixora calls after input setup, during active frames, or before disposal.                             |
 | Scene                 | A root game object for a screen or game mode. Each entry owns a fresh object tree and service scope.                               |
 | Overlay               | A scene above the base scene. A modal pauses updates below it and gives the top scene exclusive input while preserving visibility. |
-| Example shooter       | The original fixed-shooter reference game. Its menus and HUD serve as layout and visual acceptance fixtures.                       |
+| Example shooter       | Lantern Harbor, the playable fixed-shooter reference game.                                                                         |
 | Viewport              | The logical drawing area, with resize and fit modes and read-only size, scale, and orientation signals.                            |
 | Layout slot           | The rectangle a layout root or parent allocates to an item. A wrapper container positions that item.                               |
 | Intrinsic size        | The size content asks for when its parent has yet to assign a slot.                                                                |

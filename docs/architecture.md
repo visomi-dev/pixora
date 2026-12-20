@@ -41,4 +41,4 @@ The app runs input, update, binding flush, and render in that order. Layout will
 
 With a modal in the stack, the top scene receives keyboard, gestures, and Pixora pointer events. The app suspends its own keyboard and gesture view and blocks Pixi hit testing and saved pointer targets in other scenes. Without a modal, scene views share keyboard and gesture input, and Pixi hit-tests in display order. See [ADR 0006](adr/0006-events-input-assets.md).
 
-The app owns the ticker callback that renders after the binding flush. The planned example shooter will exercise these phases with playable scenes and a pause overlay. Its menus and HUD will serve as layout and visual acceptance fixtures. See the [product requirements](prd.md#reference-game).
+The app owns the ticker callback that renders after the binding flush. The playable [example shooter](../apps/example-shooter/) exercises the implemented frame phases and scene transitions, including a pause overlay. Its menus and HUD use explicit coordinates until the layout API (VIS-254) is available. See the [product requirements](prd.md#reference-game).

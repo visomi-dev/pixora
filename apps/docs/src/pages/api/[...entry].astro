@@ -1,0 +1,29 @@
+---
+import type { MarkdownInstance } from 'astro';
+
+import DocsPage from '../../layouts/docs-page.astro';
+
+export function getStaticPaths() {
+  return Object.entries(
+    import.meta.glob<MarkdownInstance<Record<string, never>>>('../../../.generated/api/**/*.md', { eager: true }),
+  ).map(([file, { Content }]) => {
+    const entry = file.slice('../../../.generated/api/'.length, -3);
+    const [group, name] = entry.split('/');
+    const title = name?.replace(/-\d+$/, '') ?? 'API reference';
+
+    return {
+      params: { entry: entry === 'index' ? undefined : entry },
+      props: { Content, title, group: name ? group.replaceAll('-', ' ') : undefined },
+    };
+  });
+}
+
+const { title, Content, group } = Astro.props;
+const description = group
+  ? `Pixora API reference for ${title}.`
+  : 'Exports from the Pixora public entry. The reference includes the signals and injection utilities re-exported by Pixora.';
+---
+
+<DocsPage {title} {description} section="api" label={group}>
+  <Content />
+</DocsPage>
