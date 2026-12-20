@@ -119,6 +119,14 @@ Children added in `onInit` finish initializing and start their effects before th
 
 See the [Pixora repository](https://github.com/visomi-dev/pixora) for development instructions and project history.
 
+## Layout and UI
+
+Inject `Layout` and call `layout.root(this)` on a scene or container object. The root uses the logical viewport by default and accepts explicit `bounds`. Register existing direct children through `root.add(object, options)` and nest their children through the returned handles.
+
+Use `anchor` and `offset` for overlays, or `direction: 'row'` or `'column'` with padding, gap, and alignment. A size can be a number of logical pixels, `'intrinsic'`, or a percentage of the immediate parent's padded content area. Each option accepts a signal. Handles provide `update`, `invalidate`, `detach`, and the last applied `rect`.
+
+`Panel` is a rounded box and layout container. `Button` connects a caption and pointer tap handler through signal inputs. `Label` wraps to its allocated width. See the [layout guide](../../apps/docs/guides/layout.md) for a complete scene.
+
 ## Events
 
 Use `inject<EventBus<PlayEvents>>(EventBus)` in a field to access the app bus. To give a scene its own bus, register `{ provide: EventBus, useFactory: createEventBus<PlayEvents>, deps: [DestroyRef] }` in its providers. Declare each event name and payload in `PlayEvents`, then call `bus.emit(name, payload)`. Subscribers receive transient messages synchronously. A throwing handler is reported and the remaining handlers still run.

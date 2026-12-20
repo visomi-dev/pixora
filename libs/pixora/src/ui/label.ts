@@ -1,0 +1,10 @@
+import { wrapLabels } from '../layout/measure-display';
+import { TextObject } from '../objects/pixi-objects';
+
+/** Styled text that wraps when a layout slot supplies its width. */
+export class Label extends TextObject {
+  constructor() {
+    super();
+    wrapLabels.add(this.display);
+  }
+}

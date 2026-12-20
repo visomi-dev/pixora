@@ -15,7 +15,7 @@ From the repository root, run `pnpm nx serve example-shooter` and open the local
 ## Pixora in the game
 
 - [Game state](src/game-state.ts) uses signals for position, score, lives, and wave number. A computed value classifies the outcome. [Game setup](src/game.ts) gives each patrol its own injected state service and typed EventBus. The play scene uses the bus to create and dispose body graphics and show hit effects.
-- [Play](src/scenes/play-scene.ts) adds scoped game objects, reads keyboard and VirtualGamepad signals, and runs substepped movement and circle collisions. [Drag controls](src/flight-controls.ts) and [buttons](src/ui.ts) use Pixora pointer bindings.
+- [Play](src/scenes/play-scene.ts) adds scoped game objects, reads keyboard and VirtualGamepad signals, and runs substepped movement and circle collisions. [Drag controls](src/flight-controls.ts) and the Pixora buttons use scoped pointer bindings.
 - [Scene navigation](src/navigation.ts) opens the pause scene modally. Play stays visible while its updates and tweens are suspended. [Menu and debrief scenes](src/scenes/menu-scenes.ts) demonstrate an animated ship and typed result payloads.
 - [Harbor scene preparation](src/scenes/harbor-scene.ts) loads the harbor image and Orbitron font through AssetRegistry. [Browser setup](src/main.ts) displays the registry's progress, manages canvas focus, and pauses on window blur or tab hiding.
-- The fit viewport uses a 420 × 740 design size. Menus and the HUD use explicit coordinates. The [Orbitron license](public/fonts/LICENSE) ships with the font. The game uses original procedural artwork and is silent.
+- The fit viewport uses a 420 × 740 design size. The HUD, pause overlay, and menus use viewport layout roots with anchors, stacks, and pixel snapping. The playfield uses logical game coordinates. The [Orbitron license](public/fonts/LICENSE) ships with the font. The game uses original procedural artwork and is silent.

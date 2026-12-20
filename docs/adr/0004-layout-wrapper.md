@@ -4,7 +4,7 @@
 
 Accepted
 
-VIS-254 will implement layout next.
+Implemented in VIS-254.
 
 ## Context
 
@@ -23,29 +23,39 @@ Use a Pixora-owned layout wrapper. Start with one small built-in 2D adapter for 
 
 ### Public layout API
 
-Layout is opt-in. Create a root with logical viewport bounds or supply a logical rectangle. Add game objects as layout items. A root or item can anchor its children or stack them in a row or column. Item options cover fixed sizes in logical pixels, intrinsic sizes, parent-relative percentages, alignment, and offsets. Container options cover padding and gap. Layout handles support updating the options, invalidating measurement for custom content, and detaching the item. The scene scope disposes the root.
+Layout is opt-in. Create a root with logical viewport bounds or supply a logical rectangle. Add game objects as layout items. A root or item can anchor its children or stack them in a row or column. Item options cover fixed sizes in logical pixels, intrinsic sizes, parent-relative percentages, alignment, and offsets. Container options cover padding and gap. Layout handles support updating the options, invalidating measurement for custom content, and detaching the item. The host scope disposes its root and the object scope detaches its item. Each option can be a value or a signal. Handles expose the last applied rectangle through `rect`.
 
-This example shows how the API will lay out an existing HUD, toolbar, score label, and pause button.
+Inject the layout service in a scene or game object field. This scene places a toolbar and its children in the viewport.
 
 ```ts
-const root = app.layout.root(hud, { bounds: 'viewport', mode: 'anchor' });
-const bar = root.add(toolbar, {
-  anchor: { x: 'end', y: 'start' },
-  offset: { x: -16, y: 16 },
-  width: '50%',
-  height: 'intrinsic',
-  flow: { direction: 'row', gap: 8, padding: 8 },
-});
+import { Button, inject, Label, Layout, Panel, Scene } from 'pixora';
 
-bar.add(scoreLabel);
-bar.add(pauseButton);
+class Hud extends Scene {
+  private readonly layout = inject(Layout);
+
+  override onInit(): void {
+    const root = this.layout.root(this);
+    const toolbar = this.add(Panel, { inputs: { padding: 8 } });
+    const bar = root.add(toolbar, {
+      anchor: { x: 'end', y: 'start' },
+      offset: { x: -16, y: 16 },
+      width: '50%',
+      height: 'intrinsic',
+      direction: 'row',
+      gap: 8,
+    });
+
+    bar.add(toolbar.add(Label, { inputs: { text: 'Score 0' } }));
+    bar.add(toolbar.add(Button, { inputs: { label: 'Pause', onTap: () => console.log('Pause tapped') } }));
+  }
+}
 ```
 
 A number is in logical pixels. A percentage uses the immediate layout parent's content size after padding, along the same axis. A viewport root has explicit dimensions even when it is empty. Default item sizes are intrinsic. A parent axis sized from its children cannot supply a percentage constraint to those children on that axis. Report that configuration instead of deriving a size from previous frames. Layout rects describe allocation. Text can wrap to its allocated width, and arbitrary content can overflow or opt into fitting.
 
 ### Engine adapter contract
 
-1. **Measure.** Pixora takes a snapshot of the layout tree, options, and available logical space. It provides a synchronous, read-only measurement callback for a leaf and its size constraints. The result includes intrinsic size and the top-left of the bounds after anchor and pivot, at unit scale, zero rotation, and zero authored position. The adapter can request a constrained measurement for content such as wrapped text. It cannot read mounted PixiJS nodes directly.
+1. **Measure.** Pixora takes a snapshot of the layout tree, options, and available logical space. It provides a synchronous, read-only measurement callback for an item’s own content and its size constraints. The adapter uses child allocations to size nested layout containers. The result includes intrinsic size and the top-left of the bounds after anchor and pivot, at unit scale, zero rotation, and zero authored position. The adapter can request a constrained measurement for content such as wrapped text. It cannot read mounted PixiJS nodes directly.
 2. **Compute.** The selected adapter takes that snapshot and measurement callback and returns one rectangle per participating item. Each rectangle uses the immediate parent's content origin and logical units. The adapter may cache its own state. Pixora chooses the adapter when creating a root and releases its state when the root is disposed. Unsupported options produce an error.
 3. **Apply.** Pixora's shared bridge applies a complete result once. Layout writes translation to a dedicated wrapper container and records its allocated size separately. A content container offsets that measured top-left to the slot origin. Authored transforms still affect the displayed content inside the slot. The game object's authored position, scale, pivot, and rotation remain on its own display object. Nested layout slots attach in the parent wrapper's content coordinate space. The bridge applies parent padding once and keeps optional snapping here so all adapters use the same policy.
 

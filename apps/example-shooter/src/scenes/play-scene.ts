@@ -1,15 +1,27 @@
-import { computed, ContainerObject, EventBus, GraphicsObject, inject, signal, tween, VirtualGamepad } from 'pixora';
+import {
+  computed,
+  ContainerObject,
+  EventBus,
+  GraphicsObject,
+  inject,
+  Layout,
+  signal,
+  TextObject,
+  tween,
+  VirtualGamepad,
+} from 'pixora';
 
 import { drawBody, drawShip } from '../flight-art';
 import { DragToSteer } from '../flight-controls';
 import { type Body, GameState, type PlayEvents } from '../game-state';
 import { BREACH_Y, SHIP_Y, TouchControls, WIDTH } from '../settings';
-import { AMBER, Button, INK, label, LINE, MINT, MUTED } from '../ui';
+import { addButton, addLabel, AMBER, LINE, MINT, MUTED, textStyle } from '../ui';
 import { WAVES } from '../waves';
 
 import { HarborScene } from './harbor-scene';
 
 export class PlayScene extends HarborScene {
+  private readonly layout = inject(Layout);
   private readonly state = inject(GameState);
   private readonly events = inject<EventBus<PlayEvents>>(EventBus);
   private readonly touch = inject(TouchControls);
@@ -127,43 +139,98 @@ export class PlayScene extends HarborScene {
     const score = computed(() => this.state.score.value.toString().padStart(4, '0'));
     const wave = computed(() => `WAVE  ${this.state.wave.value + 1} / ${WAVES.length}`);
 
-    label(this, { text: 'SCORE', x: 19, y: 24, size: 10, color: MUTED });
-    label(this, { text: score, x: 19, y: 48, size: 20 });
-    label(this, { text: wave, x: 210, y: 27, size: 11, color: MINT, align: 'center' });
-    this.add(GraphicsObject, {
-      inputs: {
-        draw: (g) => {
-          for (let i = 0; i < 3; i++) {
-            const x = 186 + i * 24;
+    const hud = this.layout.root(this, { snap: true, padding: { left: 19, right: 19 } });
+    const scoreGroup = this.add(ContainerObject);
+    const scores = hud.add(scoreGroup, { offset: { y: 17 }, direction: 'column', gap: 4 });
 
-            g.poly([x, 42, x + 7, 49, x, 56, x - 7, 49])
-              .fill(i < this.state.lives.value ? MINT : 0x182f3f)
-              .stroke({ color: MINT, width: 1 });
-          }
-        },
+    addLabel(scoreGroup, scores, { text: 'SCORE', size: 10, color: MUTED });
+    addLabel(scoreGroup, scores, { text: score, size: 20 });
+
+    const statusGroup = this.add(ContainerObject);
+    const status = hud.add(statusGroup, {
+      anchor: { x: 'center' },
+      offset: { y: 19 },
+      direction: 'column',
+      gap: 7,
+      align: 'center',
+    });
+
+    addLabel(statusGroup, status, { text: wave, size: 11, color: MINT });
+    const lives = statusGroup.add(ContainerObject);
+    const diamonds = status.add(lives, { direction: 'row', gap: 9 });
+
+    for (let i = 0; i < 3; i++) {
+      diamonds.add(
+        lives.add(GraphicsObject, {
+          inputs: {
+            draw: (g) =>
+              g
+                .poly([7, 0, 14, 7, 7, 14, 0, 7])
+                .fill(i < this.state.lives.value ? MINT : 0x182f3f)
+                .stroke({ color: MINT, width: 1 }),
+          },
+        }),
+      );
+    }
+
+    addButton(
+      this,
+      hud,
+      { label: 'Pause', width: 102, height: 46, onTap: () => void this.nav.pause() },
+      {
+        anchor: { x: 'end' },
+        offset: { y: 15 },
       },
-    });
-    this.add(Button, {
-      inputs: { x: 350, y: 38, width: 102, height: 46, caption: 'Pause', action: () => void this.nav.pause() },
-    });
-    label(this, { text: 'TIDE LINE', x: 400, y: 564, size: 9, color: AMBER, align: 'right' });
+    );
+    addLabel(
+      this,
+      hud,
+      { text: 'TIDE LINE', size: 9, color: AMBER },
+      {
+        anchor: { x: 'end' },
+        offset: { y: BREACH_Y + 5 },
+      },
+    );
     const fading = this.add(ContainerObject, { inputs: { alpha: this.waveAlpha } });
-    const notice = label(fading, { text: this.waveNotice, x: 210, y: 141, size: 19, color: INK, align: 'center' });
+    const notice = this.layout.root(fading, { snap: true });
 
-    notice.display.style.stroke = { color: 0x0b1e2d, width: 4 };
+    addLabel(
+      fading,
+      notice,
+      {
+        text: this.waveNotice,
+        size: 19,
+        align: 'center',
+        stroke: { color: 0x0b1e2d, width: 4 },
+      },
+      { anchor: { x: 'center' }, offset: { y: 126 } },
+    );
 
     if (this.touch) {
-      this.pad = this.add(VirtualGamepad, { inputs: { x: 20, y: 653, joystickSize: 72, buttonSize: 34 } });
-      label(this, { text: 'STICK TO STEER\nHOLD A BUTTON TO FIRE', x: 202, y: 687, size: 10, color: MUTED });
-    } else {
-      label(this, {
-        text: 'A / D   STEER     ·     SPACE   FIRE     ·     ESC   PAUSE',
-        x: 210,
-        y: 687,
+      const controls = this.add(ContainerObject);
+      const row = hud.add(controls, {
+        direction: 'row',
         align: 'center',
-        size: 11,
-        color: MUTED,
+        gap: 10,
+        anchor: { y: 'end' },
+        offset: { y: -13 },
       });
+
+      this.pad = controls.add(VirtualGamepad, { inputs: { joystickSize: 72, buttonSize: 34 } });
+      row.add(this.pad);
+      addLabel(controls, row, { text: 'STICK TO STEER\nHOLD A BUTTON TO FIRE', size: 10, color: MUTED });
+    } else {
+      addLabel(
+        this,
+        hud,
+        {
+          text: 'A / D   STEER     ·     SPACE   FIRE     ·     ESC   PAUSE',
+          align: 'center',
+          size: 11,
+          color: MUTED,
+        },
+        { anchor: { x: 'center', y: 'end' }, offset: { y: -45 } },
+      );
     }
   }
 
@@ -198,7 +265,11 @@ export class PlayScene extends HarborScene {
     });
 
     if (points) {
-      label(flash, { text: `+${points}`, x: 0, y: -21, size: 11, color: INK, align: 'center' });
+      const pointsLabel = flash.add(TextObject, {
+        inputs: { text: `+${points}`, y: -21, style: textStyle({ size: 11, align: 'center' }) },
+      });
+
+      pointsLabel.display.anchor.set(0.5);
     }
 
     tween(progress, { to: 1, durationMs: 310, easing: 'ease-out', onComplete: () => flash.destroy() }, flash.scope);
