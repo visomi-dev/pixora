@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.base.json",
   "files": [],
-  "references": [{ "path": "./libs/pixora" }]
+  "references": [{ "path": "./libs/pixora" }, { "path": "./apps/example-shooter" }]
 }

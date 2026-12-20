@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "../../dist/out-tsc/example-shooter/spec",
+    "types": ["node"]
+  },
+  "include": ["test/**/*.ts", "*.config.mts"],
+  "references": [
+    { "path": "./tsconfig.app.json" },
+    { "path": "../../libs/pixora/tsconfig.lib.json" },
+    { "path": "../../libs/pixora/tsconfig.spec.json" }
+  ]
+}

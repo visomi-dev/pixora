@@ -1,0 +1,40 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  background: #070f1c;
+  color: #e7f7f5;
+}
+
+body {
+  margin: 0;
+}
+
+#game {
+  position: fixed;
+  inset: 0;
+}
+
+canvas {
+  display: block;
+  touch-action: none;
+  outline: none;
+}
+
+#loading {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
+  pointer-events: none;
+}
+
+#loading[hidden] {
+  display: none;
+}
+
+progress {
+  width: 180px;
+  accent-color: #7ee8d2;
+}

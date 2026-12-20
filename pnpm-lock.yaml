@@ -242,6 +242,15 @@ importers:
         specifier: 5.0.5
         version: 5.0.5(@types/node@24.19.4)(vite@8.3.5(@types/node@24.19.4)(yaml@2.9.1))
 
+  apps/example-shooter:
+    dependencies:
+      pixi.js:
+        specifier: ^8.23.0
+        version: 8.23.0
+      pixora:
+        specifier: workspace:*
+        version: link:../../libs/pixora
+
   libs/pixora:
     dependencies:
       '@preact/signals-core':
