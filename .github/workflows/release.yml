@@ -1,0 +1,102 @@
+name: Release Pixora
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Preview the release without publishing or tagging
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pixora-npm-release
+  cancel-in-progress: false
+
+env:
+  NX_DAEMON: 'false'
+  HUSKY: '0'
+
+jobs:
+  preview:
+    if: ${{ inputs.dry-run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - &setup-pnpm
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.1.0
+      - &setup-node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - &install
+        run: pnpm install --frozen-lockfile
+      - &verify
+        run: pnpm nx run-many -t lint typecheck test build --projects=pixora --skip-nx-cache
+      - name: Preview release
+        run: |
+          version=$(node -p 'require("./libs/pixora/package.json").version')
+          pnpm nx release "$version" --preid=alpha --dry-run --yes
+
+  publish:
+    if: ${{ !inputs.dry-run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: npm-release
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - name: Verify publisher and branch
+        env:
+          RELEASE_ACTOR: ${{ vars.PIXORA_RELEASE_ACTOR }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          if [[ "$GITHUB_REPOSITORY" != visomi-dev/pixora || "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "::error::Publish from main in visomi-dev/pixora."
+            exit 1
+          fi
+          if [[ -z "$RELEASE_ACTOR" || "$GITHUB_ACTOR" != "$RELEASE_ACTOR" || "$TRIGGERING_ACTOR" != "$RELEASE_ACTOR" ]]; then
+            echo "::error::Only the configured Pixora release maintainer can publish."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - *setup-pnpm
+      - *setup-node
+      - *install
+      - *verify
+      - name: Publish reviewed alpha and push its tag
+        env:
+          PNPM_CONFIG_PROVENANCE: 'true'
+        run: |
+          version=$(node -p 'require("./libs/pixora/package.json").version')
+          built_version=$(node -p 'require("./dist/libs/pixora/package.json").version')
+          if [[ ! "$version" =~ ^1\.0\.0-alpha\.(0|[1-9][0-9]*)$ || "$version" != "$built_version" ]] ||
+            ! grep -Fxq "## $version" libs/pixora/CHANGELOG.md; then
+            echo "::error::Expected a reviewed 1.0.0-alpha.N version in the source manifest, built manifest, and changelog."
+            exit 1
+          fi
+
+          tag="pixora@$version"
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            if [[ "$(git rev-parse "refs/tags/$tag^{commit}")" != "$GITHUB_SHA" ]]; then
+              echo "::error::$tag points to a different commit."
+              exit 1
+            fi
+            echo "$tag already exists for this commit."
+            exit 0
+          fi
+
+          pnpm nx release publish --projects=pixora --tag=next --output-style=static
+          git tag "$tag" "$GITHUB_SHA"
+          git push origin "refs/tags/$tag"

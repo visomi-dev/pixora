@@ -1,6 +1,6 @@
 # Pixora
 
-Pixora is a TypeScript library for building web games with [PixiJS v8](https://pixijs.com/) (8.23.0 or later within v8). The API is being rebuilt around signals and game objects.
+Pixora is a TypeScript library for building web games with [PixiJS v8](https://pixijs.com/) (8.23.0 or later within v8). The 1.0 alpha API is built around signals and game objects.
 
 Pixora provides signals, game objects, typed events, device input, scoped assets, signal tweens, and a browser app with scene transitions. See the [App and scenes example](libs/pixora/README.md#app-and-scenes) and the [design documentation](docs/).
 
@@ -28,3 +28,7 @@ pnpm nx run-many -t lint typecheck test build
 ```
 
 The Pixora build uses tsdown to write bundled ESM, TypeScript declarations, and source maps to `dist/libs/pixora/`. Earlier design documents are available in the [legacy archive](docs/legacy/).
+
+## Releases
+
+The 1.0 alphas use the npm dist-tag `next`. See the [changelog](libs/pixora/CHANGELOG.md), the [migration note](libs/pixora/README.md#migrating-from-07), and the [manual release procedure](docs/releasing.md).

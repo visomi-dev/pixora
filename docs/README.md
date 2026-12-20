@@ -9,4 +9,5 @@ These documents describe the VIS-248 rebuild around game object classes, Angular
 - [Glossary](glossary.md)
 - [API sketch](api-sketch.md)
 - [Playable example shooter](../apps/example-shooter/)
+- [Release procedure](releasing.md)
 - [Legacy documentation](legacy/)

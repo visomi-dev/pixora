@@ -1,10 +1,14 @@
 ---
 title: Installation
-description: Run the current Pixora rewrite from a local checkout.
+description: Install the Pixora alpha or run it from a local checkout.
 order: 1
 ---
 
-## Set up the repository
+## Install the alpha
+
+Once the 1.0 alpha is published, run `pnpm add pixora@next pixi.js@^8.23.0` to install it with PixiJS **8.23.0 or a compatible later v8 release**.
+
+## Migrating from 0.7
 
 These docs cover Pixora's unreleased rewrite. It will ship as `1.0.0-alpha.0` under the `next` dist-tag (VIS-257). The current npm release, **0.7.0**, uses the previous, incompatible API.
 
