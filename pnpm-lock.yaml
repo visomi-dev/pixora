@@ -243,6 +243,10 @@ importers:
         version: 5.0.5(@types/node@24.19.4)(vite@8.3.5(@types/node@24.19.4)(yaml@2.9.1))
 
   libs/pixora:
+    dependencies:
+      '@preact/signals-core':
+        specifier: ^1.15.0
+        version: 1.15.0
     devDependencies:
       pixi.js:
         specifier: ^8.23.0
@@ -1059,6 +1063,9 @@ packages:
     resolution: {integrity: sha512-Vo9nkhfZxDB/sBiqIY3pjDC4mOSyure+AFlEW5hcy/tRE82MqCXjRN4InnVNMldinRt0dLYqg4HAU2XPq5e1LA==}
     peerDependencies:
       typescript: '>3.0.0'
+
+  '@preact/signals-core@1.15.0':
+    resolution: {integrity: sha512-iYhZ8rLdxFjzrBhQol4fKeSgYUJzjVEqeYeIJdT6EbcFSOpbMtA6org/SdJ2mBxVqvRJVdRD67SH+kKGpNTlMg==}
 
   '@rolldown/binding-android-arm-eabi@1.2.19':
     resolution: {integrity: sha512-e+Ebe0WT+9tbXmNKPIiC8YrWAHYwug3m6i4p3rZGGulfZri1jtI4HslT+OZnFf/OIHowWF71DTlHwXBP2SiA7A==}
@@ -3998,6 +4005,8 @@ snapshots:
       '@types/esquery': 1.5.4
       esquery: 1.7.0
       typescript: 6.0.3
+
+  '@preact/signals-core@1.15.0': {}
 
   '@rolldown/binding-android-arm-eabi@1.2.19':
     optional: true

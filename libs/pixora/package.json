@@ -9,9 +9,10 @@
     "url": "https://github.com/visomi-dev/pixora"
   },
   "files": [
-    "index.js",
-    "index.js.map",
-    "index.d.ts"
+    "**/*.js",
+    "**/*.js.map",
+    "**/*.d.ts",
+    "**/*.d.ts.map"
   ],
   "exports": {
     ".": {
@@ -24,5 +25,8 @@
   },
   "devDependencies": {
     "pixi.js": "^8.23.0"
+  },
+  "dependencies": {
+    "@preact/signals-core": "^1.15.0"
   }
 }
