@@ -1,6 +1,6 @@
 {
   "name": "pixora",
-  "version": "0.7.0",
+  "version": "1.0.0-alpha.0",
   "type": "module",
   "types": "./index.d.ts",
   "license": "MIT",
@@ -9,7 +9,13 @@
     "type": "git",
     "url": "https://github.com/visomi-dev/pixora"
   },
+  "publishConfig": {
+    "access": "public",
+    "tag": "next",
+    "provenance": true
+  },
   "files": [
+    "CHANGELOG.md",
     "**/*.js",
     "**/*.js.map",
     "**/*.d.ts",

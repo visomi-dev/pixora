@@ -1,6 +1,30 @@
 {
   "$schema": "./node_modules/nx/schemas/nx-schema.json",
   "analytics": false,
+  "release": {
+    "projects": ["pixora"],
+    "version": {
+      "currentVersionResolver": "disk",
+      "updateDependents": "never"
+    },
+    "changelog": {
+      "workspaceChangelog": false,
+      "projectChangelogs": {
+        "renderOptions": {
+          "authors": false,
+          "versionTitleDate": false
+        }
+      },
+      "automaticFromRef": true
+    },
+    "git": {
+      "commit": false,
+      "tag": false
+    },
+    "releaseTag": {
+      "pattern": "pixora@{version}"
+    }
+  },
   "namedInputs": {
     "default": ["{projectRoot}/**/*", "sharedGlobals"],
     "production": [

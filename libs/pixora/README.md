@@ -1,6 +1,10 @@
 # Pixora
 
-Pixora is a TypeScript library for building web games with PixiJS v8. Its API is being rebuilt around signals and game objects.
+Pixora is a TypeScript library for building web games with PixiJS v8. The 1.0 alpha API is built around signals and game objects.
+
+## Migrating from 0.7
+
+There is no automatic migration path from 0.7. Replace declarative component definitions with game object classes and compose them in scenes. Use signals for mutable and derived state, and signal inputs to pass reactive values to objects. Start with the [first game guide](https://github.com/visomi-dev/pixora/blob/main/apps/docs/guides/first-game.md), then see the [game objects](https://github.com/visomi-dev/pixora/blob/main/apps/docs/guides/objects.md) and [signals](https://github.com/visomi-dev/pixora/blob/main/apps/docs/guides/signals.md) guides.
 
 ## Reactive core
 
