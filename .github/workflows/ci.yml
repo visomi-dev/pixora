@@ -47,3 +47,8 @@ jobs:
         run: pnpm nx "$NX_TASK_COMMAND" -t lint typecheck typecheck-tests
       - name: Build and test
         run: pnpm nx "$NX_TASK_COMMAND" -t build test-ci
+      - name: Run end-to-end tests
+        run: |
+          PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH="$(command -v google-chrome || command -v chromium)"
+          export PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+          pnpm nx "$NX_TASK_COMMAND" -t e2e

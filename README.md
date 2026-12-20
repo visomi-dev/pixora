@@ -32,10 +32,11 @@ Requirements are Node.js 24.15.0 and pnpm 12.15.0.
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm nx run-many -t lint typecheck test build
+pnpm nx run-many -t lint typecheck typecheck-tests test build
+pnpm nx run-many -t e2e
 ```
 
-The Pixora build uses tsdown to write bundled ESM, TypeScript declarations, and source maps to `dist/libs/core/`. Earlier design documents are available in the [legacy archive](docs/legacy/).
+The Pixora build uses tsdown to write bundled ESM, TypeScript declarations, and source maps to `dist/libs/core/`. See the [development guide](docs/development.md) for the Nx generator commands and Chromium configuration. Earlier design documents are available in the [legacy archive](docs/legacy/).
 
 ## Releases
 

@@ -37,7 +37,9 @@ export default defineConfig({
       name: 'pixora-lantern-harbor',
       hooks: {
         'astro:build:done': async ({ dir }) => {
-          await cp(new URL('dist/apps/web/lantern-harbor/', repo), new URL('game/shooter/', dir), { recursive: true });
+          await cp(new URL('dist/apps/web/lantern-harbor-embedded/', repo), new URL('game/shooter/', dir), {
+            recursive: true,
+          });
         },
       },
     },

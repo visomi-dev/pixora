@@ -4,6 +4,6 @@
     "outDir": "../../../dist/out-tsc/web-lantern-harbor/app",
     "types": ["vite/client"]
   },
-  "include": ["src/**/*.ts"],
-  "exclude": ["src/**/*.spec.ts", "src/**/*.test.ts"]
+  "exclude": ["src/**/*.spec.ts", "src/**/*.test.ts"],
+  "include": ["src/**/*.ts"]
 }

@@ -19,8 +19,7 @@
       "cache": true,
       "inputs": ["production", "^production"],
       "options": {
-        "command": "astro check",
-        "cwd": "apps/web/docs",
+        "command": "astro check --root apps/web/docs",
         "env": {
           "ASTRO_TELEMETRY_DISABLED": "1"
         }
@@ -29,7 +28,7 @@
     "build": {
       "executor": "nx:run-commands",
       "cache": true,
-      "dependsOn": ["web-lantern-harbor:build"],
+      "dependsOn": ["web-lantern-harbor:build-embedded"],
       "inputs": [
         "production",
         "^production",
@@ -42,11 +41,15 @@
       ],
       "outputs": ["{workspaceRoot}/dist/apps/web/docs"],
       "options": {
-        "command": "typedoc && node tools/prepare-markdown.mjs && astro build",
-        "cwd": "apps/web/docs",
         "env": {
           "ASTRO_TELEMETRY_DISABLED": "1"
-        }
+        },
+        "commands": [
+          "typedoc --options apps/web/docs/typedoc.json",
+          "node apps/web/docs/tools/prepare-markdown.mjs",
+          "astro build --root apps/web/docs"
+        ],
+        "parallel": false
       }
     },
     "test": {
@@ -72,8 +75,7 @@
       "executor": "nx:run-commands",
       "dependsOn": ["build"],
       "options": {
-        "command": "astro preview",
-        "cwd": "apps/web/docs",
+        "command": "astro preview --ignore-lock --root apps/web/docs",
         "env": {
           "ASTRO_TELEMETRY_DISABLED": "1"
         }

@@ -12,6 +12,7 @@
 
 - Put apps in `apps/<platform>/<name>` and name their Nx projects `<platform>-<name>`. Use `web` today and `desktop` for future Electron apps.
 - Put libraries in `libs/<name>` or `libs/<scope>/<name>`.
+- Use `@nx/web:application` with Vite for browser games and `@nx/js:library` for TypeScript libraries. Use inferred targets where available. Keep Playwright projects alongside the apps they exercise and configure Astro targets in `project.json`. See the [generator commands](docs/development.md#project-generators).
 
 ## Releases
 
