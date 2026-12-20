@@ -23,20 +23,64 @@ scope.dispose();
 
 Effects created in `scope.run()` start immediately. Effects declared in game object fields start after initialization. The owning scope disposes both. An effect may return a cleanup for its current run. Use `scope.createChild()` for a nested lifetime and `scope.onDestroy()` for other resources.
 
+## App and scenes
+
+Size the mount in CSS or JavaScript. `createApp` mounts a PixiJS canvas and starts the ticker. Register scenes by key using a payload map, then navigate with `goTo`.
+
+```ts
+import { createApp, GraphicsObject, Scene } from 'pixora';
+
+type Scenes = { play: { startX: number }; pause: undefined };
+
+class Play extends Scene<Scenes['play']> {
+  override onInit(): void {
+    this.add(GraphicsObject, {
+      inputs: {
+        x: this.payload.startX,
+        y: 90,
+        draw: (graphics) => graphics.circle(0, 0, 12).fill(0x55bbff),
+      },
+    });
+  }
+}
+
+const mount = document.createElement('div');
+mount.style.width = 'min(100%, 640px)';
+mount.style.height = '360px';
+document.body.append(mount);
+
+const app = await createApp<Scenes>({
+  mount,
+  viewport: { mode: 'fit', width: 320, height: 180 },
+  renderer: { background: 0x142133, antialias: true },
+});
+
+app.scenes.register('play', Play);
+app.scenes.register('pause', Scene);
+await app.scenes.goTo('play', { startX: 80 });
+await app.scenes.push('pause', undefined, { modal: true });
+await app.scenes.pop();
+
+// Call app.destroy() when the game is unmounted.
+```
+
+Fit mode centers a fixed logical size and clips the scene to its bounds. The default resize mode tracks the mount's content area. Read `app.viewport.size.value`, `scale.value`, and `orientation.value` for viewport state. The app tries WebGPU, then WebGL with WebGL2 preferred. Set `renderer.preference` to select a backend.
+
+Scene transitions run at frame boundaries. An optional `onPrepare(signal)` hook can load data before entry. A modal overlay pauses updates below it and keeps the underlying scenes visible. Use `onEnter`, `onExit`, `onPause`, and `onResume` for scene lifecycle work. Read `app.scenes.stack.value` for the keys in drawing order.
+
+Pass `providers` to `createApp` for shared services or to `register` for services created per entry. Inject `Viewport`, `AppTicker`, and `SceneManager` from scenes and objects. The underlying PixiJS application is available through `app.pixi`.
+
 ## Game objects
 
 Extend `GameObject<Display>` to own a PixiJS display object. `ContainerObject`, `SpriteObject`, `TextObject`, and `GraphicsObject` use an `Object` suffix so they can be imported alongside their corresponding PixiJS classes.
 
 Declare inputs as public readonly fields with `input(defaultValue)` or `input.required<T>()`. Pass constants or Preact signals in `add(Type, { inputs })`. Read input values in `onInit` or later. A plain object with a `.value` property is a constant.
 
-This example can run from `libs/pixora/src` in the workspace. It uses the internal root factory and frame queue to stand in for the app and scene runtime.
+This browser example connects an object's position to a signal and sets its radius with a plain value.
 
 ```ts
 import { Graphics } from 'pixi.js';
-
-import { ContainerObject, createInjector, GameObject, input, signal } from './index.js';
-import { createRootObject } from './objects/game-object.js';
-import { FrameWriteQueue } from './reactive/frame-write-queue.js';
+import { createApp, GameObject, input, Scene, signal } from 'pixora';
 
 class Marker extends GameObject<Graphics> {
   readonly x = input(0);
@@ -47,19 +91,26 @@ class Marker extends GameObject<Graphics> {
   }
 
   override onInit(): void {
-    this.display.circle(0, 0, this.radius.value).fill(0x55bbff);
+    this.display.circle(0, 40, this.radius.value).fill(0x55bbff);
   }
 }
 
-const queue = new FrameWriteQueue();
-const stage = createRootObject(ContainerObject, { injector: createInjector([]), queue });
 const playerX = signal(40);
-const marker = stage.add(Marker, { inputs: { x: playerX, radius: 6 } });
 
+class Play extends Scene {
+  override onInit(): void {
+    this.add(Marker, { inputs: { x: playerX, radius: 6 } });
+  }
+}
+
+const mount = document.createElement('div');
+mount.style.height = '180px';
+document.body.append(mount);
+
+const app = await createApp<{ play: undefined }>({ mount });
+app.scenes.register('play', Play);
+await app.scenes.goTo('play');
 playerX.value = 64;
-queue.flush();
-console.log(marker.display.x); // 64
-stage.destroy();
 ```
 
 Signal fields named `x`, `y`, `rotation`, `scale`, `alpha`, `visible`, and `tint` queue writes to the corresponding display properties. The built-in sprite and text objects also queue their own property writes. `GraphicsObject` redraws in a scoped effect using its `draw` callback.

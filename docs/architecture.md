@@ -4,7 +4,7 @@ PixiJS owns rendering, GPU resources, the display tree, and hit testing. Pixora 
 
 ## Module dependencies
 
-Each row lists direct dependencies. The app wires the modules together through their public contracts and supplies the clock to tweens and the viewport bounds to layout.
+Each row lists direct dependencies. The app wires the modules together. The ticker will supply the clock to tweens and the viewport will supply bounds to layout.
 
 | Module                    | Responsibility                                                                     | Allowed dependencies                                                                     |
 | ------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
@@ -21,20 +21,21 @@ The optional 3D entry depends on the core. The core entry and its declarations h
 
 ## Ownership and disposal
 
-The app owns the renderer, ticker, app injector, and scene stack. The app injector provides the ticker, viewport, input, assets, event bus, and scene manager. Each scene has a child injector for its services. Pixora constructs objects inside their scene's injection context. See [ADR 0007](adr/0007-dependency-injection.md).
+The app owns the renderer, ticker, app injector, and scene stack. The app injector provides `AppTicker`, `Viewport`, and `SceneManager`. Each scene entry has a child injector for its services. Pixora constructs scene classes and their objects inside an injection context that can resolve scene and app providers. See [ADR 0007](adr/0007-dependency-injection.md).
 
 Each game object owns its display object, children, and disposal scope. Its declared inputs and state signals drive display bindings. Put bindings, listeners, subscriptions, and tweens in the scope that matches their lifetime. See [ADR 0002](adr/0002-game-objects.md).
 
-On scene exit, stop input and updates. Dispose its objects, then release scene services and the injector. Scope disposal is idempotent and cancels queued writes. Async work checks its scope before publishing results. Objects release asset references on disposal. The asset registry controls the lifetime of shared textures.
+On scene exit, stop updates and call `onExit`. Dispose the objects, then the scene service scope and references to the scene injector. App services are disposed after all scenes. Scope disposal is idempotent and cancels queued writes. Scene preparation receives an AbortSignal and should check it before using its results. The future asset registry will control the lifetime of shared textures.
 
 ## Frame order
 
-1. **Input.** Sample device state and dispatch queued input events to the active scene or overlay.
-2. **Update.** Run active object updates and advance scoped tweens using ticker delta in milliseconds.
-3. **Effects flush.** Coalesce and apply queued PixiJS property writes. Signal state itself updates synchronously under Preact's batching rules.
-4. **Layout.** Run one measure, compute, and apply phase for dirty layout roots. Content or viewport changes before this phase can affect the same frame. Invalidations raised during layout wait for the next frame.
+At the start of each tick, apply any pending viewport size or resolution and advance the oldest scene transition. A transition requested during a frame can start on the next tick. An asynchronously prepared scene enters only at a frame boundary. Resize updates the renderer and dedicated scene container without recreating scenes.
+The frame phases are ordered as follows. VIS-251 implements update, binding flush, and render.
+
+1. **Input (VIS-252).** Sample device state and dispatch queued input events.
+2. **Update.** Run active objects in parent-first snapshot order using PixiJS `deltaMS`, capped and speed-scaled. Report thrown updates to the console and continue the frame. Scoped tweens will join this phase in VIS-253.
+3. **Binding flush.** Coalesce and apply queued PixiJS property writes. Signal state itself updates synchronously under Preact's batching rules.
+4. **Layout (VIS-254).** Run one measure, compute, and apply phase for dirty layout roots. Content or viewport changes before this phase can affect the same frame. Invalidations raised during layout wait for the next frame.
 5. **Render.** PixiJS renders the resulting stage.
 
-The app runs these phases before PixiJS renders. Scene changes requested during a frame take effect between frames.
-
-The example shooter exercises these phases with playable scenes and a pause overlay. Its menus and HUD are the layout and visual acceptance fixtures. See the [product requirements](prd.md#reference-game).
+The app owns the ticker callback that renders after the binding flush. The planned example shooter will exercise these phases with playable scenes and a pause overlay. Its menus and HUD will serve as layout and visual acceptance fixtures. See the [product requirements](prd.md#reference-game).

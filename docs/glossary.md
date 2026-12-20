@@ -11,16 +11,16 @@
 | Injector              | Resolves service and configuration tokens from its providers or its parent.                                                   |
 | Injection context     | The synchronous call stack in which `inject()` can resolve a token. Pixora opens it during construction.                      |
 | Scope                 | Owns cleanup work for listeners, bindings, tweens, and child scopes. An object can register work with `scope.onDestroy()`.    |
-| DestroyRef            | An injectable handle for registering service cleanup with the app or scene scope through `onDestroy(cleanup)`.                |
+| DestroyRef            | An injectable handle for registering cleanup with an app, scene service, or game object scope.                                |
 | Game object           | A wrapper around a PixiJS display object or 3D node. It owns children and a scope and may update each frame.                  |
-| Binding               | A connection from a game object's signal field to a display property. Pixora applies writes during the frame's effects flush. |
+| Binding               | A connection from a game object's signal field to a display property. Pixora applies writes during the frame's binding flush. |
 | Lifecycle hooks       | Optional object methods that Pixora calls after input setup, during active frames, or before disposal.                        |
-| Scene                 | A root game object for a screen or game mode. The app controls when it enters and exits.                                      |
-| Overlay               | A scene stacked above the active scene. A modal overlay pauses updates below it and gets input focus.                         |
+| Scene                 | A root game object for a screen or game mode. Each entry owns a fresh object tree and service scope.                          |
+| Overlay               | A scene stacked above the active scene. A modal overlay pauses updates below it and leaves underlying scenes visible.         |
 | Example shooter       | The original fixed-shooter reference game. Its menus and HUD serve as layout and visual acceptance fixtures.                  |
-| Viewport              | The logical drawing area used to size and anchor 2D layout roots.                                                             |
+| Viewport              | The logical drawing area, with resize and fit modes and read-only size, scale, and orientation signals.                       |
 | Layout slot           | The rectangle a layout root or parent allocates to an item. A wrapper container positions that item.                          |
 | Intrinsic size        | The size content asks for when its parent has yet to assign a slot.                                                           |
 | Layout engine adapter | The contract that translates Pixora layout options and measurements into parent-local rectangles.                             |
 | View3D                | A 2D PixiJS display object that renders its own 3D tree through its own camera.                                               |
-| Ticker                | The PixiJS frame clock that drives input, updates, queued writes, layout, and rendering.                                      |
+| Ticker                | The PixiJS frame clock that drives updates, binding flush, and rendering.                                                     |

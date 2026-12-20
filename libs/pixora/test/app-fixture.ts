@@ -1,0 +1,129 @@
+import type { ApplicationOptions, Container, Ticker } from 'pixi.js';
+import type * as Pixi from 'pixi.js';
+import { afterEach, beforeEach, type Mock, vi } from 'vitest';
+
+const pixiCalls: {
+  init: Mock<(options: Partial<ApplicationOptions>) => void>;
+  render: Mock<(stage: Container) => void>;
+  resize: Mock<(width: number, height: number, resolution: number) => void>;
+  destroy: Mock<() => void>;
+} = vi.hoisted(() => ({
+  init: vi.fn<(options: Partial<ApplicationOptions>) => void>(),
+  render: vi.fn<(stage: Container) => void>(),
+  resize: vi.fn<(width: number, height: number, resolution: number) => void>(),
+  destroy: vi.fn(),
+}));
+
+export { pixiCalls };
+
+vi.mock('pixi.js', async (importOriginal) => {
+  const pixi = await importOriginal<typeof Pixi>();
+
+  class TestApplication {
+    readonly stage = new pixi.Container();
+    readonly ticker = new pixi.Ticker();
+
+    renderer?: { canvas: HTMLCanvasElement; resize: typeof pixiCalls.resize };
+
+    get canvas() {
+      return this.renderer?.canvas;
+    }
+
+    async init(options: Partial<ApplicationOptions>) {
+      pixiCalls.init(options);
+      this.renderer = { canvas: options.canvas as HTMLCanvasElement, resize: pixiCalls.resize };
+      this.ticker.add(this.render, this, pixi.UPDATE_PRIORITY.LOW);
+    }
+
+    start() {
+      this.ticker.start();
+    }
+
+    render() {
+      pixiCalls.render(this.stage);
+    }
+
+    destroy() {
+      this.ticker.destroy();
+      this.stage.destroy({ children: true });
+      this.canvas?.remove();
+      pixiCalls.destroy();
+    }
+  }
+
+  return { ...pixi, Application: TestApplication };
+});
+
+export let resize: (width: number, height: number) => void;
+
+export const disconnect: Mock<() => void> = vi.fn();
+
+class TestResizeObserver {
+  constructor(callback: ResizeObserverCallback) {
+    resize = (width, height) => {
+      callback([{ contentRect: { width, height } } as ResizeObserverEntry], this);
+    };
+  }
+
+  observe() {
+    // Resize delivery is driven by the test.
+  }
+
+  unobserve() {
+    // Pixora observes a single mount and disconnects it on teardown.
+  }
+
+  disconnect() {
+    disconnect();
+  }
+}
+
+export function mountFixture(width = 640, height = 480, devicePixelRatio = 1) {
+  const view = { devicePixelRatio, getComputedStyle: () => ({ paddingLeft: '0', paddingRight: '0' }) };
+  const canvases: { hidden: boolean; style: object; remove: ReturnType<typeof vi.fn> }[] = [];
+  const mounted = new Set<object>();
+  const mount = {
+    clientWidth: width,
+    clientHeight: height,
+    appendChild: vi.fn((canvas: object) => mounted.add(canvas)),
+    ownerDocument: {
+      defaultView: view,
+      createElement() {
+        const canvas = { hidden: false, style: {}, remove: vi.fn(() => mounted.delete(canvas)) };
+
+        canvases.push(canvas);
+
+        return canvas;
+      },
+    },
+  };
+
+  return { mount: mount as unknown as HTMLElement, appendChild: mount.appendChild, view, mounted, canvases };
+}
+
+function frame(ticker: Ticker, dt = 16): void {
+  ticker.update(ticker.lastTime + dt);
+}
+
+export function nextFrame(app: { pixi: { ticker: Ticker } }, dt?: number): void {
+  frame(app.pixi.ticker, dt);
+}
+
+export function rootOf(app: { pixi: { stage: Container } }): Container {
+  return app.pixi.stage.children[0];
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.stubGlobal('ResizeObserver', TestResizeObserver);
+  vi.stubGlobal(
+    'requestAnimationFrame',
+    vi.fn(() => 1),
+  );
+  vi.stubGlobal('cancelAnimationFrame', vi.fn());
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});

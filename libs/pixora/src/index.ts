@@ -11,3 +11,9 @@ export type { Provider, Type } from './di/injector.js';
 export { GameObject, type GameObjectDisplay } from './objects/game-object.js';
 export { input, type InputSignal } from './objects/input.js';
 export { ContainerObject, GraphicsObject, SpriteObject, TextObject } from './objects/pixi-objects.js';
+
+export { AppTicker, createApp, type App, type AppOptions } from './app/create-app.js';
+export type { AppRendererOptions } from './app/pixi-application.js';
+export { Viewport, type ViewportOptions, type ViewportSize } from './app/viewport.js';
+export { SceneManager } from './scenes/scene-manager.js';
+export { Scene } from './scenes/scene.js';

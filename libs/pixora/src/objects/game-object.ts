@@ -26,9 +26,9 @@ type ObjectType<T extends GameObject> = new () => T;
 
 /** Owns a display object, its game object children, and a disposable scope. */
 export abstract class GameObject<Display extends GameObjectDisplay = GameObjectDisplay> {
-  readonly #injector: Injector;
   readonly #ownedChildren = new Set<GameObject>();
 
+  #injector?: Injector;
   #parent?: GameObject;
   #state: 'constructing' | 'initializing' | 'initialized' | 'destroyed' = 'constructing';
 
@@ -62,12 +62,11 @@ export abstract class GameObject<Display extends GameObjectDisplay = GameObjectD
     ...[options]: InputOptions<NoInfer<T>, Values>
   ): T {
     return untracked(() => {
-      this.#assertCanAdd();
-
-      const child = createObject(type, this.#injector, options?.inputs);
+      const injector = this.#getLiveInjector();
+      const child = createObject(() => new type(), injector, options?.inputs);
 
       try {
-        this.#assertCanAdd();
+        this.#getLiveInjector();
         child.#parent = this;
         this.#ownedChildren.add(child);
         this.display.addChild(child.display);
@@ -95,6 +94,7 @@ export abstract class GameObject<Display extends GameObjectDisplay = GameObjectD
 
     this.#state = 'destroyed';
     this.#parent = undefined;
+    this.#injector = undefined;
 
     if (parent) {
       parent.#ownedChildren.delete(this);
@@ -126,16 +126,18 @@ export abstract class GameObject<Display extends GameObjectDisplay = GameObjectD
   /** Runs after inputs are connected and before the object's declared effects start. */
   onInit?(): void;
 
-  /** Runs on each active frame with the elapsed time in milliseconds. */
+  /** Runs on each active frame with the PixiJS ticker delta in milliseconds. */
   onUpdate?(dt: number): void;
 
   /** Runs once after the children are destroyed and before this object's scope is disposed. */
   onDestroy?(): void;
 
-  #assertCanAdd(): void {
-    if (this.scope.disposed || this.#state === 'destroyed' || this.#state === 'constructing') {
+  #getLiveInjector(): Injector {
+    if (!this.#injector || this.scope.disposed || this.#state === 'constructing') {
       throw new Error('Pixora children can only be added in onInit or while the parent is live.');
     }
+
+    return this.#injector;
   }
 
   #initialize(): void {
@@ -164,7 +166,7 @@ function discardObject(object: { destroy: () => void }, error: unknown): never {
   throw error;
 }
 
-function createObject<T extends GameObject>(type: ObjectType<T>, injector: Injector, values: object = {}): T {
+export function createObject<T extends GameObject>(factory: () => T, injector: Injector, values: object = {}): T {
   const scope = new Scope();
   const construction = createConstruction(scope);
 
@@ -177,7 +179,7 @@ function createObject<T extends GameObject>(type: ObjectType<T>, injector: Injec
         ],
         injector,
       );
-      const create = () => construct(construction, () => new type());
+      const create = () => construct(construction, factory);
       const { value: object, startEffects } = deferEffects(scope, () => runInInjectionContext(objectInjector, create));
 
       if (construction.object?.instance !== object) {
@@ -219,5 +221,5 @@ export function createRootObject<
 ): T {
   const injector = createInjector([{ provide: ObjectWriteQueue, useValue: runtime.queue }], runtime.injector);
 
-  return createObject(type, injector, options?.inputs);
+  return createObject(() => new type(), injector, options?.inputs);
 }

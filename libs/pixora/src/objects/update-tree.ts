@@ -1,3 +1,5 @@
+import { throwCollectedErrors } from '../reactive/throw-collected-errors.js';
+
 import type { GameObject } from './game-object.js';
 
 function collectUpdates(object: GameObject, objects: GameObject[]): void {
@@ -8,14 +10,28 @@ function collectUpdates(object: GameObject, objects: GameObject[]): void {
   }
 }
 
-export function runObjectUpdates(root: GameObject, dt: number): void {
+export function runObjectUpdates(roots: readonly GameObject[], dt: number, isClosing = () => false): void {
   const objects: GameObject[] = [];
 
-  collectUpdates(root, objects);
+  const errors: unknown[] = [];
+
+  for (const root of roots) {
+    collectUpdates(root, objects);
+  }
 
   for (const object of objects) {
+    if (isClosing()) {
+      break;
+    }
+
     if (!object.scope.disposed) {
-      object.onUpdate?.(dt);
+      try {
+        object.onUpdate?.(dt);
+      } catch (error) {
+        errors.push(error);
+      }
     }
   }
+
+  throwCollectedErrors(errors, 'Pixora object updates failed.');
 }

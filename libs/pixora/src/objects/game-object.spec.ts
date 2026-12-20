@@ -382,14 +382,14 @@ test('updates a frame snapshot in tree order and skips destroyed objects', () =>
     kept.add(Node, { inputs: { name: 'new grandchild' } });
     root.add(Node, { inputs: { name: 'new sibling' } });
   };
-  runObjectUpdates(root, 16);
+  runObjectUpdates([root], 16);
   expect(log).toEqual(['root 16', 'first 16', 'kept 16']);
   expect(root.children).toHaveLength(2);
   expect(root.children[0]).toBe(kept);
   expect(root.display.children).toEqual(root.children.map((child) => child.display));
 
   log.length = 0;
-  runObjectUpdates(root, 20);
+  runObjectUpdates([root], 20);
   expect(log).toEqual(['root 20', 'kept 20', 'new grandchild 20', 'new sibling 20']);
   root.destroy();
 });
