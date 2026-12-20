@@ -1,4 +1,4 @@
-import { throwCollectedErrors } from './throw-collected-errors.js';
+import { throwCollectedErrors } from './throw-collected-errors';
 
 const context: { active?: Scope } = {};
 

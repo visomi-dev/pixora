@@ -1,9 +1,9 @@
 import { computed, type ReadonlySignal, signal } from '@preact/signals-core';
 
-import { createEventBus, type EventBus } from '../events/create-event-bus.js';
-import type { Scope } from '../reactive/scope.js';
+import { createEventBus, type EventBus } from '../events/create-event-bus';
+import type { Scope } from '../reactive/scope';
 
-import { listen } from './listen.js';
+import { listen } from './listen';
 
 type KeyEvents = { down: string; up: string };
 

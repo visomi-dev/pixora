@@ -1,8 +1,8 @@
 import type { ReadonlySignal } from '@preact/signals-core';
 
-import { effect } from './effect.js';
-import type { Scope } from './scope.js';
-import { throwCollectedErrors } from './throw-collected-errors.js';
+import { effect } from './effect';
+import type { Scope } from './scope';
+import { throwCollectedErrors } from './throw-collected-errors';
 
 type WriteRegistration = {
   key: symbol;

@@ -1,7 +1,7 @@
 import { computed, type ReadonlySignal, signal } from '@preact/signals-core';
 
-import { getConstruction, type InputDeclaration } from './construction.js';
-import { isSignal } from './is-signal.js';
+import { getConstruction, type InputDeclaration } from './construction';
+import { isSignal } from './is-signal';
 
 const inputMarker = Symbol('Pixora input');
 

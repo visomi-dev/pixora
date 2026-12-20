@@ -1,6 +1,6 @@
 import { effect as preactEffect } from '@preact/signals-core';
 
-import { getActiveScope, type Scope, withoutActiveScope } from './scope.js';
+import { getActiveScope, type Scope, withoutActiveScope } from './scope';
 
 const deferredEffects = new WeakMap<Scope, Set<() => void>>();
 

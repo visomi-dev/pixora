@@ -1,7 +1,7 @@
 import { batch, computed, EventBus, inject, signal } from 'pixora';
 
-import { BREACH_Y, SHIP_Y, STARTING_LIVES, WIDTH } from './settings.js';
-import { type LanternKind, WAVES } from './waves.js';
+import { BREACH_Y, SHIP_Y, STARTING_LIVES, WIDTH } from './settings';
+import { type LanternKind, WAVES } from './waves';
 
 type Kind = LanternKind | 'shard' | 'spark' | 'pulse';
 

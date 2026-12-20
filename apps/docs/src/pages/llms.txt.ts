@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 
-import { guides, sitePath } from '../navigation.js';
+import { guides, sitePath } from '../navigation';
 
 export const GET: APIRoute = ({ site }) => {
   const url = (path: string) => new URL(sitePath(path), site).href;

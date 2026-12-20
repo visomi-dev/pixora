@@ -1,14 +1,14 @@
 import { batch } from '@preact/signals-core';
 import type { PointData } from 'pixi.js';
 
-import { runFrameStep } from '../app/report-frame-error.js';
-import { InjectionToken } from '../di/injector.js';
-import type { Scope } from '../reactive/scope.js';
+import { runFrameStep } from '../app/report-frame-error';
+import { InjectionToken } from '../di/injector';
+import type { Scope } from '../reactive/scope';
 
-import { createDeviceMotion, type DeviceMotion } from './device-motion.js';
-import { createKeyboard, type Keyboard } from './keyboard.js';
-import { listen } from './listen.js';
-import { createTouchGestures, type TouchGestures } from './touch-gestures.js';
+import { createDeviceMotion, type DeviceMotion } from './device-motion';
+import { createKeyboard, type Keyboard } from './keyboard';
+import { listen } from './listen';
+import { createTouchGestures, type TouchGestures } from './touch-gestures';
 
 /** Lazily provides input for the app or the current scene. */
 export type Input = {

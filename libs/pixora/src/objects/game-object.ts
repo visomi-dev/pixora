@@ -1,17 +1,17 @@
 import { untracked } from '@preact/signals-core';
 
-import { enableTweens } from '../animation/tween.js';
-import { DestroyRef } from '../di/destroy-ref.js';
-import { createInjector, inject, type Injector, runInInjectionContext } from '../di/injector.js';
-import { deferEffects } from '../reactive/effect.js';
-import type { FrameWriteQueue } from '../reactive/frame-write-queue.js';
-import { Scope, withoutActiveScope } from '../reactive/scope.js';
-import { throwCollectedErrors } from '../reactive/throw-collected-errors.js';
+import { enableTweens } from '../animation/tween';
+import { DestroyRef } from '../di/destroy-ref';
+import { createInjector, inject, type Injector, runInInjectionContext } from '../di/injector';
+import { deferEffects } from '../reactive/effect';
+import type { FrameWriteQueue } from '../reactive/frame-write-queue';
+import { Scope, withoutActiveScope } from '../reactive/scope';
+import { throwCollectedErrors } from '../reactive/throw-collected-errors';
 
-import { construct, createConstruction, getConstruction, ObjectInjector, ObjectWriteQueue } from './construction.js';
-import { bindDisplayProperties } from './display-bindings.js';
-import { connectInputs } from './input.js';
-import type { InputOptions, ObjectInputs } from './input-options.js';
+import { construct, createConstruction, getConstruction, ObjectInjector, ObjectWriteQueue } from './construction';
+import { bindDisplayProperties } from './display-bindings';
+import { connectInputs } from './input';
+import type { InputOptions, ObjectInputs } from './input-options';
 
 /** Minimal display tree operations used by a game object. */
 export type GameObjectDisplay = {

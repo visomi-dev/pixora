@@ -1,8 +1,8 @@
 import { computed, type ReadonlySignal, signal } from '@preact/signals-core';
 
-import type { Scope } from '../reactive/scope.js';
+import type { Scope } from '../reactive/scope';
 
-import { listen } from './listen.js';
+import { listen } from './listen';
 
 type Acceleration = Readonly<DeviceMotionEventAcceleration>;
 type Rotation = Readonly<DeviceMotionEventRotationRate>;

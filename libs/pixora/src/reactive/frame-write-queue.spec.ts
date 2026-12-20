@@ -1,8 +1,8 @@
 import { expect, test, vi } from 'vitest';
 
-import { computed, Scope, signal } from '../index.js';
+import { computed, Scope, signal } from '../index';
 
-import { bindFrameWrite, FrameWriteQueue } from './frame-write-queue.js';
+import { bindFrameWrite, FrameWriteQueue } from './frame-write-queue';
 
 test('applies the latest write for each target and property in first-enqueued order', () => {
   const queue = new FrameWriteQueue();

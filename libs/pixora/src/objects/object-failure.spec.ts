@@ -11,10 +11,10 @@ import {
   inject,
   input,
   signal,
-} from '../index.js';
-import { FrameWriteQueue } from '../reactive/frame-write-queue.js';
+} from '../index';
+import { FrameWriteQueue } from '../reactive/frame-write-queue';
 
-import { createRootObject } from './game-object.js';
+import { createRootObject } from './game-object';
 
 test.each(['constructor', 'binding', 'onInit', 'effect', 'attachment'] as const)(
   'rolls back the object subtree when %s fails',

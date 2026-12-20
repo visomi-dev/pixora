@@ -1,4 +1,4 @@
-import type { Scope } from '../reactive/scope.js';
+import type { Scope } from '../reactive/scope';
 
 export function listen<T extends Event>(
   scope: Scope,

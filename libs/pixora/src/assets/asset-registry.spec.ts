@@ -1,8 +1,8 @@
 import { Assets, DOMAdapter, type Spritesheet, type Texture } from 'pixi.js';
 import { beforeAll, expect, expectTypeOf, test, vi } from 'vitest';
 
-import { mountFixture, nextFrame } from '../../test/app-fixture.js';
-import { asset, type AssetManifest, AssetRegistry, createApp, inject, type Injector, Scene } from '../index.js';
+import { mountFixture, nextFrame } from '../../test/app-fixture';
+import { asset, type AssetManifest, AssetRegistry, createApp, inject, type Injector, Scene } from '../index';
 
 const text = 'data:text/plain,hello';
 const other = 'data:text/plain,world';

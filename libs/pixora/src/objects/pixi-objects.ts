@@ -10,11 +10,11 @@ import {
   type TextStyleOptions,
 } from 'pixi.js';
 
-import { effect } from '../reactive/effect.js';
+import { effect } from '../reactive/effect';
 
-import { declareDisplayBinding } from './display-bindings.js';
-import { GameObject } from './game-object.js';
-import { input } from './input.js';
+import { declareDisplayBinding } from './display-bindings';
+import { GameObject } from './game-object';
+import { input } from './input';
 
 abstract class PixiObject<Display extends Container> extends GameObject<Display> {
   /** Horizontal position in the parent's coordinate space. */

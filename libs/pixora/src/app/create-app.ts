@@ -1,17 +1,17 @@
 import { Container, Point, type Application, type PointData, type Ticker } from 'pixi.js';
 
-import { type AssetManifest, AssetRegistry, createAssetViews } from '../assets/asset-registry.js';
-import { DestroyRef } from '../di/destroy-ref.js';
-import { createInjector, InjectionToken, type Injector, type Provider } from '../di/injector.js';
-import { createEventBus, EventBus } from '../events/create-event-bus.js';
-import { createInputRuntime, createInputView, Input } from '../input/input-runtime.js';
-import { ObjectWriteQueue } from '../objects/construction.js';
-import { FrameWriteQueue } from '../reactive/frame-write-queue.js';
-import { Scope } from '../reactive/scope.js';
-import { createSceneManager, SceneManager } from '../scenes/scene-manager.js';
+import { type AssetManifest, AssetRegistry, createAssetViews } from '../assets/asset-registry';
+import { DestroyRef } from '../di/destroy-ref';
+import { createInjector, InjectionToken, type Injector, type Provider } from '../di/injector';
+import { createEventBus, EventBus } from '../events/create-event-bus';
+import { createInputRuntime, createInputView, Input } from '../input/input-runtime';
+import { ObjectWriteQueue } from '../objects/construction';
+import { FrameWriteQueue } from '../reactive/frame-write-queue';
+import { Scope } from '../reactive/scope';
+import { createSceneManager, SceneManager } from '../scenes/scene-manager';
 
-import { initPixiApplication, type AppRendererOptions } from './pixi-application.js';
-import { runFrameStep } from './report-frame-error.js';
+import { initPixiApplication, type AppRendererOptions } from './pixi-application';
+import { runFrameStep } from './report-frame-error';
 import {
   createViewport,
   getDesignSize,
@@ -21,7 +21,7 @@ import {
   Viewport,
   type ViewportOptions,
   type ViewportSize,
-} from './viewport.js';
+} from './viewport';
 
 /** Options for mounting a Pixora app. */
 export type AppOptions = {

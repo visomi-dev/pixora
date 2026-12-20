@@ -1,11 +1,11 @@
 import { computed, GraphicsObject, inject, Input, Scene, signal, tween } from 'pixora';
 
-import { drawBody, drawShip } from '../flight-art.js';
-import { Navigation, type Results } from '../navigation.js';
-import { HEIGHT, TITLE, WIDTH } from '../settings.js';
-import { AMBER, Button, INK, label, LINE, MINT, MUTED, PANEL } from '../ui.js';
+import { drawBody, drawShip } from '../flight-art';
+import { Navigation, type Results } from '../navigation';
+import { HEIGHT, TITLE, WIDTH } from '../settings';
+import { AMBER, Button, INK, label, LINE, MINT, MUTED, PANEL } from '../ui';
 
-import { HarborScene } from './harbor-scene.js';
+import { HarborScene } from './harbor-scene';
 
 export class MenuScene extends HarborScene {
   private readonly shipY = signal(335);

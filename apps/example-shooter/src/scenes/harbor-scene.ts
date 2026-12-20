@@ -1,7 +1,7 @@
 import { AssetRegistry, inject, Input, Scene, SpriteObject } from 'pixora';
 
-import { Navigation } from '../navigation.js';
-import { type assets, BestScore } from '../settings.js';
+import { Navigation } from '../navigation';
+import { type assets, BestScore } from '../settings';
 
 export abstract class HarborScene<Payload = undefined> extends Scene<Payload> {
   private readonly assets = inject<AssetRegistry<typeof assets>>(AssetRegistry);

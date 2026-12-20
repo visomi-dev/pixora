@@ -2,11 +2,11 @@ import { Assets, Container, DOMAdapter, Texture } from 'pixi.js';
 import { type App } from 'pixora';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 
-import { mountFixture, nextFrame, rootOf } from '../../../libs/pixora/test/app-fixture.js';
-import { createGame } from '../src/game.js';
-import { GameState } from '../src/game-state.js';
-import { type Screens } from '../src/navigation.js';
-import { BestScore, STARTING_LIVES } from '../src/settings.js';
+import { mountFixture, nextFrame, rootOf } from '../../../libs/pixora/test/app-fixture';
+import { createGame } from '../src/game';
+import { GameState } from '../src/game-state';
+import { type Screens } from '../src/navigation';
+import { BestScore, STARTING_LIVES } from '../src/settings';
 
 let app: App<Screens> | undefined;
 

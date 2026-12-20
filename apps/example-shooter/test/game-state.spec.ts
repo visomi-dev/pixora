@@ -1,9 +1,9 @@
 import { createEventBus, createInjector, EventBus, runInInjectionContext, Scope } from 'pixora';
 import { expect, test } from 'vitest';
 
-import { type Body, circlesTouch, GameState, type PlayEvents } from '../src/game-state.js';
-import { STARTING_LIVES } from '../src/settings.js';
-import { WAVES } from '../src/waves.js';
+import { type Body, circlesTouch, GameState, type PlayEvents } from '../src/game-state';
+import { STARTING_LIVES } from '../src/settings';
+import { WAVES } from '../src/waves';
 
 function setup() {
   const scope = new Scope();

@@ -1,13 +1,13 @@
 import { computed, ContainerObject, EventBus, GraphicsObject, inject, signal, tween, VirtualGamepad } from 'pixora';
 
-import { drawBody, drawShip } from '../flight-art.js';
-import { DragToSteer } from '../flight-controls.js';
-import { type Body, GameState, type PlayEvents } from '../game-state.js';
-import { BREACH_Y, SHIP_Y, TouchControls, WIDTH } from '../settings.js';
-import { AMBER, Button, INK, label, LINE, MINT, MUTED } from '../ui.js';
-import { WAVES } from '../waves.js';
+import { drawBody, drawShip } from '../flight-art';
+import { DragToSteer } from '../flight-controls';
+import { type Body, GameState, type PlayEvents } from '../game-state';
+import { BREACH_Y, SHIP_Y, TouchControls, WIDTH } from '../settings';
+import { AMBER, Button, INK, label, LINE, MINT, MUTED } from '../ui';
+import { WAVES } from '../waves';
 
-import { HarborScene } from './harbor-scene.js';
+import { HarborScene } from './harbor-scene';
 
 export class PlayScene extends HarborScene {
   private readonly state = inject(GameState);

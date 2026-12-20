@@ -1,7 +1,7 @@
 import { expect, expectTypeOf, test, vi } from 'vitest';
 
-import { mountFixture, nextFrame } from '../../test/app-fixture.js';
-import { createApp, createEventBus, DestroyRef, EventBus, inject, Scene, Scope } from '../index.js';
+import { mountFixture, nextFrame } from '../../test/app-fixture';
+import { createApp, createEventBus, DestroyRef, EventBus, inject, Scene, Scope } from '../index';
 
 type Messages = { score: { points: number }; ping: undefined };
 

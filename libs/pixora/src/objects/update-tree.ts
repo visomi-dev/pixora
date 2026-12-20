@@ -1,7 +1,7 @@
-import { snapshotTweens } from '../animation/tween.js';
-import { throwCollectedErrors } from '../reactive/throw-collected-errors.js';
+import { snapshotTweens } from '../animation/tween';
+import { throwCollectedErrors } from '../reactive/throw-collected-errors';
 
-import type { GameObject } from './game-object.js';
+import type { GameObject } from './game-object';
 
 type Update = { object: GameObject; tweens: ReturnType<typeof snapshotTweens> };
 

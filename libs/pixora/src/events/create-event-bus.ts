@@ -1,5 +1,5 @@
-import { InjectionToken } from '../di/injector.js';
-import { getActiveScope, type Scope } from '../reactive/scope.js';
+import { InjectionToken } from '../di/injector';
+import { getActiveScope, type Scope } from '../reactive/scope';
 
 type Owner = Pick<Scope, 'onDestroy'>;
 type Unsubscribe = () => void;

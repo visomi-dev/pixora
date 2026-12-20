@@ -1,11 +1,11 @@
 import { batch, computed, type ReadonlySignal, signal as writableSignal } from '@preact/signals-core';
 import type { Spritesheet, Texture } from 'pixi.js';
 
-import { runFrameStep } from '../app/report-frame-error.js';
-import { InjectionToken } from '../di/injector.js';
-import type { Scope } from '../reactive/scope.js';
+import { runFrameStep } from '../app/report-frame-error';
+import { InjectionToken } from '../di/injector';
+import type { Scope } from '../reactive/scope';
 
-import { type AssetSource, retainAsset } from './shared-assets.js';
+import { type AssetSource, retainAsset } from './shared-assets';
 
 declare const assetResult: unique symbol;
 

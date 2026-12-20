@@ -27,4 +27,4 @@ pnpm install --frozen-lockfile
 pnpm nx run-many -t lint typecheck test build
 ```
 
-The build writes the ESM package and TypeScript declarations to `dist/libs/pixora/`. Earlier design documents are available in the [legacy archive](docs/legacy/).
+The Pixora build uses tsdown to write bundled ESM, TypeScript declarations, and source maps to `dist/libs/pixora/`. Earlier design documents are available in the [legacy archive](docs/legacy/).

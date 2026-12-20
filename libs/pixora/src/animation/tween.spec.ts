@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 
-import { mountFixture, nextFrame, pixiCalls } from '../../test/app-fixture.js';
-import { ContainerObject, createApp, Scene, signal, tween, type Tween, type TweenEasing } from '../index.js';
+import { mountFixture, nextFrame, pixiCalls } from '../../test/app-fixture';
+import { ContainerObject, createApp, Scene, signal, tween, type Tween, type TweenEasing } from '../index';
 
 async function play<T extends Scene>(create: () => T, firstDelta = 1) {
   const app = await createApp<{ play: undefined; pause: undefined; next: undefined }>({ mount: mountFixture().mount });

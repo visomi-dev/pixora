@@ -1,12 +1,12 @@
 import { computed, type ReadonlySignal, signal } from '@preact/signals-core';
 import { Circle, Container, Graphics } from 'pixi.js';
 
-import { GameObject } from '../objects/game-object.js';
-import { input } from '../objects/input.js';
-import { ContainerObject, GraphicsObject } from '../objects/pixi-objects.js';
-import { effect } from '../reactive/effect.js';
+import { GameObject } from '../objects/game-object';
+import { input } from '../objects/input';
+import { ContainerObject, GraphicsObject } from '../objects/pixi-objects';
+import { effect } from '../reactive/effect';
 
-import { injectPointer, type PointerDrag } from './inject-pointer.js';
+import { injectPointer, type PointerDrag } from './inject-pointer';
 
 /** Buttons on the on-screen gamepad. */
 export type GamepadButton = 'fire' | 'jump' | 'action1' | 'action2';

@@ -1,6 +1,6 @@
 import { Assets, path, type UnresolvedAsset } from 'pixi.js';
 
-import { reportFrameError } from '../app/report-frame-error.js';
+import { reportFrameError } from '../app/report-frame-error';
 
 export type AssetSource = string | UnresolvedAsset;
 

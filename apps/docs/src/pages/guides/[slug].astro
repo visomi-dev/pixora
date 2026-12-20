@@ -1,6 +1,6 @@
 ---
 import DocsPage from '../../layouts/docs-page.astro';
-import { guides } from '../../navigation.js';
+import { guides } from '../../navigation';
 
 export function getStaticPaths() {
   return guides.map((guide) => ({ params: { slug: guide.slug }, props: guide }));

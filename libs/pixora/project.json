@@ -14,16 +14,13 @@
       ]
     },
     "build": {
-      "executor": "@nx/js:tsc",
+      "executor": "nx:run-commands",
       "cache": true,
       "inputs": ["production"],
-      "outputs": ["{options.outputPath}"],
+      "outputs": ["{workspaceRoot}/dist/libs/pixora"],
       "options": {
-        "main": "libs/pixora/src/index.ts",
-        "rootDir": "libs/pixora/src",
-        "outputPath": "dist/libs/pixora",
-        "tsConfig": "libs/pixora/tsconfig.lib.json",
-        "assets": ["libs/pixora/README.md"]
+        "command": "tsdown",
+        "cwd": "libs/pixora"
       }
     }
   }

@@ -1,8 +1,8 @@
 import { batch, computed, type ReadonlySignal, signal } from '@preact/signals-core';
 import { type Application, type Container, Graphics } from 'pixi.js';
 
-import { InjectionToken } from '../di/injector.js';
-import type { Scope } from '../reactive/scope.js';
+import { InjectionToken } from '../di/injector';
+import type { Scope } from '../reactive/scope';
 
 /** Logical width and height in game units. */
 export type ViewportSize = Readonly<{ width: number; height: number }>;
