@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 
-import { mountFixture, nextFrame, pixiCalls, rootOf } from '../../test/app-fixture.js';
+import { mountFixture, nextFrame, pixiCalls, rootOf } from '../../test/app-fixture';
 import {
   AppTicker,
   ContainerObject,
@@ -11,7 +11,7 @@ import {
   Scene,
   SceneManager,
   Viewport,
-} from '../index.js';
+} from '../index';
 
 test('constructs scene classes and factories in context with typed payloads and scene-owned providers', async () => {
   type Scenes = { menu: undefined; play: { startX: number }; maybe: number | undefined };

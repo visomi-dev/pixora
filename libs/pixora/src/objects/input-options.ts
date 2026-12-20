@@ -1,6 +1,6 @@
 import type { ReadonlySignal } from '@preact/signals-core';
 
-import type { InputSignal } from './input.js';
+import type { InputSignal } from './input';
 
 type InputValue<T> = T extends ReadonlySignal<infer Value> ? Value | ReadonlySignal<Value> : never;
 

@@ -10,10 +10,10 @@ import {
   signal,
   SpriteObject,
   TextObject,
-} from '../index.js';
-import { FrameWriteQueue } from '../reactive/frame-write-queue.js';
+} from '../index';
+import { FrameWriteQueue } from '../reactive/frame-write-queue';
 
-import { createRootObject } from './game-object.js';
+import { createRootObject } from './game-object';
 
 test('coalesces every common transform binding and cancels queued writes when detached', () => {
   const queue = new FrameWriteQueue();

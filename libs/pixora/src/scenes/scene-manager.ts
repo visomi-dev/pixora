@@ -1,19 +1,13 @@
 import { batch, computed, type ReadonlySignal, signal } from '@preact/signals-core';
 import type { Container } from 'pixi.js';
 
-import { runFrameStep } from '../app/report-frame-error.js';
-import { InjectionToken, type Injector, type Provider } from '../di/injector.js';
-import { runObjectUpdates } from '../objects/update-tree.js';
-import { throwCollectedErrors } from '../reactive/throw-collected-errors.js';
+import { runFrameStep } from '../app/report-frame-error';
+import { InjectionToken, type Injector, type Provider } from '../di/injector';
+import { runObjectUpdates } from '../objects/update-tree';
+import { throwCollectedErrors } from '../reactive/throw-collected-errors';
 
-import {
-  createSceneEntry,
-  disposeScene,
-  routeSceneInput,
-  type SceneDefinition,
-  type SceneEntry,
-} from './scene-entry.js';
-import { Scene } from './scene.js';
+import { createSceneEntry, disposeScene, routeSceneInput, type SceneDefinition, type SceneEntry } from './scene-entry';
+import { Scene } from './scene';
 
 type SceneKey<Scenes> = Extract<keyof Scenes, string>;
 type SceneClass<Payload> = new () => Scene<Payload>;

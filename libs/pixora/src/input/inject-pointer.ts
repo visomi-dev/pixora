@@ -1,12 +1,12 @@
 import { computed, type ReadonlySignal, signal } from '@preact/signals-core';
 import type { EventMode, FederatedPointerEvent, PointData } from 'pixi.js';
 
-import { inject } from '../di/injector.js';
-import { createEventBus } from '../events/create-event-bus.js';
-import { getConstruction } from '../objects/construction.js';
-import type { Scope } from '../reactive/scope.js';
+import { inject } from '../di/injector';
+import { createEventBus } from '../events/create-event-bus';
+import { getConstruction } from '../objects/construction';
+import type { Scope } from '../reactive/scope';
 
-import { type createInputView, InputView } from './input-runtime.js';
+import { type createInputView, InputView } from './input-runtime';
 
 /** A pointer and its object-local x and y, sampled when Pixi delivers the event. */
 export type PointerSample = Readonly<PointData> & {

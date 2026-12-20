@@ -1,7 +1,7 @@
 import { Container, Rectangle } from 'pixi.js';
 import { GameObject, injectPointer, signal } from 'pixora';
 
-import { WIDTH } from './settings.js';
+import { WIDTH } from './settings';
 
 export class DragToSteer extends GameObject<Container> {
   private readonly pointer = injectPointer();

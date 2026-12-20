@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 
-import { mountFixture, nextFrame } from '../../test/app-fixture.js';
-import { createApp, Input } from '../index.js';
+import { mountFixture, nextFrame } from '../../test/app-fixture';
+import { createApp, Input } from '../index';
 
 test.each([true, false])('motion is safe without sensors (window present: %s)', async (hasWindow) => {
   const { mount, view } = mountFixture();

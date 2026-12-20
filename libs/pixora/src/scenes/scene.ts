@@ -1,7 +1,7 @@
 import { Container } from 'pixi.js';
 
-import { inject, InjectionToken } from '../di/injector.js';
-import { GameObject } from '../objects/game-object.js';
+import { inject, InjectionToken } from '../di/injector';
+import { GameObject } from '../objects/game-object';
 
 export const ScenePayload = new InjectionToken<unknown>('Pixora scene payload');
 

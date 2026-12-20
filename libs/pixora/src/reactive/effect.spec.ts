@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 
-import { computed, effect, Scope, signal } from '../index.js';
+import { computed, effect, Scope, signal } from '../index';
 
 test('cleans up before rerunning and unsubscribes when its scope is disposed', () => {
   const scope = new Scope();

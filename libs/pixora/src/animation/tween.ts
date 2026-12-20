@@ -1,7 +1,7 @@
 import type { Signal } from '@preact/signals-core';
 
-import { reportFrameError } from '../app/report-frame-error.js';
-import { getActiveScope, type Scope } from '../reactive/scope.js';
+import { reportFrameError } from '../app/report-frame-error';
+import { getActiveScope, type Scope } from '../reactive/scope';
 
 /** Maps normalized elapsed time to interpolation progress. */
 export type TweenEasing = 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out' | ((t: number) => number);

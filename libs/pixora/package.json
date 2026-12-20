@@ -2,6 +2,7 @@
   "name": "pixora",
   "version": "0.7.0",
   "type": "module",
+  "types": "./index.d.ts",
   "license": "MIT",
   "sideEffects": false,
   "repository": {

@@ -14,11 +14,11 @@ import {
   type InputSignal,
   Scope,
   signal,
-} from '../index.js';
-import { FrameWriteQueue } from '../reactive/frame-write-queue.js';
+} from '../index';
+import { FrameWriteQueue } from '../reactive/frame-write-queue';
 
-import { createRootObject } from './game-object.js';
-import { runObjectUpdates } from './update-tree.js';
+import { createRootObject } from './game-object';
+import { runObjectUpdates } from './update-tree';
 
 function createRuntime(injector = createInjector([])) {
   return { injector, queue: new FrameWriteQueue() };

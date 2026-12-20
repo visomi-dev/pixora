@@ -1,7 +1,7 @@
 import { type Graphics } from 'pixi.js';
 
-import { type Body } from './game-state.js';
-import { AMBER, INK, MINT } from './ui.js';
+import { type Body } from './game-state';
+import { AMBER, INK, MINT } from './ui';
 
 export function drawShip(g: Graphics): void {
   g.poly([-10, 8, -6, 22, 0, 16, 6, 22, 10, 8]).fill({ color: MINT, alpha: 0.36 });

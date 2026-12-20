@@ -165,8 +165,9 @@ export default [
           checkTypeImports: true,
           ignorePackages: true,
           pattern: {
-            js: 'always',
             json: 'always',
+            css: 'always',
+            astro: 'always',
             mjs: 'always',
             cjs: 'always',
             mts: 'always',
@@ -224,6 +225,11 @@ export default [
       'max-lines': ['error', { max: 500, skipBlankLines: true, skipComments: true }],
       'no-restricted-syntax': [
         'error',
+        {
+          selector:
+            ':matches(ImportDeclaration, ExportNamedDeclaration, ExportAllDeclaration, ImportExpression)[source.value=/^\\..*\\.[jt]sx?$/]',
+          message: 'Omit JavaScript and TypeScript file extensions from relative module imports and exports.',
+        },
         {
           selector:
             'AwaitExpression:not(VariableDeclarator > AwaitExpression.init):not(ExpressionStatement > AwaitExpression.expression)',

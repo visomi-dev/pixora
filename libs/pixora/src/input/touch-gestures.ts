@@ -1,10 +1,10 @@
 import { computed, type ReadonlySignal, signal } from '@preact/signals-core';
 import type { PointData } from 'pixi.js';
 
-import { createEventBus } from '../events/create-event-bus.js';
-import type { Scope } from '../reactive/scope.js';
+import { createEventBus } from '../events/create-event-bus';
+import type { Scope } from '../reactive/scope';
 
-import { listen } from './listen.js';
+import { listen } from './listen';
 
 /** A gesture and its position in logical viewport coordinates. */
 export type Gesture = Readonly<PointData> &

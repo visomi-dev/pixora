@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 
-import { guides, sitePath } from '../navigation.js';
+import { guides, sitePath } from '../navigation';
 
 const apiSources = import.meta.glob<string>('../../.generated/api/**/*.md', {
   eager: true,

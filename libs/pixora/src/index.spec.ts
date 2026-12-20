@@ -1,17 +1,7 @@
 import * as preact from '@preact/signals-core';
 import { expect, test, vi } from 'vitest';
 
-import {
-  batch,
-  computed,
-  effect,
-  Scope,
-  signal,
-  untracked,
-  version,
-  type ReadonlySignal,
-  type Signal,
-} from './index.js';
+import { batch, computed, effect, Scope, signal, untracked, version, type ReadonlySignal, type Signal } from './index';
 
 test('exports the current library version', () => {
   expect(version).toBe('0.7.0');

@@ -21,7 +21,7 @@
 - Use strict types. Prefer inference when the type is clear, and use `unknown` for values with an uncertain type.
 - Define object shapes with `type` and keep imports at the top of each file. Mark type-only imports with `import type` or an inline `type` specifier.
 - Use kebab-case filenames, with `.spec.ts` for tests. Prefix intentionally unused variables and parameters with `_`.
-- Group imports with external dependencies first and relative imports after a blank line. Use `.js` specifiers for relative imports of TypeScript modules that compile to ESM.
+- Group imports with external dependencies first and relative imports after a blank line. Omit JavaScript and TypeScript file extensions from relative module imports and exports. Keep extensions such as `.json`, `.css`, `.astro`, `.mjs`, `.cjs`, `.mts`, and `.cts`.
 
 ## Privacy and evidence
 

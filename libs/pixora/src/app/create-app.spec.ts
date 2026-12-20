@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 
-import { disconnect, mountFixture, nextFrame, pixiCalls, resize, rootOf } from '../../test/app-fixture.js';
-import { AppTicker, ContainerObject, createApp, Scene, SceneManager, signal, Viewport } from '../index.js';
+import { disconnect, mountFixture, nextFrame, pixiCalls, resize, rootOf } from '../../test/app-fixture';
+import { AppTicker, ContainerObject, createApp, Scene, SceneManager, signal, Viewport } from '../index';
 
 test('prefers WebGPU, retries with WebGL2 preferred, and owns the canvas and ticker', async () => {
   const { mount, canvases, mounted } = mountFixture();

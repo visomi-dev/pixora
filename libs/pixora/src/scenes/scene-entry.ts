@@ -1,14 +1,14 @@
 import { Container } from 'pixi.js';
 
-import { AssetRegistry } from '../assets/asset-registry.js';
-import { DestroyRef } from '../di/destroy-ref.js';
-import { createInjector, type Injector, type Provider } from '../di/injector.js';
-import { type createInputRuntime, createInputView, Input, InputView } from '../input/input-runtime.js';
-import { createObject } from '../objects/game-object.js';
-import { Scope } from '../reactive/scope.js';
-import { throwCollectedErrors } from '../reactive/throw-collected-errors.js';
+import { AssetRegistry } from '../assets/asset-registry';
+import { DestroyRef } from '../di/destroy-ref';
+import { createInjector, type Injector, type Provider } from '../di/injector';
+import { type createInputRuntime, createInputView, Input, InputView } from '../input/input-runtime';
+import { createObject } from '../objects/game-object';
+import { Scope } from '../reactive/scope';
+import { throwCollectedErrors } from '../reactive/throw-collected-errors';
 
-import { type Scene, ScenePayload } from './scene.js';
+import { type Scene, ScenePayload } from './scene';
 
 export type SceneDefinition = {
   create: () => Scene<unknown>;

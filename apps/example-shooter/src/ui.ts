@@ -9,7 +9,7 @@ import {
   TextObject,
 } from 'pixora';
 
-import { FONT } from './settings.js';
+import { FONT } from './settings';
 
 export const INK = 0xe9faf7;
 export const MINT = 0x88ead2;

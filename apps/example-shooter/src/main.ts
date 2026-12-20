@@ -1,8 +1,8 @@
 import { AssetRegistry, DestroyRef, effect, Scope } from 'pixora';
 
-import { createGame } from './game.js';
-import { Navigation } from './navigation.js';
-import { TITLE } from './settings.js';
+import { createGame } from './game';
+import { Navigation } from './navigation';
+import { TITLE } from './settings';
 
 import './style.css';
 

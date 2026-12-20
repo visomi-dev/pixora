@@ -1,18 +1,8 @@
 import { type Container, EventBoundary, FederatedPointerEvent, Graphics } from 'pixi.js';
 import { expect, test, vi } from 'vitest';
 
-import { mountFixture, nextFrame } from '../../test/app-fixture.js';
-import {
-  type App,
-  createApp,
-  GameObject,
-  inject,
-  injectPointer,
-  Input,
-  Scene,
-  Scope,
-  VirtualGamepad,
-} from '../index.js';
+import { mountFixture, nextFrame } from '../../test/app-fixture';
+import { type App, createApp, GameObject, inject, injectPointer, Input, Scene, Scope, VirtualGamepad } from '../index';
 
 async function transition(app: Pick<App, 'pixi'>, change: Promise<void>): Promise<void> {
   nextFrame(app);

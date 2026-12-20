@@ -1,8 +1,8 @@
-import { InjectionToken, type Injector } from '../di/injector.js';
-import type { FrameWriteQueue } from '../reactive/frame-write-queue.js';
-import { getActiveScope, type Scope } from '../reactive/scope.js';
+import { InjectionToken, type Injector } from '../di/injector';
+import type { FrameWriteQueue } from '../reactive/frame-write-queue';
+import { getActiveScope, type Scope } from '../reactive/scope';
 
-import type { GameObject } from './game-object.js';
+import type { GameObject } from './game-object';
 
 export type InputDeclaration = {
   required: boolean;

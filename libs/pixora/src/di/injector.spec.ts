@@ -10,7 +10,7 @@ import {
   runInInjectionContext,
   Scope,
   type Type,
-} from '../index.js';
+} from '../index';
 
 test('injects classes and factory dependencies across a provider hierarchy', () => {
   const label = new InjectionToken<string>('label');

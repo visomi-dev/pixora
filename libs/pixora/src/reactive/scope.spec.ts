@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 
-import { effect, Scope } from '../index.js';
+import { effect, Scope } from '../index';
 
 test('disposes children first, then cleanups in reverse registration order', () => {
   const parent = new Scope();

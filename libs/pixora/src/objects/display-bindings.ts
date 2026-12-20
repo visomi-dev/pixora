@@ -1,10 +1,10 @@
 import type { ReadonlySignal } from '@preact/signals-core';
 
-import { bindFrameWrite, type FrameWriteQueue } from '../reactive/frame-write-queue.js';
-import type { Scope } from '../reactive/scope.js';
+import { bindFrameWrite, type FrameWriteQueue } from '../reactive/frame-write-queue';
+import type { Scope } from '../reactive/scope';
 
-import { getConstruction } from './construction.js';
-import { isSignal } from './is-signal.js';
+import { getConstruction } from './construction';
+import { isSignal } from './is-signal';
 
 const properties = ['x', 'y', 'rotation', 'scale', 'alpha', 'visible', 'tint'] as const;
 
