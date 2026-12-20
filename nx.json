@@ -2,7 +2,7 @@
   "$schema": "./node_modules/nx/schemas/nx-schema.json",
   "analytics": false,
   "release": {
-    "projects": ["pixora"],
+    "projects": ["core"],
     "version": {
       "currentVersionResolver": "disk",
       "updateDependents": "never"

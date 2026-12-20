@@ -2,6 +2,10 @@
 
 PixiJS owns rendering, GPU resources, the display tree, and hit testing. Pixora structures game state, object ownership, scenes, and the order of work on the PixiJS ticker. Game code composes Pixora objects and can use the underlying PixiJS display objects directly. This is the VIS-248 target architecture. Decision status is tracked in the [ADR index](adr/).
 
+## Workspace layout
+
+Apps live in `apps/<platform>/<name>` with Nx project names `<platform>-<name>`. The docs and Lantern Harbor use the `web` platform. Future Electron apps can use `desktop`. Libraries live in `libs/<name>` or `libs/<scope>/<name>`. The Pixora package lives in `libs/core` as one Nx project.
+
 ## Module dependencies
 
 Each row lists direct dependencies. The app wires the modules together. The ticker supplies the clock to tweens.
@@ -42,4 +46,4 @@ The app runs input, update, binding flush, layout, 3D projection bindings, and r
 
 With a modal in the stack, the top scene receives keyboard, gestures, and Pixora pointer events. The app suspends its own keyboard and gesture view and blocks Pixi hit testing and saved pointer targets in other scenes. Without a modal, scene views share keyboard and gesture input, and Pixi hit-tests in display order. See [ADR 0006](adr/0006-events-input-assets.md).
 
-A scene or game object can create a layout root through the injected `Layout` service. The anchor and stack adapter receives a snapshot and a measurement callback. The shared bridge applies the resulting rectangles to slot wrappers and keeps authored transforms on the object displays. The [example shooter](../apps/example-shooter/) uses viewport roots for the HUD, pause overlay, and menus and keeps the playfield in game coordinates. See [ADR 0004](adr/0004-layout-wrapper.md).
+A scene or game object can create a layout root through the injected `Layout` service. The anchor and stack adapter receives a snapshot and a measurement callback. The shared bridge applies the resulting rectangles to slot wrappers and keeps authored transforms on the object displays. The [Lantern Harbor example](../apps/web/lantern-harbor/) uses viewport roots for the HUD, pause overlay, and menus and keeps the playfield in game coordinates. See [ADR 0004](adr/0004-layout-wrapper.md).

@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "../../../dist/out-tsc/web-lantern-harbor/spec",
+    "types": ["node"]
+  },
+  "include": ["test/**/*.ts", "*.config.mts"],
+  "references": [
+    { "path": "./tsconfig.app.json" },
+    { "path": "../../../libs/core/tsconfig.lib.json" },
+    { "path": "../../../libs/core/tsconfig.spec.json" }
+  ]
+}

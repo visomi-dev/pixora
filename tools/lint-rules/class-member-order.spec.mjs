@@ -4,8 +4,8 @@ import { ESLint, Linter } from 'eslint';
 import { expect, test } from 'vitest';
 
 const ruleId = 'perfectionist/sort-classes';
-const filename = fileURLToPath(new URL('../../libs/pixora/src/index.ts', import.meta.url));
-const directories = ['../../', '../../libs/pixora/'];
+const filename = fileURLToPath(new URL('../../libs/core/src/index.ts', import.meta.url));
+const directories = ['../../', '../../libs/core/'];
 
 test.each(directories)('orders TypeScript class members from %s', { timeout: 30_000 }, async (directory) => {
   const cwd = fileURLToPath(new URL(directory, import.meta.url));

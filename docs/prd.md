@@ -18,7 +18,7 @@ Pixora first serves Michael's games. It also serves TypeScript developers buildi
 
 ## Reference game
 
-Lantern Harbor is Pixora's playable [reference game](../apps/example-shooter/), an original fixed shooter.
+Lantern Harbor is Pixora's playable [reference game](../apps/web/lantern-harbor/), an original fixed shooter.
 
 The game uses class-based game objects, signal inputs and state, dependency injection, and scene transitions with a pause overlay. It demonstrates keyboard and touch controls, an on-screen virtual gamepad, typed events, keyed assets, and tweens.
 

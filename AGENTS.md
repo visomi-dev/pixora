@@ -8,15 +8,20 @@
 - Write code, comments, documentation, and development artifacts in English. Use comments to explain intent or constraints that the code does not make clear.
 - Verify the relevant behavior and report the checks actually run and their limits.
 
+## Workspace layout
+
+- Put apps in `apps/<platform>/<name>` and name their Nx projects `<platform>-<name>`. Use `web` today and `desktop` for future Electron apps.
+- Put libraries in `libs/<name>` or `libs/<scope>/<name>`.
+
 ## Releases
 
-- Review the Pixora version in `libs/pixora/package.json` and its conventional-commit changelog in a pull request.
+- Review the Pixora version in `libs/core/package.json` and its conventional-commit changelog in a pull request.
 - Only Michael dispatches a live release from `main`. The manual workflow defaults to a dry run and is the only place that publishes the library and pushes its release tag. Follow the [release procedure](docs/releasing.md).
 
 ## Pixora architecture
 
 - PixiJS renders. Pixora provides the structure for building games with signals and game objects.
-- Expose the public API only through `libs/pixora/src/index.ts`. Import internal implementation files directly.
+- Expose the public API only through `libs/core/src/index.ts`. Import internal implementation files directly.
 - Give every subscription and listener an owning disposable scope that releases it when disposed.
 - Test every public behavior through the public API.
 - Keep the ESM output, declarations, and package exports in agreement.

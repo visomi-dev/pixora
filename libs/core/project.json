@@ -1,0 +1,35 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "core",
+  "sourceRoot": "libs/core/src",
+  "projectType": "library",
+  "tags": ["scope:shared", "type:lib"],
+  "targets": {
+    "nx-release-publish": {
+      "options": {
+        "packageRoot": "dist/libs/core",
+        "registry": "https://registry.npmjs.org/",
+        "tag": "next"
+      }
+    },
+    "test": {
+      "dependsOn": ["build"],
+      "inputs": [
+        "default",
+        "{workspaceRoot}/vitest.config.mts",
+        "{workspaceRoot}/eslint.config.mjs",
+        "{workspaceRoot}/tools/lint-rules/**/*"
+      ]
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["production"],
+      "outputs": ["{workspaceRoot}/dist/libs/core"],
+      "options": {
+        "command": "tsdown",
+        "cwd": "libs/core"
+      }
+    }
+  }
+}

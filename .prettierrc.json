@@ -12,7 +12,7 @@
       "options": {
         "parser": "astro",
         "plugins": ["prettier-plugin-astro", "prettier-plugin-tailwindcss"],
-        "tailwindStylesheet": "./apps/docs/src/styles/global.css"
+        "tailwindStylesheet": "./apps/web/docs/src/styles/global.css"
       }
     }
   ]

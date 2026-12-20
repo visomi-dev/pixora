@@ -157,4 +157,4 @@ class PlayHud extends Scene {
 }
 ```
 
-Register an item's children through its handle and set `direction: 'row'` or `'column'` to stack them. Options can follow signals. `Panel` can supply padding and draw the allocated box, and `Label` wraps to a constrained width. See the [layout guide](../apps/docs/guides/layout.md).
+Register an item's children through its handle and set `direction: 'row'` or `'column'` to stack them. Options can follow signals. `Panel` can supply padding and draw the allocated box, and `Label` wraps to a constrained width. See the [layout guide](../apps/web/docs/guides/layout.md).

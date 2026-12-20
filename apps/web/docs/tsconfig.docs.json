@@ -1,0 +1,16 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "declaration": false,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "types": ["astro/client", "node"],
+    "paths": {
+      "pixora": ["../../../libs/core/src/index.ts"],
+      "pixora/3d": ["../../../libs/core/src/3d.ts"],
+      "pixi.js": ["../lantern-harbor/node_modules/pixi.js"]
+    }
+  },
+  "include": [".astro/types.d.ts", "src/**/*", "samples/**/*.ts"]
+}

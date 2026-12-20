@@ -1,0 +1,9 @@
+{
+  "name": "@pixora/web-lantern-harbor",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "pixi.js": "^8.24.0",
+    "pixora": "workspace:*"
+  }
+}

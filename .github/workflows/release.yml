@@ -40,10 +40,10 @@ jobs:
       - &install
         run: pnpm install --frozen-lockfile
       - &verify
-        run: pnpm nx run-many -t lint typecheck test build --projects=pixora --skip-nx-cache
+        run: pnpm nx run-many -t lint typecheck test build --projects=core --skip-nx-cache
       - name: Preview release
         run: |
-          version=$(node -p 'require("./libs/pixora/package.json").version')
+          version=$(node -p 'require("./libs/core/package.json").version')
           pnpm nx release "$version" --preid=alpha --dry-run --yes
 
   publish:
@@ -79,10 +79,10 @@ jobs:
         env:
           PNPM_CONFIG_PROVENANCE: 'true'
         run: |
-          version=$(node -p 'require("./libs/pixora/package.json").version')
-          built_version=$(node -p 'require("./dist/libs/pixora/package.json").version')
+          version=$(node -p 'require("./libs/core/package.json").version')
+          built_version=$(node -p 'require("./dist/libs/core/package.json").version')
           if [[ ! "$version" =~ ^1\.0\.0-alpha\.(0|[1-9][0-9]*)$ || "$version" != "$built_version" ]] ||
-            ! grep -Fxq "## $version" libs/pixora/CHANGELOG.md; then
+            ! grep -Fxq "## $version" libs/core/CHANGELOG.md; then
             echo "::error::Expected a reviewed 1.0.0-alpha.N version in the source manifest, built manifest, and changelog."
             exit 1
           fi
@@ -97,6 +97,6 @@ jobs:
             exit 0
           fi
 
-          pnpm nx release publish --projects=pixora --tag=next --output-style=static
+          pnpm nx release publish --projects=core --tag=next --output-style=static
           git tag "$tag" "$GITHUB_SHA"
           git push origin "refs/tags/$tag"

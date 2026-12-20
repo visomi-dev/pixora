@@ -1,0 +1,77 @@
+{
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "name": "web-docs",
+  "projectType": "application",
+  "sourceRoot": "apps/web/docs/src",
+  "tags": ["scope:web-frontend", "type:app"],
+  "implicitDependencies": ["core", "web-lantern-harbor"],
+  "targets": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "options": {
+        "command": "eslint .",
+        "cwd": "apps/web/docs"
+      }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "^production"],
+      "options": {
+        "command": "astro check --tsconfig tsconfig.docs.json",
+        "cwd": "apps/web/docs",
+        "env": {
+          "ASTRO_TELEMETRY_DISABLED": "1"
+        }
+      }
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "dependsOn": ["web-lantern-harbor:build"],
+      "inputs": [
+        "production",
+        "^production",
+        {
+          "env": "DOCS_BASE_PATH"
+        }
+      ],
+      "outputs": ["{workspaceRoot}/dist/apps/web/docs"],
+      "options": {
+        "command": "typedoc && node tools/prepare-markdown.mjs && astro build",
+        "cwd": "apps/web/docs",
+        "env": {
+          "ASTRO_TELEMETRY_DISABLED": "1"
+        }
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "dependsOn": ["build"],
+      "inputs": [
+        "default",
+        "^production",
+        {
+          "env": "DOCS_BASE_PATH"
+        }
+      ],
+      "options": {
+        "command": "node tools/check-links.mjs",
+        "cwd": "apps/web/docs"
+      }
+    },
+    "serve": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build"],
+      "options": {
+        "command": "astro preview --host 127.0.0.1",
+        "cwd": "apps/web/docs",
+        "env": {
+          "ASTRO_TELEMETRY_DISABLED": "1"
+        }
+      }
+    }
+  }
+}
