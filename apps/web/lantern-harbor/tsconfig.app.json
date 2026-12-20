@@ -1,10 +1,9 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "rootDir": "src",
     "outDir": "../../../dist/out-tsc/web-lantern-harbor/app",
     "types": ["vite/client"]
   },
   "include": ["src/**/*.ts"],
-  "references": [{ "path": "../../../libs/core/tsconfig.lib.json" }]
+  "exclude": ["src/**/*.spec.ts", "src/**/*.test.ts"]
 }

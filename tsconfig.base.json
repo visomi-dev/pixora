@@ -1,8 +1,8 @@
 {
   "compileOnSave": false,
   "compilerOptions": {
-    "composite": true,
-    "declaration": true,
+    "rootDir": ".",
+    "declaration": false,
     "sourceMap": true,
     "moduleResolution": "bundler",
     "target": "es2022",
@@ -16,7 +16,11 @@
     "noImplicitOverride": true,
     "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true,
-    "noPropertyAccessFromIndexSignature": true
+    "noPropertyAccessFromIndexSignature": true,
+    "paths": {
+      "pixora": ["./libs/core/src/index.ts"],
+      "pixora/3d": ["./libs/core/src/3d.ts"]
+    }
   },
   "exclude": ["node_modules", "tmp"]
 }

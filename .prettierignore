@@ -9,5 +9,5 @@ pnpm-lock.yaml
 /docs/legacy/*
 !/docs/legacy/README.md
 
-/apps/web/docs/.astro
+**/.astro/
 /apps/web/docs/.generated

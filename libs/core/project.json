@@ -1,6 +1,6 @@
 {
-  "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "name": "core",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/core/src",
   "projectType": "library",
   "tags": ["scope:shared", "type:lib"],
@@ -13,12 +13,13 @@
       }
     },
     "test": {
-      "dependsOn": ["build"],
+      "dependsOn": ["build", "eslint-check"],
       "inputs": [
         "default",
         "{workspaceRoot}/vitest.config.mts",
-        "{workspaceRoot}/eslint.config.mjs",
-        "{workspaceRoot}/tools/lint-rules/**/*"
+        {
+          "dependentTasksOutputFiles": "**/*"
+        }
       ]
     },
     "build": {
@@ -29,6 +30,36 @@
       "options": {
         "command": "tsdown",
         "cwd": "libs/core"
+      }
+    },
+    "test-ci": {
+      "executor": "nx:noop",
+      "dependsOn": ["test"]
+    },
+    "typecheck-tests": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "tsc -p tsconfig.spec.json --noEmit",
+        "cwd": "libs/core"
+      }
+    },
+    "eslint-check": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "sharedGlobals",
+        "{workspaceRoot}/eslint.config.mjs",
+        "{projectRoot}/eslint.config.mjs",
+        "{workspaceRoot}/tools/lint-rules/**/*",
+        "{workspaceRoot}/tools/development/**/*",
+        "{workspaceRoot}/lint-staged.config.mjs"
+      ],
+      "options": {
+        "commands": [
+          "eslint tools/lint-rules/*.mjs tools/development/*.mjs lint-staged.config.mjs",
+          "node --test tools/lint-rules/*.spec.mjs"
+        ],
+        "parallel": false
       }
     }
   }

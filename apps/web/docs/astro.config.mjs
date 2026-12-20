@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'astro/config';
 
+import { resolvePorts } from '../../../tools/development/ports.mjs';
+
 import { docsBase } from './tools/markdown.mjs';
 
 const repo = new URL('../../../', import.meta.url);
@@ -15,6 +17,7 @@ export default defineConfig({
   output: 'static',
   trailingSlash: 'always',
   outDir: fileURLToPath(new URL('dist/apps/web/docs/', repo)),
+  server: { host: '127.0.0.1', port: resolvePorts().docs },
   devToolbar: { enabled: false },
   vite: {
     plugins: [tailwindcss()],

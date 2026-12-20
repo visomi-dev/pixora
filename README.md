@@ -8,7 +8,7 @@ See the [documentation site setup](apps/web/docs/) for the guides, API reference
 
 ## Play the example
 
-The [Lantern Harbor example](apps/web/lantern-harbor/) is a playable harbor defense game with three waves. Run `pnpm nx serve web-lantern-harbor` to try it locally.
+The [Lantern Harbor example](apps/web/lantern-harbor/) is a playable harbor defense game with three waves. Run `pnpm nx serve web-lantern-harbor` to try it locally, or see the [development guide](docs/development.md) to run both web apps.
 
 ## Experimental 3D
 

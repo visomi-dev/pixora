@@ -1,27 +1,29 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { ESLint, Linter } from 'eslint';
-import { expect, test } from 'vitest';
 
 const ruleId = 'perfectionist/sort-classes';
 const filename = fileURLToPath(new URL('../../libs/core/src/index.ts', import.meta.url));
 const directories = ['../../', '../../libs/core/'];
 
-test.each(directories)('orders TypeScript class members from %s', { timeout: 30_000 }, async (directory) => {
-  const cwd = fileURLToPath(new URL(directory, import.meta.url));
-  const resolved = await new ESLint({ cwd }).calculateConfigForFile(filename);
+for (const directory of directories) {
+  test(`orders TypeScript class members from ${directory}`, { timeout: 30_000 }, async () => {
+    const cwd = fileURLToPath(new URL(directory, import.meta.url));
+    const resolved = await new ESLint({ cwd }).calculateConfigForFile(filename);
 
-  const linter = new Linter({ cwd });
-  const config = {
-    files: ['**/*.ts'],
-    languageOptions: {
-      ...resolved.languageOptions,
-      parserOptions: { ...resolved.languageOptions.parserOptions, projectService: false },
-    },
-    plugins: resolved.plugins,
-    rules: { [ruleId]: resolved.rules[ruleId] },
-  };
-  const source = `class Example {
+    const linter = new Linter({ cwd });
+    const config = {
+      files: ['**/*.ts'],
+      languageOptions: {
+        ...resolved.languageOptions,
+        parserOptions: { ...resolved.languageOptions.parserOptions, projectService: false },
+      },
+      plugins: resolved.plugins,
+      rules: { [ruleId]: resolved.rules[ruleId] },
+    };
+    const source = `class Example {
   readonly renderEffect = effect(() => this.total.value);
   constructor() {}
   private readonly updateEffect = effect (() => this.total.value);
@@ -37,7 +39,7 @@ test.each(directories)('orders TypeScript class members from %s', { timeout: 30_
   protected readonly cacheEffect = effect(() => this.total.value);
   onUpdate() {}
 }`;
-  const expected = `class Example {
+    const expected = `class Example {
   private static readonly limit = 1;
 
   private readonly service = inject(Service);
@@ -62,8 +64,9 @@ test.each(directories)('orders TypeScript class members from %s', { timeout: 30_
 
   readonly renderEffect = effect(() => this.total.value);
 }`;
-  const fixed = linter.verifyAndFix(source, config, { filename });
+    const fixed = linter.verifyAndFix(source, config, { filename });
 
-  expect(fixed.output).toBe(expected);
-  expect(fixed.messages).toEqual([]);
-});
+    assert.equal(fixed.output, expected);
+    assert.deepEqual(fixed.messages, []);
+  });
+}

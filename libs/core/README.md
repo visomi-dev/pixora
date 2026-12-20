@@ -147,7 +147,7 @@ Declare `readonly pointer = injectPointer()` in a game object to read `hovered.v
 
 Add `VirtualGamepad` to a scene or HUD with `this.add(VirtualGamepad, { inputs: { x: 20, y: 200 } })` and read its `direction` and `buttonsPressed` signals.
 
-When the stack contains a modal, only the top scene receives keyboard, gesture, and pointer input. Otherwise scene views share keyboard and gestures, and Pixi hit-tests in display order. See the [input design](../../docs/adr/0006-events-input-assets.md) for details.
+When the stack contains a modal, only the top scene receives keyboard, gesture, and pointer input. Otherwise scene views share keyboard and gestures, and Pixi hit-tests in display order. See the [input design](../../docs/architecture/adr/0006-events-input-assets.md) for details.
 
 ## Assets and tweens
 

@@ -4,6 +4,8 @@
   "license": "MIT",
   "private": true,
   "scripts": {
+    "dev": "nx run-many -t serve",
+    "ports": "node tools/development/ports.mjs",
     "prepare": "husky"
   },
   "devEngines": {

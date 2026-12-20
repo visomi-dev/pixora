@@ -1,0 +1,19 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "chrome",
+      "request": "launch",
+      "name": "Launch Chrome against Pixora docs",
+      "url": "http://127.0.0.1:4321/docs/",
+      "runtimeArgs": ["--auto-open-devtools-for-tabs"]
+    },
+    {
+      "type": "chrome",
+      "request": "launch",
+      "name": "Launch Chrome against Lantern Harbor",
+      "url": "http://127.0.0.1:5173/",
+      "runtimeArgs": ["--auto-open-devtools-for-tabs"]
+    }
+  ]
+}

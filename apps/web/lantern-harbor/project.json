@@ -1,6 +1,6 @@
 {
-  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "name": "web-lantern-harbor",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "projectType": "application",
   "sourceRoot": "apps/web/lantern-harbor/src",
   "tags": ["scope:web-frontend", "type:app"],
@@ -11,19 +11,35 @@
       "dependsOn": ["^build"],
       "inputs": ["production", "^production"],
       "outputs": ["{workspaceRoot}/dist/apps/web/lantern-harbor"],
-      "options": { "command": "vite build", "cwd": "apps/web/lantern-harbor" }
+      "options": {
+        "command": "vite build",
+        "cwd": "apps/web/lantern-harbor"
+      }
     },
     "serve": {
       "executor": "nx:run-commands",
-      "options": { "command": "vite", "cwd": "apps/web/lantern-harbor" }
+      "options": {
+        "command": "vite",
+        "cwd": "apps/web/lantern-harbor"
+      },
+      "continuous": true
     },
     "test": {
-      "inputs": [
-        "default",
-        "^default",
-        "{workspaceRoot}/libs/core/test/app-fixture.ts",
-        "{workspaceRoot}/vitest.config.mts"
-      ]
+      "inputs": ["default", "^default", "{workspaceRoot}/vitest.config.mts"]
+    },
+    "test-ci": {
+      "executor": "nx:noop",
+      "dependsOn": ["test"]
+    },
+    "typecheck-tests": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "tsc -p tsconfig.spec.json --noEmit",
+        "cwd": "apps/web/lantern-harbor"
+      }
     }
+  },
+  "namedInputs": {
+    "default": ["{projectRoot}/**/*", "sharedGlobals", "{workspaceRoot}/tools/development/ports.mjs"]
   }
 }

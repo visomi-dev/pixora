@@ -1,6 +1,6 @@
 {
-  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "name": "web-docs",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "projectType": "application",
   "sourceRoot": "apps/web/docs/src",
   "tags": ["scope:web-frontend", "type:app"],
@@ -17,9 +17,9 @@
     "typecheck": {
       "executor": "nx:run-commands",
       "cache": true,
-      "inputs": ["default", "^production"],
+      "inputs": ["production", "^production"],
       "options": {
-        "command": "astro check --tsconfig tsconfig.docs.json",
+        "command": "astro check",
         "cwd": "apps/web/docs",
         "env": {
           "ASTRO_TELEMETRY_DISABLED": "1"
@@ -35,6 +35,9 @@
         "^production",
         {
           "env": "DOCS_BASE_PATH"
+        },
+        {
+          "dependentTasksOutputFiles": "**/*"
         }
       ],
       "outputs": ["{workspaceRoot}/dist/apps/web/docs"],
@@ -55,6 +58,9 @@
         "^production",
         {
           "env": "DOCS_BASE_PATH"
+        },
+        {
+          "dependentTasksOutputFiles": "**/*"
         }
       ],
       "options": {
@@ -66,12 +72,20 @@
       "executor": "nx:run-commands",
       "dependsOn": ["build"],
       "options": {
-        "command": "astro preview --host 127.0.0.1",
+        "command": "astro preview",
         "cwd": "apps/web/docs",
         "env": {
           "ASTRO_TELEMETRY_DISABLED": "1"
         }
-      }
+      },
+      "continuous": true
+    },
+    "test-ci": {
+      "executor": "nx:noop",
+      "dependsOn": ["test"]
     }
+  },
+  "namedInputs": {
+    "default": ["{projectRoot}/**/*", "sharedGlobals", "{workspaceRoot}/tools/development/ports.mjs"]
   }
 }

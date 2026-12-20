@@ -6,6 +6,6 @@ export default defineConfig({
     name: 'core',
     environment: 'node',
     watch: false,
-    include: ['src/**/*.spec.ts', '../../tools/lint-rules/*.spec.mjs'],
+    include: ['src/**/*.spec.ts'],
   },
 });

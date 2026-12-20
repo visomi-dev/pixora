@@ -88,7 +88,7 @@ const pause = () => app.scenes.push('pause', undefined, { modal: true });
 const resume = () => app.scenes.pop();
 ```
 
-Scene classes read their typed payload through `this.payload`. Pass `{ providers: [...] }` when registering a scene that needs its own services. `scene.add` constructs children under the scene's injector. Declare dependencies, inputs, and named effect fields during construction. Read connected inputs in `onInit` or later. Effects declared in fields start after `onInit`, and the owning scope disposes the effects and bindings on exit. See [ADR 0002](adr/0002-game-objects.md) and [ADR 0003](adr/0003-app-scenes-lifecycle.md).
+Scene classes read their typed payload through `this.payload`. Pass `{ providers: [...] }` when registering a scene that needs its own services. `scene.add` constructs children under the scene's injector. Declare dependencies, inputs, and named effect fields during construction. Read connected inputs in `onInit` or later. Effects declared in fields start after `onInit`, and the owning scope disposes the effects and bindings on exit. See [ADR 0002](architecture/adr/0002-game-objects.md) and [ADR 0003](architecture/adr/0003-app-scenes-lifecycle.md).
 
 The player moves while the canvas has focus and Arrow Right is held. A tap emits through the scene-provided bus. Pressing and releasing a key in the same frame still delivers both transitions to subscribers. The next update reads the released state. During pause, the overlay takes input and the player’s held state clears.
 

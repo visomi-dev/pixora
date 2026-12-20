@@ -5,15 +5,19 @@ import Site from '../layouts/site.astro';
 <Site title="Signal Beacon" description="Try Pixora’s experimental 3D view and its stage HUD.">
   <div class="shell py-9 md:py-12">
     <h1 class="page-title">Signal Beacon</h1>
+
     <p class="mt-4 max-w-2xl text-lg leading-7 text-muted">
       Select the rotating beacon to pick its 3D model. Pause or resume it with the canvas HUD.
     </p>
+
     <div class="relative mt-7 grid max-w-4xl place-items-center overflow-hidden rounded-xl border border-line bg-[#101d2a]">
       <div class="aspect-[18/11] w-full" data-beacon></div>
+
       <button class="action action-primary absolute" type="button" data-launch>
         Start 3D demo
       </button>
     </div>
+
     <p class="mt-3 text-sm text-muted" aria-live="polite" data-status></p>
   </div>
 </Site>

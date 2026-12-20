@@ -18,13 +18,14 @@
 - Review the Pixora version in `libs/core/package.json` and its conventional-commit changelog in a pull request.
 - Only Michael dispatches a live release from `main`. The manual workflow defaults to a dry run and is the only place that publishes the library and pushes its release tag. Follow the [release procedure](docs/releasing.md).
 
-## Pixora architecture
+## Architecture and runtime boundaries
 
 - PixiJS renders. Pixora provides the structure for building games with signals and game objects.
 - Expose the public API only through `libs/core/src/index.ts`. Import internal implementation files directly.
 - Give every subscription and listener an owning disposable scope that releases it when disposed.
 - Test every public behavior through the public API.
 - Keep the ESM output, declarations, and package exports in agreement.
+- Use the public `pixora` and `pixora/3d` entries when an app consumes the library. Restrict cross-project test fixtures to tests.
 
 ## TypeScript
 
@@ -38,11 +39,16 @@
 - Use synthetic fixtures for tests and examples. Inspect logs and reports for secrets and private data before sharing them.
 - Keep documentation lookup queries free of credentials, private data, and proprietary code.
 
+## Skill selection
+
+- Choose skills that apply to the current task. Check installed versions, actual configuration, and resolved Nx targets before copying commands or examples.
+- Use Nx for project tasks and keep lint-staged commands scoped to staged files.
+
 ## Code and documentation lookup
 
-- Use Codegraph to trace indexed code and related tests. Read source files directly when the index is unavailable or more detail is needed.
+- Start with Codegraph's `codegraph_explore` for indexed code, its dependencies, and related tests. Read source files directly when the index is unavailable or more detail is needed.
 - Use the `find-docs` skill for external library, SDK, and CLI documentation. Match the installed version and verify examples against actual configuration.
-- Use only the skills that apply to the current task. Run project tasks through Nx and keep file-scoped lint-staged commands scoped to their files.
+- Use ripgrep for exact text and repository Markdown.
 
 <!-- nx configuration start-->
 <!-- Leave the start & end comments to automatically receive updates. -->

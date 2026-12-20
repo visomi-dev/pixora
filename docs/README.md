@@ -4,8 +4,9 @@ These documents describe the VIS-248 rebuild around game object classes, Angular
 
 - [Product requirements](prd.md)
 - [Architecture](architecture.md)
-- [Architecture decision records](adr/)
-- [Dependency injection decision](adr/0007-dependency-injection.md)
+- [Architecture decision records](architecture/adr/)
+- [Local development](development.md)
+- [Dependency injection decision](architecture/adr/0007-dependency-injection.md)
 - [Glossary](glossary.md)
 - [API sketch](api-sketch.md)
 - [Lantern Harbor example game](../apps/web/lantern-harbor/)

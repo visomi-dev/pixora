@@ -12,7 +12,7 @@ Games need explicit control over display objects, child lifetimes, and per-frame
 
 Game objects are classes. Each wraps a PixiJS display object such as a `Container` or `Sprite` and owns its children and disposal scope. The [experimental 3D entry](0005-optional-3d.md) uses this model with `Container3D`.
 
-Declare inputs with `readonly x = input(0)` or `readonly speed = input.required<number>()`. Declare writable local state with `signal()` and derived state with `computed()`. Declare dependencies with `inject(Service)` in readonly fields. Place each named readonly `effect()` field after the methods. See the [player example](../api-sketch.md).
+Declare inputs with `readonly x = input(0)` or `readonly speed = input.required<number>()`. Declare writable local state with `signal()` and derived state with `computed()`. Declare dependencies with `inject(Service)` in readonly fields. Place each named readonly `effect()` field after the methods. See the [player example](../../api-sketch.md).
 
 Create objects with `scene.add(Player, { inputs: { x: playerX, speed: 180 } })`. This call uses the scene's injector, adds the object to the scene, and makes the scene responsible for its lifetime. A plain value supplies a constant. A signal stays connected for the object's lifetime. Omit an optional input to use its declared default. Pixora validates supplied keys and required inputs before initialization.
 

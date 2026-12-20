@@ -1,4 +1,5 @@
 import { Graphics } from 'pixi.js';
+
 import { GameObject, input, Scene, signal } from 'pixora';
 
 class Marker extends GameObject<Graphics> {
