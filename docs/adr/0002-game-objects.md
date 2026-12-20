@@ -2,9 +2,7 @@
 
 ## Status
 
-Proposed
-
-Direction decided by Michael: Angular-style signal inputs and injection-js.
+Accepted
 
 ## Context
 
@@ -12,7 +10,7 @@ Games need explicit control over display objects, child lifetimes, and per-frame
 
 ## Decision
 
-Game objects are classes. Each wraps a PixiJS display object such as a `Container` or `Sprite` and owns its children and disposal scope. The optional 3D entry shares this model with `Container3D`.
+Game objects are classes. Each wraps a PixiJS display object such as a `Container` or `Sprite` and owns its children and disposal scope. The planned [experimental 3D entry](0005-optional-3d.md) will use this model with `Container3D`.
 
 Declare inputs with `readonly x = input(0)` or `readonly speed = input.required<number>()`. Declare writable local state with `signal()` and derived state with `computed()`. Declare dependencies with `inject(Service)` in readonly fields. Place each named readonly `effect()` field after the methods. See the [player example](../api-sketch.md).
 

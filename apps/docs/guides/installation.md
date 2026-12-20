@@ -6,7 +6,7 @@ order: 1
 
 ## Set up the repository
 
-These docs cover Pixora's unreleased rewrite. The npm release, **0.7.0**, uses the previous, incompatible API.
+These docs cover Pixora's unreleased rewrite. It will ship as `1.0.0-alpha.0` under the `next` dist-tag (VIS-257). The current npm release, **0.7.0**, uses the previous, incompatible API.
 
 1. Clone the [Pixora repository](https://github.com/visomi-dev/pixora) and open the checkout.
 2. Use Node.js **24.15.0** and pnpm **12.15.0**.
