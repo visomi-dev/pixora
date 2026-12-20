@@ -30,3 +30,6 @@ export {
   type PointerSample,
 } from './input/inject-pointer.js';
 export { VirtualGamepad, type GamepadButton, type JoystickDirection } from './input/virtual-gamepad.js';
+
+export { tween, type Tween, type TweenEasing, type TweenStep } from './animation/tween.js';
+export { asset, AssetRegistry, type AssetManifest } from './assets/asset-registry.js';

@@ -3,7 +3,6 @@ import type { Container } from 'pixi.js';
 
 import { runFrameStep } from '../app/report-frame-error.js';
 import { InjectionToken, type Injector, type Provider } from '../di/injector.js';
-import type { createInputRuntime } from '../input/input-runtime.js';
 import { runObjectUpdates } from '../objects/update-tree.js';
 import { throwCollectedErrors } from '../reactive/throw-collected-errors.js';
 
@@ -82,8 +81,7 @@ export function createSceneManager<Scenes extends object>(
   root: Container,
   getInjector: () => Injector,
   isClosing: () => boolean,
-  inputRuntime: ReturnType<typeof createInputRuntime>,
-  setAppInputActive: (active: boolean) => void,
+  runtime: Parameters<typeof createSceneEntry>[3] & { setAppInputActive: (active: boolean) => void },
 ) {
   type Key = SceneKey<Scenes>;
 
@@ -143,7 +141,7 @@ export function createSceneManager<Scenes extends object>(
         throw new Error(`Pixora scene "${request.key}" is not registered.`);
       }
 
-      const entry = createSceneEntry(getInjector(), definition, request, inputRuntime);
+      const entry = createSceneEntry(getInjector(), definition, request, runtime);
 
       job.entry = entry;
 
@@ -225,7 +223,7 @@ export function createSceneManager<Scenes extends object>(
 
     runFrameStep(() =>
       batch(() => {
-        setAppInputActive(!modal);
+        runtime.setAppInputActive(!modal);
 
         for (const currentEntry of entries) {
           runFrameStep(() => routeSceneInput(currentEntry, root, !modal || currentEntry === top));

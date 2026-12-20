@@ -28,3 +28,6 @@
 | Input view            | A scene or app’s lazy keyboard, gesture, and motion services. The scene stack controls keyboard and gesture routing.               |
 | Input phase           | The part of a tick that publishes captured device and pointer events before game object updates.                                   |
 | Pointer interaction   | An object-scoped binding for hover, press, tap, and drag using the display’s local coordinates.                                    |
+| Asset registry        | A typed view of an app manifest. It retains loaded assets for an app or scene scope and reports app-wide load status.              |
+| Asset bundle          | A named set of manifest keys that a scope loads in one request.                                                                    |
+| Tween                 | Interpolates a writable signal over active ticker time. Multiple steps can run in one sequence owned by a game object.             |

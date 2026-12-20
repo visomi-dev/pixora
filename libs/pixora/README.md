@@ -136,3 +136,53 @@ Declare `readonly pointer = injectPointer()` in a game object to read `hovered.v
 Add `VirtualGamepad` to a scene or HUD with `this.add(VirtualGamepad, { inputs: { x: 20, y: 200 } })` and read its `direction` and `buttonsPressed` signals.
 
 When the stack contains a modal, only the top scene receives keyboard, gesture, and pointer input. Otherwise scene views share keyboard and gestures, and Pixi hit-tests in display order. See the [input design](../../docs/adr/0006-events-input-assets.md) for details.
+
+## Assets and tweens
+
+Declare the manifest in `createApp` and inject the registry in a scene or game object.
+
+```ts
+import { AssetRegistry, createApp, inject, Scene, signal, SpriteObject, tween, type AssetManifest } from 'pixora';
+
+const manifest = {
+  textures: { hero: '/art/hero.png' },
+  bundles: { play: ['hero'] },
+} as const satisfies AssetManifest;
+
+class Play extends Scene {
+  readonly assets = inject<AssetRegistry<typeof manifest>>(AssetRegistry);
+  readonly heroX = signal(40);
+
+  override async onPrepare(signal: AbortSignal): Promise<void> {
+    await this.assets.loadBundle('play', signal);
+    this.add(SpriteObject, { inputs: { texture: this.assets.get('hero'), x: this.heroX, y: 80 } });
+  }
+
+  override onEnter(): void {
+    tween(this.heroX, { to: 160, durationMs: 300, easing: 'ease-out' }, this.scope);
+  }
+}
+
+const mount = document.createElement('div');
+mount.style.height = '180px';
+document.body.append(mount);
+const app = await createApp<{ play: undefined }>({ mount, assets: manifest });
+app.scenes.register('play', Play);
+await app.scenes.goTo('play');
+```
+
+### Asset registry
+
+Use `textures`, `spritesheets`, and `fonts` for PixiJS textures, spritesheets, and web fonts. Each source accepts a URL or PixiJS's unresolved asset options, including format alternatives and parser data. Manifest keys supply the Pixora lookup names. For another installed PixiJS loader, declare its expected result under `assets`, for example `settings: asset<Settings>('/data/settings.json')`. Configure web font names and weights through the source's `data.family` and `data.weights`.
+
+Use `load(key, signal)` or `loadBundle(name, signal)` to acquire assets for a scene. `get(key)` reads a retained result synchronously and throws for unknown or unretained keys. Inject the app view through `app.injector.get<AssetRegistry<typeof manifest>>(AssetRegistry)` when an asset needs to survive for the app's lifetime. Every view reports the app's latest load request through read-only `status` and `progress` signals. Progress counts ready keys in the request. Status is `idle`, `loading`, `loaded`, `aborted`, or `error`.
+
+Abort rejects the request promptly. PixiJS may finish loading in the background, and Pixora releases the result once all references are gone. Failed requests can be retried. Scene exit releases assets after display teardown, and app destruction releases the app view. Apps and scenes share an asset by resolved URL, so use consistent loader options for that URL. PixiJS parsers own their internal resources. Use the spritesheet's `textures` for its frames, and keep resources that a parser unloads with the asset under that parser's ownership. Coordinate direct PixiJS asset calls separately from Pixora's scope lifetimes.
+
+### Tweens
+
+Pass one step or an array of steps to `tween`. A writable signal can hold a number or a plain object of numbers such as `{ x, y, z }`. Each step starts from the current value when its delay expires and publishes new values. `delayMs` and `durationMs` are finite, non-negative milliseconds. Easing supports `linear`, `ease-in`, `ease-out`, `ease-in-out`, or a function from normalized time to interpolation progress. A frame spends any leftover time on subsequent steps.
+
+A field initializer or constructor uses the active object scope. Pass `this.scope` in lifecycle methods. Tweens in the update snapshot advance before their owner's `onUpdate` using the same PixiJS delta. A paused or offstage scene waits for active frames. Awaiting its tween in `onPrepare` keeps the scene offstage and the tween pending until cancellation.
+
+Read `finished` for `'completed'` or `'cancelled'` for the entire sequence. `cancel()`, owner disposal, a replacement tween on the same signal, and interpolation or signal-write failures cancel pending steps. The optional `onComplete` callback runs after a step publishes its final value. Its errors are reported, and async callbacks can finish independently of the sequence.

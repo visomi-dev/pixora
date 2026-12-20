@@ -1,5 +1,6 @@
 import { untracked } from '@preact/signals-core';
 
+import { enableTweens } from '../animation/tween.js';
 import { DestroyRef } from '../di/destroy-ref.js';
 import { createInjector, inject, type Injector, runInInjectionContext } from '../di/injector.js';
 import { deferEffects } from '../reactive/effect.js';
@@ -47,6 +48,7 @@ export abstract class GameObject<Display extends GameObjectDisplay = GameObjectD
 
     this.display = display;
     this.scope = construction.scope;
+    enableTweens(this.scope);
     this.#injector = inject(ObjectInjector);
     construction.object = { instance: this, initialize: () => this.#initialize(), destroy: () => this.destroy() };
   }

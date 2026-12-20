@@ -1,6 +1,6 @@
 # API sketch
 
-This example uses the current app, scene, signal, input, and event APIs. Tweens and layout are planned for VIS-253 and VIS-254 respectively.
+This example uses the app, scene, signal, input, and event APIs. A second example shows asset loading and signal animation.
 
 The scene supplies starting position and speed inputs. The player owns its horizontal position and health and moves on the ticker while alive. The app applies bound display properties before rendering.
 
@@ -93,3 +93,45 @@ Scene classes read their typed payload through `this.payload`. Pass `{ providers
 The player moves while the canvas has focus and Arrow Right is held. A tap emits through the scene-provided bus. Pressing and releasing a key in the same frame still delivers both transitions to subscribers. The next update reads the released state. During pause, the overlay takes input and the player’s held state clears.
 
 The drag handler uses `viewport` to move the player because its parent scene aligns with the logical viewport. Pointer samples also expose object-local `x` and `y`. Tap tolerance uses four logical viewport units even if the player moves or scales during the press.
+
+## Assets and tweens
+
+```ts
+import { AssetRegistry, createApp, inject, Scene, signal, SpriteObject, tween, type AssetManifest } from 'pixora';
+
+const manifest = {
+  textures: { ship: '/art/ship.png' },
+  spritesheets: { effects: '/art/effects.json' },
+  bundles: { play: ['ship', 'effects'] },
+} as const satisfies AssetManifest;
+
+class Play extends Scene {
+  readonly assets = inject<AssetRegistry<typeof manifest>>(AssetRegistry);
+  readonly shipX = signal(40);
+
+  override async onPrepare(signal: AbortSignal): Promise<void> {
+    await this.assets.loadBundle('play', signal);
+    this.add(SpriteObject, { inputs: { texture: this.assets.get('ship'), x: this.shipX, y: 100 } });
+  }
+
+  override onEnter(): void {
+    tween(
+      this.shipX,
+      [
+        { to: 180, durationMs: 400, easing: 'ease-out' },
+        { to: 240, delayMs: 100, durationMs: 200 },
+      ],
+      this.scope,
+    );
+  }
+}
+
+const mount = document.createElement('div');
+mount.style.height = '360px';
+document.body.append(mount);
+const app = await createApp<{ play: undefined }>({ mount, assets: manifest });
+app.scenes.register('play', Play);
+await app.scenes.goTo('play');
+```
+
+An already active loading screen can read `assets.progress.value` and `assets.status.value` while the incoming scene prepares. The scene retains its textures until its displays are destroyed on exit. The tween advances before the scene's `onUpdate`, pauses if a modal blocks the scene, and cancels when the scene is disposed.

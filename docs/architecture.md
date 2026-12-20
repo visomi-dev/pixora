@@ -4,7 +4,7 @@ PixiJS owns rendering, GPU resources, the display tree, and hit testing. Pixora 
 
 ## Module dependencies
 
-Each row lists direct dependencies. The app wires the modules together. The ticker will supply the clock to tweens and the viewport will supply bounds to layout.
+Each row lists direct dependencies. The app wires the modules together. The ticker supplies the clock to tweens.
 
 | Module                    | Responsibility                                                                     | Allowed dependencies                                                                     |
 | ------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
@@ -12,7 +12,8 @@ Each row lists direct dependencies. The app wires the modules together. The tick
 | Dependency injection      | Provider registration, injector hierarchy, and synchronous construction context    | Reactive core, `injection-js`                                                            |
 | Objects                   | Display ownership, signal inputs, child composition, bindings, and lifecycle hooks | Reactive core, dependency injection, `pixi.js`                                           |
 | Input and events          | Device state, pointer bindings, and typed event dispatch                           | Reactive core, dependency injection, object construction, browser APIs, `pixi.js`        |
-| Assets and tweens         | Keyed loading and interpolation                                                    | Reactive core, PixiJS Assets for loading                                                 |
+| Assets                    | Typed manifests, scoped references, and status signals                             | Reactive core, dependency injection, PixiJS Assets                                       |
+| Tweens                    | Ticker-driven interpolation and sequences                                          | Reactive core                                                                            |
 | Layout and UI             | Layout roots and slots, adapters, and 2D UI objects                                | Reactive core, objects, `pixi.js`, selected layout engine packages inside their adapters |
 | App, viewport, and scenes | Renderer, logical viewport, ticker phases, scene transitions, and overlays         | All preceding modules, `pixi.js`                                                         |
 | `pixora/3d`               | Experimental wrappers for 3D views and objects                                     | Reactive core, objects, app integration hooks, `pixi.js`, `@pixi/3d`                     |
@@ -21,11 +22,11 @@ The optional 3D entry depends on the core. The core entry and its declarations h
 
 ## Ownership and disposal
 
-The app owns the renderer, ticker, app injector, and scene stack. The app injector provides `AppTicker`, `Viewport`, `SceneManager`, `Input`, and `EventBus`. Each scene entry has a child injector with its own lazy input view. It inherits the app event bus by default. Pixora constructs scene classes and their objects inside an injection context that can resolve scene and app providers. See [ADR 0007](adr/0007-dependency-injection.md).
+The app owns the renderer, ticker, app injector, and scene stack. The app injector provides `AppTicker`, `Viewport`, `SceneManager`, `Input`, `EventBus`, and `AssetRegistry`. Each scene entry has a child injector with its own lazy input and asset views. It inherits the app event bus by default. Pixora constructs scene classes and their objects inside an injection context that can resolve scene and app providers. See [ADR 0007](adr/0007-dependency-injection.md).
 
 Each game object owns its display object, children, and disposal scope. Its declared inputs and state signals drive display bindings. Put bindings, listeners, subscriptions, and tweens in the scope that matches their lifetime. See [ADR 0002](adr/0002-game-objects.md).
 
-On scene exit, stop updates and call `onExit`. Dispose the objects, then the scene service scope and references to the scene injector. App services are disposed after all scenes. Scope disposal is idempotent and cancels queued writes. Scene preparation receives an AbortSignal and should check it before using its results. The future asset registry will control the lifetime of shared textures.
+On scene exit, stop updates and call `onExit`. Dispose the objects, then the scene service scope and references to the scene injector. App services are disposed after all scenes. Scope disposal is idempotent and cancels queued writes. Pass the scene preparation signal to asset loads. A registry view holds its successfully loaded assets until the scene or app service scope is disposed. The shared cache tracks references by PixiJS's resolved loader URL across all Pixora apps. A new load waits for any unload of that URL to finish. Upon scene replacement, the incoming scene acquires its references during preparation, while the outgoing scene still owns its references.
 
 ## Frame order
 
@@ -33,7 +34,7 @@ At the start of each tick, apply any pending viewport size or resolution and adv
 The app runs input, update, binding flush, and render in that order. Layout will run between binding flush and render.
 
 1. **Input.** Publish queued device and pointer events in capture order. Drop records from views that lost routing during the scene transition. A down and up in the same frame both reach subscribers, and updates read the final held state.
-2. **Update.** Run active objects in parent-first snapshot order using PixiJS `deltaMS`, capped and speed-scaled. Report thrown updates to the console and continue the frame. Scoped tweens will join this phase in VIS-253.
+2. **Update.** Run active objects in parent-first snapshot order using PixiJS `deltaMS`, capped and speed-scaled. In each update slot, advance the object's snapshotted tweens before calling `onUpdate`. A modal pauses both for scenes below it. Report thrown updates to the console and continue the frame.
 3. **Binding flush.** Coalesce and apply queued PixiJS property writes. Signal state itself updates synchronously under Preact's batching rules.
 4. **Layout (VIS-254).** Run one measure, compute, and apply phase for dirty layout roots. Content or viewport changes before this phase can affect the same frame. Invalidations raised during layout wait for the next frame.
 5. **Render.** PixiJS renders the resulting stage.

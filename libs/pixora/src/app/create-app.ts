@@ -1,5 +1,6 @@
 import { Container, Point, type Application, type PointData, type Ticker } from 'pixi.js';
 
+import { type AssetManifest, AssetRegistry, createAssetViews } from '../assets/asset-registry.js';
 import { DestroyRef } from '../di/destroy-ref.js';
 import { createInjector, InjectionToken, type Injector, type Provider } from '../di/injector.js';
 import { createEventBus, EventBus } from '../events/create-event-bus.js';
@@ -28,6 +29,8 @@ export type AppOptions = {
   mount: HTMLElement;
   /** Services shared by this app's scene entries. */
   providers?: readonly Provider[];
+  /** Defines the asset keys and bundles available to this app and its scenes. */
+  assets?: AssetManifest;
   /** Defaults to resize mode. */
   viewport?: ViewportOptions;
   /** Options that affect renderer selection and appearance. */
@@ -96,7 +99,7 @@ export async function createApp<Scenes extends object = Record<string, unknown>>
 }
 
 function mountApp<Scenes extends object>(
-  { mount, providers }: AppOptions,
+  { mount, providers, assets }: AppOptions,
   pixi: Application,
   scope: Scope,
   design?: ViewportSize,
@@ -136,10 +139,16 @@ function mountApp<Scenes extends object>(
     },
     isClosing,
   );
+  const createAssets = createAssetViews(assets ?? {});
   const appInput = createInputView(inputRuntime, services, true);
-  const scenes = createSceneManager<Scenes>(root, () => injector, isClosing, inputRuntime, appInput.setActive);
+  const scenes = createSceneManager<Scenes>(root, () => injector, isClosing, {
+    input: inputRuntime,
+    setAppInputActive: appInput.setActive,
+    createAssets,
+  });
   const injector = createInjector([
     ...(providers ?? []),
+    { provide: AssetRegistry, useFactory: () => createAssets(services) },
     { provide: EventBus, useFactory: () => createEventBus(services) },
     { provide: Input, useValue: appInput.input },
     { provide: DestroyRef, useValue: services },

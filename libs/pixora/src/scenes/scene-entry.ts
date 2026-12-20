@@ -1,5 +1,6 @@
 import { Container } from 'pixi.js';
 
+import { AssetRegistry } from '../assets/asset-registry.js';
 import { DestroyRef } from '../di/destroy-ref.js';
 import { createInjector, type Injector, type Provider } from '../di/injector.js';
 import { type createInputRuntime, createInputView, Input, InputView } from '../input/input-runtime.js';
@@ -29,14 +30,15 @@ export function createSceneEntry<Key extends string>(
   parent: Injector,
   definition: SceneDefinition,
   options: { key: Key; payload: unknown; modal: boolean },
-  runtime: ReturnType<typeof createInputRuntime>,
+  runtime: { input: ReturnType<typeof createInputRuntime>; createAssets: (scope: Scope) => AssetRegistry },
 ): SceneEntry<Key> {
   const services = new Scope();
-  const input = createInputView(runtime, services);
+  const input = createInputView(runtime.input, services);
 
   try {
     const injector = createInjector(
       [
+        { provide: AssetRegistry, useFactory: () => runtime.createAssets(services) },
         { provide: Input, useValue: input.input },
         ...definition.providers,
         { provide: InputView, useValue: input },

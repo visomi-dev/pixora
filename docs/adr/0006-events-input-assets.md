@@ -34,9 +34,19 @@ Declare `readonly pointer = injectPointer()` on an object that owns a Pixi-compa
 
 `hovered` and `pressed` are read-only signals. `onTap` fires for a primary press released over the object with no movement beyond four logical viewport units. The viewport uses the same units as gestures and stays stable as the object moves or scales. `onDrag` follows each pointer ID from press through move, release, or cancellation, including moves outside the object. Pixora samples both the object-local `x` and `y` and the logical `viewport` point when Pixi delivers the event. A drag handler can use `viewport` directly for an object whose parent aligns with the viewport, or convert it to the parent's space if the parent has a transform. A `VirtualGamepad` composes these bindings into a joystick and four buttons for a HUD. It exposes normalized axes, angle, magnitude, and held buttons as signals.
 
-### Remaining ports
+### Tweens
 
-Tweens will advance during update and cancel with their owning scopes. The asset registry will expose typed keys and scoped references over PixiJS Assets. The existing viewport already supplies logical dimensions and resize state.
+Call `tween(signal, stepOrSteps)` during object construction, or pass `this.scope` from a lifecycle method. A tween accepts a number or a plain object with matching numeric fields, including three-axis vectors. Each step samples the signal after its delay, publishes new values, and writes the exact endpoint. A frame can spend its remaining delta on later steps, including zero-duration steps.
+
+Tweens use the owning object's update slot, before `onUpdate`. The update snapshot includes the active objects and their current tweens. A scene still preparing or paused by a modal does not advance its tweens. A tween created after the snapshot starts advancing on the next active tick.
+
+A new tween replaces the existing one on that signal. Explicit cancellation, replacement, disposal, and interpolation or write errors skip pending steps and resolve `finished` to `'cancelled'`. Successful sequences resolve to `'completed'`. Completion callbacks run after their step publishes its end value, and the sequence continues if a callback throws or rejects. Pixora reports these errors using the frame error reporter.
+
+### Assets
+
+Declare a manifest through `createApp({ mount, assets })`. `AssetRegistry` provides typed textures, spritesheets, web fonts, and results declared with `asset<T>(source)` for additional PixiJS loaders. Each app and scene gets its own registry view, and objects in a scene share that scene's view. Load assets or bundles in `onPrepare(signal)` and pass the abort signal through. The app's read-only `status` and `progress` signals describe its latest request and are visible from other scenes.
+
+A successful request holds references until its view is disposed. `get(key)` requires a successful load in that view. A failed or aborted request releases its temporary references. PixiJS can finish an in-flight load after the caller aborts, and Pixora unloads the result once the last reference is gone. Loads for the same resolved URL share a reference count across scenes and apps. Incoming scenes can retain shared assets during preparation, before the outgoing scene releases its references. Scene displays are destroyed before the registry view releases its assets. PixiJS loaders manage resources internal to each asset, such as an atlas image used by a spritesheet.
 
 ## Consequences
 
