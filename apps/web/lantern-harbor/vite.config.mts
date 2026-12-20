@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  base: './',
+  base: process.env['LANTERN_HARBOR_BASE_PATH'] ?? '/play/',
   resolve: {
     alias: [
       {

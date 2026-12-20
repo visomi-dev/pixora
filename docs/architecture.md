@@ -4,7 +4,7 @@ PixiJS owns rendering, GPU resources, the display tree, and hit testing. Pixora 
 
 ## Workspace layout
 
-Apps live in `apps/<platform>/<name>` with Nx project names `<platform>-<name>`. The docs and Lantern Harbor use the `web` platform. Future Electron apps can use `desktop`. Libraries live in `libs/<name>` or `libs/<scope>/<name>`. The Pixora package lives in `libs/core` as one Nx project.
+Apps live in `apps/<platform>/<name>` with Nx project names `<platform>-<name>`. The site, docs, Lantern Harbor, and gateway use the `web` platform. Future Electron apps can use `desktop`. Libraries live in `libs/<name>` or `libs/<scope>/<name>`. The Pixora package lives in `libs/core` as one Nx project.
 
 ## Module dependencies
 
@@ -47,3 +47,19 @@ The app runs input, update, binding flush, layout, 3D projection bindings, and r
 With a modal in the stack, the top scene receives keyboard, gestures, and Pixora pointer events. The app suspends its own keyboard and gesture view and blocks Pixi hit testing and saved pointer targets in other scenes. Without a modal, scene views share keyboard and gesture input, and Pixi hit-tests in display order. See [ADR 0006](adr/0006-events-input-assets.md).
 
 A scene or game object can create a layout root through the injected `Layout` service. The anchor and stack adapter receives a snapshot and a measurement callback. The shared bridge applies the resulting rectangles to slot wrappers and keeps authored transforms on the object displays. The [Lantern Harbor example](../apps/web/lantern-harbor/) uses viewport roots for the HUD, pause overlay, and menus and keeps the playfield in game coordinates. See [ADR 0004](adr/0004-layout-wrapper.md).
+
+## Web deployment
+
+One Express gateway serves [pixora.visomi.dev](https://pixora.visomi.dev/). It serves each Nx build under its own mount and uses that application's 404 page for missing routes.
+
+| URL path | Nx project           | Build output                    |
+| -------- | -------------------- | ------------------------------- |
+| `/`      | `web-site`           | `dist/apps/web/site/`           |
+| `/docs/` | `web-docs`           | `dist/apps/web/docs/`           |
+| `/play/` | `web-lantern-harbor` | `dist/apps/web/lantern-harbor/` |
+
+`/docs` and `/play` redirect to their trailing-slash URLs. The gateway also exposes `/healthz` for Railway. Its Content Security Policy uses same-origin scripts and styles. PixiJS uses its CSP-compatible renderer support in the demos. Astro and Vite fingerprinted assets are immutable, while HTML and the plain-text agent indexes revalidate.
+
+The docs build includes a relative-base copy of Lantern Harbor so the standalone docs preview still supports embedded gameplay. The gateway's dedicated `/play/` build uses the `/play/` base. The two builds have separate Nx outputs.
+
+Michael deploys the single `web-gateway` service to Railway from `main` using the [root Dockerfile](../Dockerfile) and [Railway configuration](../.railway/README.md). Use `pnpm nx serve web-gateway` to preview the combined site locally.

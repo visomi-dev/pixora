@@ -13,6 +13,11 @@
 - Put apps in `apps/<platform>/<name>` and name their Nx projects `<platform>-<name>`. Use `web` today and `desktop` for future Electron apps.
 - Put libraries in `libs/<name>` or `libs/<scope>/<name>`.
 
+## Web deployment
+
+- Serve all Pixora web apps through `web-gateway` at `pixora.visomi.dev`. The marketing site uses `/`, docs use `/docs/`, and Lantern Harbor uses `/play/`.
+- Run `pnpm nx serve web-gateway` for a local preview of all three routes. Michael deploys the gateway to Railway. See [the deployment architecture](docs/architecture.md#web-deployment).
+
 ## Releases
 
 - Review the Pixora version in `libs/core/package.json` and its conventional-commit changelog in a pull request.

@@ -1,0 +1,11 @@
+{
+  "name": "@pixora/web-gateway",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "express": "5.3.0",
+    "helmet": "8.3.0",
+    "pino": "10.4.0"
+  }
+}

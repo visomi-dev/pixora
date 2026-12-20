@@ -29,7 +29,7 @@
     "build": {
       "executor": "nx:run-commands",
       "cache": true,
-      "dependsOn": ["web-lantern-harbor:build"],
+      "dependsOn": ["web-lantern-harbor:build-embedded"],
       "inputs": [
         "production",
         "^production",

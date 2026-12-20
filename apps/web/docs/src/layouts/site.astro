@@ -22,16 +22,8 @@ const { title, description } = Astro.props;
 
     <link rel="icon" href="data:," />
 
-    <script is:inline>
-      try {
-        const theme = localStorage.getItem('pixora.theme');
-        if (theme === 'light' || theme === 'dark') {
-          document.documentElement.dataset.theme = theme;
-        }
-      } catch {
-        // CSS follows the system preference if storage is unavailable.
-      }
-    </script>
+    <link rel="stylesheet" href={sitePath('_astro/highlight.css')} />
+    <script is:inline src={sitePath('theme.js')}></script>
   </head>
 
   <body class="flex min-h-screen flex-col">

@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "../../../dist/out-tsc/web-gateway/app",
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts", "rolldown.config.ts", "package.json"],
+  "exclude": ["src/**/*.spec.ts"]
+}

@@ -2,6 +2,7 @@
   "extends": "../../../tsconfig.base.json",
   "compilerOptions": {
     "composite": false,
+    "allowJs": true,
     "declaration": false,
     "noEmit": true,
     "jsx": "react-jsx",

@@ -1,5 +1,15 @@
 {
   "extends": "./tsconfig.base.json",
   "files": [],
-  "references": [{ "path": "./libs/core" }, { "path": "./apps/web/lantern-harbor" }]
+  "references": [
+    {
+      "path": "./libs/core"
+    },
+    {
+      "path": "./apps/web/lantern-harbor"
+    },
+    {
+      "path": "./apps/web/gateway"
+    }
+  ]
 }

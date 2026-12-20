@@ -9,9 +9,20 @@
       "executor": "nx:run-commands",
       "cache": true,
       "dependsOn": ["^build"],
-      "inputs": ["production", "^production"],
+      "inputs": ["production", "^production", { "env": "LANTERN_HARBOR_BASE_PATH" }],
       "outputs": ["{workspaceRoot}/dist/apps/web/lantern-harbor"],
       "options": { "command": "vite build", "cwd": "apps/web/lantern-harbor" }
+    },
+    "build-embedded": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "dependsOn": ["^build"],
+      "inputs": ["production", "^production"],
+      "outputs": ["{workspaceRoot}/dist/apps/web/lantern-harbor-embedded"],
+      "options": {
+        "command": "vite build --base=./ --outDir ../../../dist/apps/web/lantern-harbor-embedded",
+        "cwd": "apps/web/lantern-harbor"
+      }
     },
     "serve": {
       "executor": "nx:run-commands",
