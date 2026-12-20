@@ -5,6 +5,13 @@
   "projectType": "library",
   "tags": ["scope:pixora", "type:lib"],
   "targets": {
+    "nx-release-publish": {
+      "options": {
+        "packageRoot": "dist/libs/pixora",
+        "registry": "https://registry.npmjs.org/",
+        "tag": "next"
+      }
+    },
     "test": {
       "inputs": [
         "default",
