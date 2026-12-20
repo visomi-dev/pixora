@@ -2,9 +2,7 @@
 
 ## Status
 
-Accepted
-
-The Pixora integration is still to be implemented.
+Accepted · Implemented (experimental)
 
 ## Context
 

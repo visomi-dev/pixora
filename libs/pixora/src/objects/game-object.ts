@@ -1,4 +1,5 @@
 import { untracked } from '@preact/signals-core';
+import { Container } from 'pixi.js';
 
 import { enableTweens } from '../animation/tween';
 import { DestroyRef } from '../di/destroy-ref';
@@ -69,9 +70,16 @@ export abstract class GameObject<Display extends GameObjectDisplay = GameObjectD
 
       try {
         this.#getLiveInjector();
+        const childDisplay = this.childDisplay;
+        const isPixiTree = childDisplay instanceof Container;
+
+        if (isPixiTree !== child.display instanceof Container) {
+          throw new Error('Pixora children must use the same display tree as their parent.');
+        }
+
         child.#parent = this;
         this.#ownedChildren.add(child);
-        this.display.addChild(child.display);
+        childDisplay.addChild(child.display);
 
         if (child.scope.disposed) {
           throw new Error('Pixora game object was disposed while being attached.');
@@ -119,8 +127,8 @@ export abstract class GameObject<Display extends GameObjectDisplay = GameObjectD
     }
 
     attempt(() => this.scope.dispose());
-    attempt(() => parent?.display.removeChild(this.display));
-    attempt(() => this.display.destroy());
+    attempt(() => parent?.childDisplay.removeChild(this.display));
+    attempt(() => this.destroyDisplay());
 
     throwCollectedErrors(errors, 'Pixora game object destruction failed.');
   }
@@ -133,6 +141,16 @@ export abstract class GameObject<Display extends GameObjectDisplay = GameObjectD
 
   /** Runs once after the children are destroyed and before this object's scope is disposed. */
   onDestroy?(): void;
+
+  /** The display tree that hosts this object's game object children. */
+  protected get childDisplay(): GameObjectDisplay {
+    return this.display;
+  }
+
+  /** Releases the owned display and any display-specific resources. */
+  protected destroyDisplay(): void {
+    this.display.destroy();
+  }
 
   #getLiveInjector(): Injector {
     if (!this.#injector || this.scope.disposed || this.#state === 'constructing') {

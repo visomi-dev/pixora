@@ -8,6 +8,7 @@
     "types": ["astro/client", "node"],
     "paths": {
       "pixora": ["../../libs/pixora/src/index.ts"],
+      "pixora/3d": ["../../libs/pixora/src/3d.ts"],
       "pixi.js": ["../example-shooter/node_modules/pixi.js"]
     }
   },

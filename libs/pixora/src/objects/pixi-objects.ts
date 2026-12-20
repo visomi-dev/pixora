@@ -16,7 +16,7 @@ import { declareDisplayBinding } from './display-bindings';
 import { GameObject } from './game-object';
 import { input } from './input';
 
-abstract class PixiObject<Display extends Container> extends GameObject<Display> {
+export abstract class PixiObject<Display extends Container> extends GameObject<Display> {
   /** Horizontal position in the parent's coordinate space. */
   readonly x = input(0);
   /** Vertical position in the parent's coordinate space. */

@@ -1,6 +1,6 @@
 # Pixora
 
-Pixora is a TypeScript library for building web games with [PixiJS v8](https://pixijs.com/) (8.23.0 or later within v8). The 1.0 alpha API is built around signals and game objects.
+Pixora is a TypeScript library for building web games with [PixiJS v8](https://pixijs.com/) (8.24.0 or later within v8). The 1.0 alpha API is built around signals and game objects.
 
 Pixora provides signals, game objects, typed events, device input, scoped assets, signal tweens, layout and UI objects, and a browser app with scene transitions. See the [App and scenes example](libs/pixora/README.md#app-and-scenes) and the [design documentation](docs/).
 
@@ -9,6 +9,10 @@ See the [documentation site setup](apps/docs/) for the guides, API reference, an
 ## Play the example
 
 The [example shooter](apps/example-shooter/) is a playable harbor defense game with three waves. Run `pnpm nx serve example-shooter` to try it locally.
+
+## Experimental 3D
+
+Install the optional `@pixi/3d@^0.2.0` peer to use `pixora/3d`. The entry adds signal-driven 3D objects, glTF loading through the asset registry, and 2D labels anchored to 3D points. See the [3D guide](apps/docs/guides/optional-3d.md) and [Signal Beacon demo](https://visomi-dev.github.io/pixora/beacon/).
 
 ## Events and input
 

@@ -4,7 +4,9 @@
   "type": "module",
   "types": "./index.d.ts",
   "license": "MIT",
-  "sideEffects": false,
+  "sideEffects": [
+    "./3d.js"
+  ],
   "repository": {
     "type": "git",
     "url": "https://github.com/visomi-dev/pixora"
@@ -25,16 +27,26 @@
     ".": {
       "types": "./index.d.ts",
       "import": "./index.js"
+    },
+    "./3d": {
+      "types": "./3d.d.ts",
+      "import": "./3d.js"
     }
   },
   "peerDependencies": {
-    "pixi.js": "^8.23.0"
+    "pixi.js": "^8.24.0",
+    "@pixi/3d": "^0.2.0"
   },
   "devDependencies": {
-    "pixi.js": "^8.23.0"
+    "pixi.js": "^8.24.0"
   },
   "dependencies": {
     "@preact/signals-core": "^1.15.0",
     "injection-js": "^2.6.1"
+  },
+  "peerDependenciesMeta": {
+    "@pixi/3d": {
+      "optional": true
+    }
   }
 }

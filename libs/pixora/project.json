@@ -13,6 +13,7 @@
       }
     },
     "test": {
+      "dependsOn": ["build"],
       "inputs": [
         "default",
         "{workspaceRoot}/vitest.config.mts",

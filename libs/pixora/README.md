@@ -1,6 +1,6 @@
 # Pixora
 
-Pixora is a TypeScript library for building web games with PixiJS v8. The 1.0 alpha API is built around signals and game objects.
+Pixora is a TypeScript library for building web games with PixiJS 8.24.0 or a compatible later v8 release. The 1.0 alpha API is built around signals and game objects.
 
 ## Migrating from 0.7
 
@@ -198,3 +198,7 @@ Pass one step or an array of steps to `tween`. A writable signal can hold a numb
 A field initializer or constructor uses the active object scope. Pass `this.scope` in lifecycle methods. Tweens in the update snapshot advance before their owner's `onUpdate` using the same PixiJS delta. A paused or offstage scene waits for active frames. Awaiting its tween in `onPrepare` keeps the scene offstage and the tween pending until cancellation.
 
 Read `finished` for `'completed'` or `'cancelled'` for the entire sequence. `cancel()`, owner disposal, a replacement tween on the same signal, and interpolation or signal-write failures cancel pending steps. The optional `onComplete` callback runs after a step publishes its final value. Its errors are reported, and async callbacks can finish independently of the sequence.
+
+## Experimental 3D
+
+Install the optional peer with `pnpm add @pixi/3d@^0.2.0` and import `pixora/3d` before calling `createApp`. The view uses the app's renderer, which tries WebGPU first and then WebGL2 by default. Add `View3D` to a 2D scene and add `Container3DObject`, `Mesh3DObject`, `Model3DObject`, and `Camera3DObject` to the view's 3D tree. Use `asset<GltfSource>()` with the scene's asset registry to retain a glTF file. Use `view.anchor()` to project a point onto a 2D HUD after layout. See the [3D guide](https://visomi-dev.github.io/pixora/guides/optional-3d/) for a complete example.
