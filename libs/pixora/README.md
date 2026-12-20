@@ -1,5 +1,188 @@
 # Pixora
 
-Pixora is a TypeScript library for building web games with PixiJS v8. Its API is being rebuilt around signals and game objects. This scaffold exports the package version.
+Pixora is a TypeScript library for building web games with PixiJS v8. Its API is being rebuilt around signals and game objects.
+
+## Reactive core
+
+Read and update signals through `.value`. Computed signals derive read-only values, and `batch` groups updates so effects observe them together.
+
+```ts
+import { computed, effect, Scope, signal } from 'pixora';
+
+const scope = new Scope();
+const score = signal(0);
+const label = computed(() => `Score ${score.value}`);
+
+scope.run(() => {
+  effect(() => console.log(label.value));
+});
+
+score.value += 10;
+scope.dispose();
+```
+
+Effects created in `scope.run()` start immediately. Effects declared in game object fields start after initialization. The owning scope disposes both. An effect may return a cleanup for its current run. Use `scope.createChild()` for a nested lifetime and `scope.onDestroy()` for other resources.
+
+## App and scenes
+
+Size the mount in CSS or JavaScript. `createApp` mounts a PixiJS canvas and starts the ticker. Register scenes by key using a payload map, then navigate with `goTo`.
+
+```ts
+import { createApp, GraphicsObject, Scene } from 'pixora';
+
+type Scenes = { play: { startX: number }; pause: undefined };
+
+class Play extends Scene<Scenes['play']> {
+  override onInit(): void {
+    this.add(GraphicsObject, {
+      inputs: {
+        x: this.payload.startX,
+        y: 90,
+        draw: (graphics) => graphics.circle(0, 0, 12).fill(0x55bbff),
+      },
+    });
+  }
+}
+
+const mount = document.createElement('div');
+mount.style.width = 'min(100%, 640px)';
+mount.style.height = '360px';
+document.body.append(mount);
+
+const app = await createApp<Scenes>({
+  mount,
+  viewport: { mode: 'fit', width: 320, height: 180 },
+  renderer: { background: 0x142133, antialias: true },
+});
+
+app.scenes.register('play', Play);
+app.scenes.register('pause', Scene);
+await app.scenes.goTo('play', { startX: 80 });
+await app.scenes.push('pause', undefined, { modal: true });
+await app.scenes.pop();
+
+// Call app.destroy() when the game is unmounted.
+```
+
+Fit mode centers a fixed logical size and clips the scene to its bounds. The default resize mode tracks the mount's content area. Read `app.viewport.size.value`, `scale.value`, and `orientation.value` for viewport state. The app tries WebGPU, then WebGL with WebGL2 preferred. Set `renderer.preference` to select a backend.
+
+Scene transitions run at frame boundaries. An optional `onPrepare(signal)` hook can load data before entry. A modal overlay pauses updates below it and keeps the underlying scenes visible. Use `onEnter`, `onExit`, `onPause`, and `onResume` for scene lifecycle work. Read `app.scenes.stack.value` for the keys in drawing order.
+
+Pass `providers` to `createApp` for shared services or to `register` for services created per entry. Inject `Viewport`, `AppTicker`, and `SceneManager` from scenes and objects. The underlying PixiJS application is available through `app.pixi`.
+
+## Game objects
+
+Extend `GameObject<Display>` to own a PixiJS display object. `ContainerObject`, `SpriteObject`, `TextObject`, and `GraphicsObject` use an `Object` suffix so they can be imported alongside their corresponding PixiJS classes.
+
+Declare inputs as public readonly fields with `input(defaultValue)` or `input.required<T>()`. Pass constants or Preact signals in `add(Type, { inputs })`. Read input values in `onInit` or later. A plain object with a `.value` property is a constant.
+
+This browser example connects an object's position to a signal and sets its radius with a plain value.
+
+```ts
+import { Graphics } from 'pixi.js';
+import { createApp, GameObject, input, Scene, signal } from 'pixora';
+
+class Marker extends GameObject<Graphics> {
+  readonly x = input(0);
+  readonly radius = input.required<number>();
+
+  constructor() {
+    super(new Graphics());
+  }
+
+  override onInit(): void {
+    this.display.circle(0, 40, this.radius.value).fill(0x55bbff);
+  }
+}
+
+const playerX = signal(40);
+
+class Play extends Scene {
+  override onInit(): void {
+    this.add(Marker, { inputs: { x: playerX, radius: 6 } });
+  }
+}
+
+const mount = document.createElement('div');
+mount.style.height = '180px';
+document.body.append(mount);
+
+const app = await createApp<{ play: undefined }>({ mount });
+app.scenes.register('play', Play);
+await app.scenes.goTo('play');
+playerX.value = 64;
+```
+
+Signal fields named `x`, `y`, `rotation`, `scale`, `alpha`, `visible`, and `tint` queue writes to the corresponding display properties. The built-in sprite and text objects also queue their own property writes. `GraphicsObject` redraws in a scoped effect using its `draw` callback.
+
+Children added in `onInit` finish initializing and start their effects before the parent's `onInit` continues. Children attach in insertion order. Updates visit the frame's starting tree in parent-first order. Destroyed objects are skipped, and additions first update on the next frame. Destroy a game object to release its descendants, effects, registered cleanup, and display. Shared textures remain owned by their caller.
 
 See the [Pixora repository](https://github.com/visomi-dev/pixora) for development instructions and project history.
+
+## Events
+
+Use `inject<EventBus<PlayEvents>>(EventBus)` in a field to access the app bus. To give a scene its own bus, register `{ provide: EventBus, useFactory: createEventBus<PlayEvents>, deps: [DestroyRef] }` in its providers. Declare each event name and payload in `PlayEvents`, then call `bus.emit(name, payload)`. Subscribers receive transient messages synchronously. A throwing handler is reported and the remaining handlers still run.
+
+`bus.on` and `bus.once` return unsubscribe functions and use the active scope during construction. Pass `this.scope` as the last argument when subscribing in a lifecycle method.
+
+## Input
+
+Declare `readonly keyboard = inject(Input).keyboard` and read `keyboard.isHeld('ArrowRight').value` in updates. Give the game canvas focus by clicking or tabbing to it. Unmodified arrows and Space suppress scrolling on the focused canvas. Text fields and contenteditable elements keep their keyboard input. `onDown` and `onUp` publish before updates, so a press and release in one frame delivers both events while the update sees the key released. Blur, document hiding, and loss of routing clear held keys.
+
+`inject(Input).gestures` exposes `isTouching`, `lastGesture`, and `onGesture` in logical viewport coordinates. `inject(Input).motion` exposes sensor readings and permission state. Call `requestPermission()` from a native click or tap handler, then call `start()` after access is granted.
+
+Declare `readonly pointer = injectPointer()` in a game object to read `hovered.value` and `pressed.value` and subscribe with `onTap` or `onDrag`. Pointer samples provide object-local `x` and `y` plus a `viewport` point in logical game units. Use `viewport` to follow a drag when the object's parent aligns with the viewport. Tap tolerance is four logical viewport units.
+
+Add `VirtualGamepad` to a scene or HUD with `this.add(VirtualGamepad, { inputs: { x: 20, y: 200 } })` and read its `direction` and `buttonsPressed` signals.
+
+When the stack contains a modal, only the top scene receives keyboard, gesture, and pointer input. Otherwise scene views share keyboard and gestures, and Pixi hit-tests in display order. See the [input design](../../docs/adr/0006-events-input-assets.md) for details.
+
+## Assets and tweens
+
+Declare the manifest in `createApp` and inject the registry in a scene or game object.
+
+```ts
+import { AssetRegistry, createApp, inject, Scene, signal, SpriteObject, tween, type AssetManifest } from 'pixora';
+
+const manifest = {
+  textures: { hero: '/art/hero.png' },
+  bundles: { play: ['hero'] },
+} as const satisfies AssetManifest;
+
+class Play extends Scene {
+  readonly assets = inject<AssetRegistry<typeof manifest>>(AssetRegistry);
+  readonly heroX = signal(40);
+
+  override async onPrepare(signal: AbortSignal): Promise<void> {
+    await this.assets.loadBundle('play', signal);
+    this.add(SpriteObject, { inputs: { texture: this.assets.get('hero'), x: this.heroX, y: 80 } });
+  }
+
+  override onEnter(): void {
+    tween(this.heroX, { to: 160, durationMs: 300, easing: 'ease-out' }, this.scope);
+  }
+}
+
+const mount = document.createElement('div');
+mount.style.height = '180px';
+document.body.append(mount);
+const app = await createApp<{ play: undefined }>({ mount, assets: manifest });
+app.scenes.register('play', Play);
+await app.scenes.goTo('play');
+```
+
+### Asset registry
+
+Use `textures`, `spritesheets`, and `fonts` for PixiJS textures, spritesheets, and web fonts. Each source accepts a URL or PixiJS's unresolved asset options, including format alternatives and parser data. Manifest keys supply the Pixora lookup names. For another installed PixiJS loader, declare its expected result under `assets`, for example `settings: asset<Settings>('/data/settings.json')`. Configure web font names and weights through the source's `data.family` and `data.weights`.
+
+Use `load(key, signal)` or `loadBundle(name, signal)` to acquire assets for a scene. `get(key)` reads a retained result synchronously and throws for unknown or unretained keys. Inject the app view through `app.injector.get<AssetRegistry<typeof manifest>>(AssetRegistry)` when an asset needs to survive for the app's lifetime. Every view reports the app's latest load request through read-only `status` and `progress` signals. Progress counts ready keys in the request. Status is `idle`, `loading`, `loaded`, `aborted`, or `error`.
+
+Abort rejects the request promptly. PixiJS may finish loading in the background, and Pixora releases the result once all references are gone. Failed requests can be retried. Scene exit releases assets after display teardown, and app destruction releases the app view. Apps and scenes share an asset by resolved URL, so use consistent loader options for that URL. PixiJS parsers own their internal resources. Use the spritesheet's `textures` for its frames, and keep resources that a parser unloads with the asset under that parser's ownership. Coordinate direct PixiJS asset calls separately from Pixora's scope lifetimes.
+
+### Tweens
+
+Pass one step or an array of steps to `tween`. A writable signal can hold a number or a plain object of numbers such as `{ x, y, z }`. Each step starts from the current value when its delay expires and publishes new values. `delayMs` and `durationMs` are finite, non-negative milliseconds. Easing supports `linear`, `ease-in`, `ease-out`, `ease-in-out`, or a function from normalized time to interpolation progress. A frame spends any leftover time on subsequent steps.
+
+A field initializer or constructor uses the active object scope. Pass `this.scope` in lifecycle methods. Tweens in the update snapshot advance before their owner's `onUpdate` using the same PixiJS delta. A paused or offstage scene waits for active frames. Awaiting its tween in `onPrepare` keeps the scene offstage and the tween pending until cancellation.
+
+Read `finished` for `'completed'` or `'cancelled'` for the entire sequence. `cancel()`, owner disposal, a replacement tween on the same signal, and interpolation or signal-write failures cancel pending steps. The optional `onComplete` callback runs after a step publishes its final value. Its errors are reported, and async callbacks can finish independently of the sequence.

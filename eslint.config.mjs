@@ -1,7 +1,9 @@
 import { configs as nxConfigs } from '@nx/eslint-plugin';
 import stylistic from '@stylistic/eslint-plugin';
 import * as tsParser from '@typescript-eslint/parser';
+import * as astroParser from 'astro-eslint-parser';
 import eslintConfigPrettier from 'eslint-config-prettier/flat';
+import { configs as astroConfigs } from 'eslint-plugin-astro';
 import { importX } from 'eslint-plugin-import-x';
 import perfectionist from 'eslint-plugin-perfectionist';
 import eslintPluginUnicorn from 'eslint-plugin-unicorn';
@@ -45,7 +47,12 @@ export default [
   ...nxConfigs['flat/base'],
   ...nxConfigs['flat/typescript'],
   ...nxConfigs['flat/javascript'],
+  ...astroConfigs.recommended,
   eslintConfigPrettier,
+  {
+    files: ['**/*.astro'],
+    languageOptions: { parser: astroParser, parserOptions: { parser: tsParser } },
+  },
   {
     ...importX.flatConfigs.recommended,
     files: scriptFiles,
@@ -55,7 +62,14 @@ export default [
     files: scriptFiles,
   },
   {
-    ignores: ['**/dist', '**/tmp', '**/vitest.config.*.timestamp*', '**/node_modules'],
+    ignores: [
+      '**/dist',
+      '**/tmp',
+      '**/vitest.config.*.timestamp*',
+      '**/node_modules',
+      '**/.astro/**',
+      '**/.generated/**',
+    ],
   },
   {
     files: scriptFiles,
@@ -110,12 +124,21 @@ export default [
               newlinesInside: 1,
             },
             'unknown',
+            ...propertyVisibility.map((visibility) => ({ group: `${visibility}-effects`, newlinesInside: 1 })),
           ],
-          customGroups: propertyVisibility.map((visibility) => ({
-            groupName: `${visibility}-static-property`,
-            selector: 'property',
-            modifiers: [visibility, 'static'],
-          })),
+          customGroups: propertyVisibility.flatMap((visibility) => [
+            {
+              groupName: `${visibility}-static-property`,
+              selector: 'property',
+              modifiers: [visibility, 'static'],
+            },
+            {
+              groupName: `${visibility}-effects`,
+              selector: 'property',
+              modifiers: [visibility],
+              elementValuePattern: '^effect\\s*\\(',
+            },
+          ]),
         },
       ],
       '@typescript-eslint/no-unused-vars': [

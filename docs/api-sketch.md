@@ -1,61 +1,137 @@
 # API sketch
 
-This sketch shows the proposed API for the player ship in the example shooter.
+This example uses the app, scene, signal, input, and event APIs. A second example shows asset loading and signal animation.
 
-The scene passes a signal for `x` and a plain value for the required `speed` input. The ship owns its vertical position and health. The app applies `x`, `y`, and `visible` to the ship's display object in the frame's binding flush.
+The scene supplies starting position and speed inputs. The player owns its horizontal position and health and moves on the ticker while alive. The app applies bound display properties before rendering.
 
 ```ts
 import { Graphics } from 'pixi.js';
-import { computed, createApp, effect, EventBus, GameObject, inject, input, Input, Scene, signal } from 'pixora';
+import {
+  computed,
+  createApp,
+  createEventBus,
+  DestroyRef,
+  EventBus,
+  GameObject,
+  inject,
+  injectPointer,
+  Input,
+  input,
+  Scene,
+  signal,
+} from 'pixora';
 
-type PlayEvents = {
-  'ship-lost': undefined;
+type Scenes = {
+  play: { startX: number };
+  pause: undefined;
 };
 
-class Player extends GameObject {
-  private readonly controls = inject(Input);
-  private readonly events = inject<EventBus<PlayEvents>>(EventBus);
+type PlayEvents = { playerTapped: { x: number } };
 
-  readonly x = input(0);
+class Player extends GameObject<Graphics> {
+  readonly keyboard = inject(Input).keyboard;
+  readonly right = this.keyboard.isHeld('ArrowRight');
+  readonly events = inject<EventBus<PlayEvents>>(EventBus);
+  readonly pointer = injectPointer();
+  readonly tap = this.pointer.onTap(() => this.events.emit('playerTapped', { x: this.x.value }));
+  readonly drag = this.pointer.onDrag(({ phase, viewport }) => {
+    if (phase === 'move') {
+      this.x.value = viewport.x;
+      this.y.value = viewport.y;
+    }
+  });
+  readonly startX = input.required<number>();
   readonly speed = input.required<number>();
+  readonly x = signal(0);
   readonly y = signal(100);
   readonly hp = signal(3);
-  readonly alive = computed(() => this.hp.value > 0);
-  readonly visible = computed(() => this.alive.value);
+  readonly visible = computed(() => this.hp.value > 0);
 
   constructor() {
     super(new Graphics().moveTo(0, -12).lineTo(10, 10).lineTo(-10, 10).closePath().fill(0x55bbff));
   }
 
-  onUpdate(dt: number): void {
-    if (this.alive.value && this.controls.keyboard.isHeld('ArrowUp').value) {
-      this.y.value -= (this.speed.value * dt) / 1000;
-    }
+  override onInit(): void {
+    this.x.value = this.startX.value;
   }
 
-  takeHit(): void {
-    this.hp.value = Math.max(0, this.hp.value - 1);
-  }
-
-  readonly publishLossEffect = effect(() => {
-    if (!this.alive.value) {
-      this.events.emit('ship-lost', undefined);
+  override onUpdate(dt: number): void {
+    if (this.visible.value && this.right.value) {
+      this.x.value += (this.speed.value * dt) / 1000;
     }
-  });
-}
-
-const playerX = signal(40);
-
-class Play extends Scene {
-  onInit(): void {
-    this.add(Player, { inputs: { x: playerX, speed: 180 } });
   }
 }
 
-const app = await createApp<{ play: undefined }>({ mount: document.body });
-app.scenes.register('play', () => new Play());
-await app.scenes.goTo('play');
-playerX.value = 64;
+class Play extends Scene<Scenes['play']> {
+  readonly events = inject<EventBus<PlayEvents>>(EventBus);
+  readonly playerTapped = this.events.on('playerTapped', ({ x }) => console.log('Player tapped at', x));
+
+  override onInit(): void {
+    this.add(Player, { inputs: { startX: this.payload.startX, speed: 180 } });
+  }
+}
+
+const mount = document.createElement('div');
+mount.style.height = '360px';
+document.body.append(mount);
+
+const app = await createApp<Scenes>({ mount, viewport: { mode: 'fit', width: 640, height: 360 } });
+app.scenes.register('play', Play, {
+  providers: [{ provide: EventBus, useFactory: createEventBus<PlayEvents>, deps: [DestroyRef] }],
+});
+app.scenes.register('pause', Scene);
+await app.scenes.goTo('play', { startX: 40 });
+app.pixi.canvas.focus();
+
+// A pause control can call these when opening and closing the overlay.
+const pause = () => app.scenes.push('pause', undefined, { modal: true });
+const resume = () => app.scenes.pop();
 ```
 
-`scene.add` constructs the ship in the scene's [injection context](adr/0007-dependency-injection.md). `inject()`, `input()`, and the scoped `effect()` throw if called outside the object's construction context. Inputs are readable in `onInit` and later. On scene exit, the ship's scope disposes the effect and bindings. A game object can register other cleanup with `this.scope.onDestroy(cleanup)`. See [ADR 0002](adr/0002-game-objects.md) for the lifecycle.
+Scene classes read their typed payload through `this.payload`. Pass `{ providers: [...] }` when registering a scene that needs its own services. `scene.add` constructs children under the scene's injector. Declare dependencies, inputs, and named effect fields during construction. Read connected inputs in `onInit` or later. Effects declared in fields start after `onInit`, and the owning scope disposes the effects and bindings on exit. See [ADR 0002](adr/0002-game-objects.md) and [ADR 0003](adr/0003-app-scenes-lifecycle.md).
+
+The player moves while the canvas has focus and Arrow Right is held. A tap emits through the scene-provided bus. Pressing and releasing a key in the same frame still delivers both transitions to subscribers. The next update reads the released state. During pause, the overlay takes input and the player’s held state clears.
+
+The drag handler uses `viewport` to move the player because its parent scene aligns with the logical viewport. Pointer samples also expose object-local `x` and `y`. Tap tolerance uses four logical viewport units even if the player moves or scales during the press.
+
+## Assets and tweens
+
+```ts
+import { AssetRegistry, createApp, inject, Scene, signal, SpriteObject, tween, type AssetManifest } from 'pixora';
+
+const manifest = {
+  textures: { ship: '/art/ship.png' },
+  spritesheets: { effects: '/art/effects.json' },
+  bundles: { play: ['ship', 'effects'] },
+} as const satisfies AssetManifest;
+
+class Play extends Scene {
+  readonly assets = inject<AssetRegistry<typeof manifest>>(AssetRegistry);
+  readonly shipX = signal(40);
+
+  override async onPrepare(signal: AbortSignal): Promise<void> {
+    await this.assets.loadBundle('play', signal);
+    this.add(SpriteObject, { inputs: { texture: this.assets.get('ship'), x: this.shipX, y: 100 } });
+  }
+
+  override onEnter(): void {
+    tween(
+      this.shipX,
+      [
+        { to: 180, durationMs: 400, easing: 'ease-out' },
+        { to: 240, delayMs: 100, durationMs: 200 },
+      ],
+      this.scope,
+    );
+  }
+}
+
+const mount = document.createElement('div');
+mount.style.height = '360px';
+document.body.append(mount);
+const app = await createApp<{ play: undefined }>({ mount, assets: manifest });
+app.scenes.register('play', Play);
+await app.scenes.goTo('play');
+```
+
+An already active loading screen can read `assets.progress.value` and `assets.status.value` while the incoming scene prepares. The scene retains its textures until its displays are destroyed on exit. The tween advances before the scene's `onUpdate`, pauses if a modal blocks the scene, and cancels when the scene is disposed.

@@ -8,3 +8,6 @@ pnpm-lock.yaml
 # Preserve the historical docs byte for byte while formatting the archive notice.
 /docs/legacy/*
 !/docs/legacy/README.md
+
+/apps/docs/.astro
+/apps/docs/.generated

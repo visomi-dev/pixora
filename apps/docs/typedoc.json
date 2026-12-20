@@ -1,0 +1,15 @@
+{
+  "entryPoints": ["../../libs/pixora/src/index.ts"],
+  "tsconfig": "../../libs/pixora/tsconfig.lib.json",
+  "plugin": ["typedoc-plugin-markdown"],
+  "name": "API reference",
+  "readme": "none",
+  "out": "./.generated/api",
+  "entryFileName": "index",
+  "hidePageHeader": true,
+  "hideBreadcrumbs": true,
+  "hidePageTitle": true,
+  "useHTMLAnchors": true,
+  "disableSources": true,
+  "excludeInternal": true
+}

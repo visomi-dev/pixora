@@ -1,0 +1,124 @@
+import { Container } from 'pixi.js';
+
+import { AssetRegistry } from '../assets/asset-registry.js';
+import { DestroyRef } from '../di/destroy-ref.js';
+import { createInjector, type Injector, type Provider } from '../di/injector.js';
+import { type createInputRuntime, createInputView, Input, InputView } from '../input/input-runtime.js';
+import { createObject } from '../objects/game-object.js';
+import { Scope } from '../reactive/scope.js';
+import { throwCollectedErrors } from '../reactive/throw-collected-errors.js';
+
+import { type Scene, ScenePayload } from './scene.js';
+
+export type SceneDefinition = {
+  create: () => Scene<unknown>;
+  providers: Provider[];
+};
+
+export type SceneEntry<Key extends string> = {
+  key: Key;
+  scene: Scene<unknown>;
+  services: Scope;
+  preparation: AbortController;
+  modal: boolean;
+  paused: boolean;
+  input: ReturnType<typeof createInputView>;
+  blockedDisplay?: Container;
+};
+
+export function createSceneEntry<Key extends string>(
+  parent: Injector,
+  definition: SceneDefinition,
+  options: { key: Key; payload: unknown; modal: boolean },
+  runtime: { input: ReturnType<typeof createInputRuntime>; createAssets: (scope: Scope) => AssetRegistry },
+): SceneEntry<Key> {
+  const services = new Scope();
+  const input = createInputView(runtime.input, services);
+
+  try {
+    const injector = createInjector(
+      [
+        { provide: AssetRegistry, useFactory: () => runtime.createAssets(services) },
+        { provide: Input, useValue: input.input },
+        ...definition.providers,
+        { provide: InputView, useValue: input },
+        { provide: ScenePayload, useValue: options.payload },
+        { provide: DestroyRef, useValue: services },
+      ],
+      parent,
+    );
+    const scene = createObject(definition.create, injector);
+
+    return {
+      key: options.key,
+      scene,
+      services,
+      preparation: new AbortController(),
+      modal: options.modal,
+      paused: false,
+      input,
+    };
+  } catch (error) {
+    try {
+      services.dispose();
+    } catch (cleanupError) {
+      throw new AggregateError([error, cleanupError], 'Pixora scene construction and cleanup failed.', {
+        cause: cleanupError,
+      });
+    }
+
+    throw error;
+  }
+}
+
+export function routeSceneInput(entry: SceneEntry<string>, root: Container, active: boolean): void {
+  const display = entry.scene.display;
+
+  entry.input.setActive(active);
+
+  if (display.destroyed) {
+    return;
+  }
+
+  if (!active && !entry.blockedDisplay) {
+    const gate = new Container({ eventMode: 'none' });
+    const index = root.getChildIndex(display);
+
+    // Break Pixi's saved press and hover paths as well as blocking fresh hit tests.
+    entry.blockedDisplay = gate;
+    root.addChildAt(gate, index);
+    gate.addChild(display);
+  } else if (active && entry.blockedDisplay) {
+    const gate = entry.blockedDisplay;
+    const index = root.getChildIndex(gate);
+
+    entry.blockedDisplay = undefined;
+    root.addChildAt(display, index);
+    gate.destroy();
+  }
+}
+
+export function disposeScene(entry: SceneEntry<string>, entered: boolean): void {
+  const errors: unknown[] = [];
+
+  for (const dispose of [
+    () => entry.input.setActive(false),
+    () => entry.preparation.abort(),
+    () => {
+      if (entered) {
+        entry.scene.onExit?.();
+      }
+    },
+    () => entry.scene.destroy(),
+    () => entry.blockedDisplay?.destroy(),
+    () => entry.services.dispose(),
+  ]) {
+    try {
+      dispose();
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+
+  throwCollectedErrors(errors, 'Pixora scene disposal failed.');
+}

@@ -1,0 +1,16 @@
+---
+import Site from '../layouts/site.astro';
+import { sitePath } from '../navigation.js';
+---
+
+<Site title="Page not found" description="The requested Pixora documentation page could not be found.">
+  <div class="shell py-14 md:py-20">
+    <h1 class="page-title">Page not found</h1>
+
+    <p class="mt-4 text-lg text-muted">Check the address or continue from the documentation home.</p>
+
+    <a class="action action-primary mt-6" href={sitePath()}>
+      Pixora home
+    </a>
+  </div>
+</Site>

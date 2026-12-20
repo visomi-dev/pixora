@@ -1,0 +1,71 @@
+import { AssetRegistry, DestroyRef, effect, Scope } from 'pixora';
+
+import { createGame } from './game.js';
+import { Navigation } from './navigation.js';
+import { TITLE } from './settings.js';
+
+import './style.css';
+
+const mount = document.querySelector<HTMLElement>('#game')!;
+const loading = document.querySelector<HTMLElement>('#loading')!;
+const progress = loading.querySelector('progress')!;
+
+document.title = TITLE;
+
+try {
+  const app = await createGame(mount, navigator.maxTouchPoints > 0);
+  const nav = app.injector.get<Navigation>(Navigation);
+  const lifetime = new Scope();
+  const registry = app.injector.get<AssetRegistry>(AssetRegistry);
+  const { canvas } = app.pixi;
+  const listeners = new AbortController();
+  const options = { signal: listeners.signal };
+  const focus = () => canvas.focus({ preventScroll: true });
+  const pause = () => void nav.pause();
+
+  canvas.setAttribute('aria-label', TITLE);
+  app.injector.get<Pick<Scope, 'onDestroy'>>(DestroyRef).onDestroy(() => lifetime.dispose());
+  lifetime.onDestroy(() => listeners.abort());
+  lifetime.run(() => {
+    effect(() => {
+      progress.value = registry.progress.value;
+    });
+    effect(() => {
+      const error = nav.error.value;
+
+      loading.hidden = app.scenes.stack.value.length > 0 && !error;
+
+      if (error) {
+        loading.textContent = error;
+      }
+    });
+  });
+
+  window.addEventListener('blur', pause, options);
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      if (document.hidden) {
+        pause();
+      }
+    },
+    options,
+  );
+  window.addEventListener(
+    'pagehide',
+    ({ persisted }) => {
+      if (!persisted) {
+        app.destroy();
+      }
+    },
+    options,
+  );
+  canvas.addEventListener('pointerdown', focus, options);
+
+  await nav.go('menu');
+
+  focus();
+} catch (error) {
+  loading.textContent = 'The harbor could not open. Reload to try again.';
+  console.error(error);
+}

@@ -8,4 +8,5 @@ These documents describe the VIS-248 rebuild around game object classes, Angular
 - [Dependency injection decision](adr/0007-dependency-injection.md)
 - [Glossary](glossary.md)
 - [API sketch](api-sketch.md)
+- [Playable example shooter](../apps/example-shooter/)
 - [Legacy documentation](legacy/)
