@@ -110,12 +110,21 @@ export default [
               newlinesInside: 1,
             },
             'unknown',
+            ...propertyVisibility.map((visibility) => ({ group: `${visibility}-effects`, newlinesInside: 1 })),
           ],
-          customGroups: propertyVisibility.map((visibility) => ({
-            groupName: `${visibility}-static-property`,
-            selector: 'property',
-            modifiers: [visibility, 'static'],
-          })),
+          customGroups: propertyVisibility.flatMap((visibility) => [
+            {
+              groupName: `${visibility}-static-property`,
+              selector: 'property',
+              modifiers: [visibility, 'static'],
+            },
+            {
+              groupName: `${visibility}-effects`,
+              selector: 'property',
+              modifiers: [visibility],
+              elementValuePattern: '^effect\\s*\\(',
+            },
+          ]),
         },
       ],
       '@typescript-eslint/no-unused-vars': [

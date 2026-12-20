@@ -1,6 +1,6 @@
 # API sketch
 
-This sketch shows the proposed API for the player ship in the example shooter.
+This sketch shows game objects in the example shooter. The app, scene, input, and event APIs in the example are proposed.
 
 The scene passes a signal for `x` and a plain value for the required `speed` input. The ship owns its vertical position and health. The app applies `x`, `y`, and `visible` to the ship's display object in the frame's binding flush.
 
@@ -12,7 +12,7 @@ type PlayEvents = {
   'ship-lost': undefined;
 };
 
-class Player extends GameObject {
+class Player extends GameObject<Graphics> {
   private readonly controls = inject(Input);
   private readonly events = inject<EventBus<PlayEvents>>(EventBus);
 
@@ -27,7 +27,7 @@ class Player extends GameObject {
     super(new Graphics().moveTo(0, -12).lineTo(10, 10).lineTo(-10, 10).closePath().fill(0x55bbff));
   }
 
-  onUpdate(dt: number): void {
+  override onUpdate(dt: number): void {
     if (this.alive.value && this.controls.keyboard.isHeld('ArrowUp').value) {
       this.y.value -= (this.speed.value * dt) / 1000;
     }
@@ -47,7 +47,7 @@ class Player extends GameObject {
 const playerX = signal(40);
 
 class Play extends Scene {
-  onInit(): void {
+  override onInit(): void {
     this.add(Player, { inputs: { x: playerX, speed: 180 } });
   }
 }
@@ -58,4 +58,4 @@ await app.scenes.goTo('play');
 playerX.value = 64;
 ```
 
-`scene.add` constructs the ship in the scene's [injection context](adr/0007-dependency-injection.md). `inject()`, `input()`, and the scoped `effect()` throw if called outside the object's construction context. Inputs are readable in `onInit` and later. On scene exit, the ship's scope disposes the effect and bindings. A game object can register other cleanup with `this.scope.onDestroy(cleanup)`. See [ADR 0002](adr/0002-game-objects.md) for the lifecycle.
+`scene.add` constructs the ship in the scene's [injection context](adr/0007-dependency-injection.md). Declare dependencies, inputs, and effect fields during construction. The ship reads its connected inputs in `onInit` and later. Its effects start after `onInit` completes. On scene exit, the ship's scope disposes the effect and bindings. A game object can register other cleanup with `this.scope.onDestroy(cleanup)`. See [ADR 0002](adr/0002-game-objects.md) for the lifecycle.
