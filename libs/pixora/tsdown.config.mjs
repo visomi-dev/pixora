@@ -11,5 +11,5 @@ export default defineConfig({
   dts: { sourcemap: true },
   // tsdown externalizes production and peer dependencies from package.json.
   deps: { onlyBundle: [] },
-  copy: ['package.json', 'README.md'],
+  copy: ['package.json', 'README.md', 'CHANGELOG.md'],
 });

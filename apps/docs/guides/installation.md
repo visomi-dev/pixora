@@ -1,12 +1,18 @@
 ---
 title: Installation
-description: Run the current Pixora rewrite from a local checkout.
+description: Install the Pixora alpha or run it from a local checkout.
 order: 1
 ---
 
-## Set up the repository
+## Install the alpha
 
-These docs cover Pixora's unreleased rewrite. The npm release, **0.7.0**, uses the previous, incompatible API.
+Once the 1.0 alpha is published, run `pnpm add pixora@next pixi.js@^8.23.0` to install it with PixiJS **8.23.0 or a compatible later v8 release**.
+
+## Migrating from 0.7
+
+There is no automatic migration path from 0.7. Replace declarative components with [game object classes](../objects/) composed in [scenes](../scenes-and-overlays/). Move mutable and derived state to [signals](../signals/) and pass reactive values to objects through signal inputs. The [first game guide](../first-game/) shows how these pieces fit together.
+
+## Set up the repository
 
 1. Clone the [Pixora repository](https://github.com/visomi-dev/pixora) and open the checkout.
 2. Use Node.js **24.15.0** and pnpm **12.15.0**.
