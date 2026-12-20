@@ -2,9 +2,7 @@
 
 ## Status
 
-Proposed
-
-Direction decided by Michael: Angular-style signal inputs and injection-js.
+Accepted
 
 ## Context
 
