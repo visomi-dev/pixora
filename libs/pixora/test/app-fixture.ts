@@ -50,6 +50,9 @@ vi.mock('pixi.js', async (importOriginal) => {
 
     start() {
       this.ticker.start();
+
+      // nextFrame advances the ticker manually from an exact starting time.
+      this.ticker.lastTime = 0;
     }
 
     render() {
