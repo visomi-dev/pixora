@@ -11,6 +11,7 @@ import { FrameWriteQueue } from '../reactive/frame-write-queue';
 import { Scope } from '../reactive/scope';
 import { createSceneManager, SceneManager } from '../scenes/scene-manager';
 
+import { BeforeRender, type BeforeRenderCallback } from './before-render';
 import { initPixiApplication, type AppRendererOptions } from './pixi-application';
 import { runFrameStep } from './report-frame-error';
 import {
@@ -112,6 +113,7 @@ function mountApp<Scenes extends object>(
   const root = pixi.stage.addChild(new Container());
   const { viewport, apply } = createViewport(mount, pixi, root, scope, design);
   const queue = new FrameWriteQueue();
+  const beforeRender = new Set<BeforeRenderCallback>();
   const layout = createLayoutRuntime(pixi.stage, viewport, mount.ownerDocument, services, () => readResolution(mount));
   let closing = false;
   let inFrame = false;
@@ -157,6 +159,7 @@ function mountApp<Scenes extends object>(
     { provide: Viewport, useValue: viewport },
     { provide: Layout, useValue: layout.layout },
     { provide: AppTicker, useValue: pixi.ticker },
+    { provide: BeforeRender, useValue: beforeRender },
     { provide: SceneManager, useValue: scenes.manager },
     { provide: ObjectWriteQueue, useValue: queue },
   ]);
@@ -164,6 +167,20 @@ function mountApp<Scenes extends object>(
 
   services.onDestroy(inputRuntime.clear);
   scope.onDestroy(scenes.destroy);
+
+  function render(): void {
+    for (const callback of beforeRender) {
+      if (closing) {
+        return;
+      }
+
+      runFrameStep(() => callback(pixi.stage));
+    }
+
+    if (!closing) {
+      runFrameStep(() => pixi.render());
+    }
+  }
 
   function frame(): void {
     if (closing || inFrame) {
@@ -199,7 +216,7 @@ function mountApp<Scenes extends object>(
       }
 
       if (!closing && !pixi.canvas.hidden) {
-        runFrameStep(() => pixi.render());
+        render();
       }
     } finally {
       inFrame = false;

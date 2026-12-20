@@ -1,6 +1,6 @@
 # Pixora product requirements
 
-Pixora is a TypeScript framework for building web games on PixiJS 8.23 or later within v8. PixiJS renders the game. Pixora gives the game a structure for state, objects, scenes, input, and UI.
+Pixora is a TypeScript framework for building web games on PixiJS 8.24 or later within v8. PixiJS renders the game. Pixora gives the game a structure for state, objects, scenes, input, and UI.
 
 ## Audience
 
@@ -28,4 +28,4 @@ The menus and HUD use layout roots. The gameplay HUD, pause overlay, and main me
 
 Pixora is a framework for organizing games. A full game engine, physics, collision resolution, and game-specific rules are out of scope. The API is independent of Angular and other UI frameworks. Games build their object trees directly. The MVP excludes declarative component trees, reconciliation, host types, islands, and CSS layout parity.
 
-The experimental `pixora/3d` entry is outside the 2D MVP and still to be implemented. [Optional 3D ADR](adr/0005-optional-3d.md)
+The experimental `pixora/3d` entry is available as an opt-in integration. [Optional 3D ADR](adr/0005-optional-3d.md)

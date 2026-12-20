@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "pixi.js": "^8.23.0",
+    "pixi.js": "^8.24.0",
     "pixora": "workspace:*"
   }
 }

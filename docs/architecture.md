@@ -18,7 +18,7 @@ Each row lists direct dependencies. The app wires the modules together. The tick
 | App, viewport, and scenes | Renderer, logical viewport, ticker phases, scene transitions, and overlays         | All preceding modules, `pixi.js`                                                         |
 | `pixora/3d`               | Experimental wrappers for 3D views and objects                                     | Reactive core, objects, app integration hooks, `pixi.js`, `@pixi/3d`                     |
 
-The [experimental 3D entry](adr/0005-optional-3d.md) is awaiting implementation. It will depend on the core. The core entry and its declarations must have zero imports or re-exports from the 3D entry or `@pixi/3d`.
+The [experimental 3D entry](adr/0005-optional-3d.md) adds a 2D `View3D` whose 3D root hosts its game object children. The two entries share object construction, signal bindings, and scopes through a common ESM chunk. The core runtime and declaration graphs are independent of the optional `@pixi/3d` peer.
 
 ## Ownership and disposal
 
@@ -31,13 +31,14 @@ On scene exit, stop updates and call `onExit`. Dispose the objects, then the sce
 ## Frame order
 
 At the start of each tick, apply any pending viewport size or resolution and advance the oldest scene transition. A transition requested during a frame can start on the next tick. An asynchronously prepared scene enters only at a frame boundary. Resize updates the renderer and dedicated scene container without recreating scenes.
-The app runs input, update, binding flush, layout, and render in that order.
+The app runs input, update, binding flush, layout, 3D projection bindings, and render in that order.
 
 1. **Input.** Publish queued device and pointer events in capture order. Drop records from views that lost routing during the scene transition. A down and up in the same frame both reach subscribers, and updates read the final held state.
 2. **Update.** Run active objects in parent-first snapshot order using PixiJS `deltaMS`, capped and speed-scaled. In each update slot, advance the object's snapshotted tweens before calling `onUpdate`. A modal pauses both for scenes below it. Report thrown updates to the console and continue the frame.
 3. **Binding flush.** Coalesce and apply queued PixiJS property writes. Signal state itself updates synchronously under Preact's batching rules.
 4. **Layout.** Run one measure, compute, and apply phase for dirty layout roots. Content or viewport changes before this phase can affect the same frame. Invalidations raised during layout wait for the next frame.
-5. **Render.** PixiJS renders the resulting stage.
+5. **3D projection bindings.** Convert points with the current 3D node, camera, and 2D view transforms. Translate the projected coordinates into each HUD object’s display parent space after layout has placed its slots. Apply the HUD position and visibility immediately for the current render.
+6. **Render.** PixiJS renders the resulting stage.
 
 With a modal in the stack, the top scene receives keyboard, gestures, and Pixora pointer events. The app suspends its own keyboard and gesture view and blocks Pixi hit testing and saved pointer targets in other scenes. Without a modal, scene views share keyboard and gesture input, and Pixi hit-tests in display order. See [ADR 0006](adr/0006-events-input-assets.md).
 
