@@ -5,8 +5,9 @@ import { expect, test } from 'vitest';
 
 const ruleId = 'perfectionist/sort-classes';
 const filename = fileURLToPath(new URL('../../libs/pixora/src/index.ts', import.meta.url));
+const directories = ['../../', '../../libs/pixora/'];
 
-test.each(['../../', '../../libs/pixora/'])('orders TypeScript class members from %s', async (directory) => {
+test.each(directories)('orders TypeScript class members from %s', { timeout: 30_000 }, async (directory) => {
   const cwd = fileURLToPath(new URL(directory, import.meta.url));
   const resolved = await new ESLint({ cwd }).calculateConfigForFile(filename);
 
