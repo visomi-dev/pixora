@@ -1,10 +1,8 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "rootDir": ".",
-    "outDir": "../../../dist/out-tsc/web-gateway/spec",
-    "types": ["node"]
+    "outDir": "../../../dist/out-tsc",
+    "types": ["vitest/globals", "vitest/importMeta", "vite/client", "node", "vitest"]
   },
-  "include": ["src/**/*.spec.ts", "vitest.config.mts"],
-  "references": [{ "path": "./tsconfig.app.json" }]
+  "include": ["src/**/*.spec.ts", "vitest.config.mts"]
 }

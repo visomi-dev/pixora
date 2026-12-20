@@ -1,34 +1,96 @@
 {
-  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "name": "web-gateway",
-  "projectType": "application",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "apps/web/gateway/src",
+  "projectType": "application",
   "tags": ["scope:web-backend", "type:app"],
-  "implicitDependencies": ["web-site", "web-docs", "web-lantern-harbor"],
   "targets": {
-    "build": {
-      "executor": "nx:run-commands",
+    "prune-lockfile": {
+      "dependsOn": ["build"],
       "cache": true,
-      "dependsOn": ["^build"],
-      "inputs": ["production"],
-      "outputs": ["{workspaceRoot}/dist/apps/web/gateway"],
-      "options": { "command": "rolldown -c rolldown.config.ts", "cwd": "apps/web/gateway" }
+      "executor": "@nx/js:prune-lockfile",
+      "inputs": [
+        "default",
+        "^default",
+        "{workspaceRoot}/pnpm-workspace.yaml",
+        "{workspaceRoot}/package.json",
+        {
+          "runtime": "node -e \"try{console.log('pnpm major '+require('child_process').execSync('pnpm --version',{stdio:['ignore','pipe','ignore']}).toString().trim().split('.')[0])}catch{console.log('pnpm major unavailable')}\""
+        }
+      ],
+      "outputs": [
+        "{workspaceRoot}/dist/apps/web/gateway/package.json",
+        "{workspaceRoot}/dist/apps/web/gateway/pnpm-lock.yaml",
+        "{workspaceRoot}/dist/apps/web/gateway/pnpm-workspace.yaml",
+        "{workspaceRoot}/dist/apps/web/gateway/patches",
+        "{workspaceRoot}/dist/apps/web/gateway/local_path_modules"
+      ],
+      "options": {
+        "buildTarget": "build"
+      }
+    },
+    "copy-workspace-modules": {
+      "dependsOn": ["build"],
+      "cache": true,
+      "outputs": ["{workspaceRoot}/dist/apps/web/gateway/workspace_modules"],
+      "executor": "@nx/js:copy-workspace-modules",
+      "options": {
+        "buildTarget": "build"
+      }
+    },
+    "prune": {
+      "dependsOn": ["prune-lockfile", "copy-workspace-modules"],
+      "executor": "nx:noop"
     },
     "serve": {
       "executor": "nx:run-commands",
       "continuous": true,
       "dependsOn": ["build"],
-      "readyWhen": { "signal": true },
-      "options": { "command": "node dist/apps/web/gateway/main.mjs" }
+      "readyWhen": {
+        "signal": true
+      },
+      "options": {
+        "command": "node ../../../tools/development/serve.mjs gateway tsx watch src/main.ts",
+        "cwd": "apps/web/gateway",
+        "env": {
+          "SITE_APP_PATH": "../../../dist/apps/web/site",
+          "DOCS_APP_PATH": "../../../dist/apps/web/docs",
+          "PLAY_APP_PATH": "../../../dist/apps/web/lantern-harbor"
+        }
+      }
     },
-    "lint": {
-      "executor": "nx:run-commands",
-      "cache": true,
-      "options": { "command": "eslint .", "cwd": "apps/web/gateway" }
+    "build": {
+      "dependsOn": ["^build"]
+    },
+    "typecheck-tests": {
+      "command": "tsc -p apps/web/gateway/tsconfig.spec.json --noEmit"
     },
     "test": {
       "dependsOn": ["build"],
-      "inputs": ["default", { "dependentTasksOutputFiles": "**/*", "transitive": true }]
+      "inputs": [
+        "default",
+        "^production",
+        {
+          "externalDependencies": ["vitest"]
+        },
+        {
+          "dependentTasksOutputFiles": "**/*",
+          "transitive": true
+        }
+      ]
+    },
+    "test-ci": {
+      "executor": "nx:noop",
+      "dependsOn": ["test"]
     }
+  },
+  "implicitDependencies": ["web-site", "web-docs", "web-lantern-harbor"],
+  "namedInputs": {
+    "default": [
+      "{projectRoot}/**/*",
+      "sharedGlobals",
+      "{workspaceRoot}/tools/development/ports.mjs",
+      "{workspaceRoot}/tools/development/serve.mjs"
+    ]
   }
 }

@@ -9,36 +9,69 @@
     "build": {
       "executor": "nx:run-commands",
       "cache": true,
-      "inputs": ["production", "{workspaceRoot}/apps/web/lantern-harbor/src/art/harbor.png"],
+      "inputs": ["production"],
       "outputs": ["{workspaceRoot}/dist/apps/web/site"],
       "options": {
-        "command": "astro build",
-        "cwd": "apps/web/site",
-        "env": { "ASTRO_TELEMETRY_DISABLED": "1" }
+        "command": "astro build --root apps/web/site",
+        "env": {
+          "ASTRO_TELEMETRY_DISABLED": "1"
+        }
       }
     },
     "serve": {
       "executor": "nx:run-commands",
       "continuous": true,
       "options": {
-        "command": "astro dev --host 127.0.0.1",
+        "command": "node ../../../tools/development/serve.mjs site astro dev --ignore-lock",
         "cwd": "apps/web/site",
-        "env": { "ASTRO_TELEMETRY_DISABLED": "1" }
+        "env": {
+          "ASTRO_TELEMETRY_DISABLED": "1"
+        }
       }
     },
     "lint": {
       "executor": "nx:run-commands",
       "cache": true,
-      "options": { "command": "eslint .", "cwd": "apps/web/site" }
+      "options": {
+        "command": "eslint .",
+        "cwd": "apps/web/site"
+      }
     },
     "typecheck": {
       "executor": "nx:run-commands",
       "cache": true,
       "options": {
-        "command": "astro check",
-        "cwd": "apps/web/site",
-        "env": { "ASTRO_TELEMETRY_DISABLED": "1" }
-      }
+        "command": "astro check --root apps/web/site",
+        "env": {
+          "ASTRO_TELEMETRY_DISABLED": "1"
+        }
+      },
+      "inputs": ["default"]
+    },
+    "test": {
+      "dependsOn": ["build"],
+      "inputs": [
+        "default",
+        {
+          "externalDependencies": ["vitest"]
+        },
+        {
+          "dependentTasksOutputFiles": "**/*"
+        }
+      ]
+    },
+    "test-ci": {
+      "executor": "nx:noop",
+      "dependsOn": ["test"]
     }
+  },
+  "namedInputs": {
+    "default": [
+      "{projectRoot}/**/*",
+      "sharedGlobals",
+      "{workspaceRoot}/tools/development/ports.mjs",
+      "{workspaceRoot}/tools/development/serve.mjs",
+      "{workspaceRoot}/apps/web/lantern-harbor/src/art/harbor.png"
+    ]
   }
 }

@@ -6,7 +6,7 @@ PixiJS owns rendering, GPU resources, the display tree, and hit testing. Pixora 
 
 Apps live in `apps/<platform>/<name>` with Nx project names `<platform>-<name>`. The site, docs, Lantern Harbor, and gateway use the `web` platform. Future Electron apps can use `desktop`. Libraries live in `libs/<name>` or `libs/<scope>/<name>`. The Pixora package lives in `libs/core` as one Nx project.
 
-The workspace uses native Nx web, JavaScript library, and Playwright scaffolds. Vite, Vitest, ESLint, TypeScript, and Playwright plugins infer targets from their configuration files. The Astro docs keep explicit build, preview, and typecheck commands. Core uses an explicit tsdown build and publishes from its build output. The two web apps each have a sibling Playwright project that tests the built app. See the [generator commands](development.md#project-generators).
+The workspace uses native Nx web, Node, JavaScript library, and Playwright scaffolds. Vite, Rolldown, Vitest, ESLint, TypeScript, and Playwright plugins infer targets from their configuration files. The Astro site and docs use explicit build, serve, and typecheck commands. Core uses a tsdown build and publishes from its build output. Each web app has a sibling Playwright project. See the [generator commands](development.md#project-generators).
 
 ## Module dependencies
 
@@ -52,7 +52,7 @@ A scene or game object can create a layout root through the injected `Layout` se
 
 ## Web deployment
 
-One Express gateway serves [pixora.visomi.dev](https://pixora.visomi.dev/). It serves each Nx build under its own mount and uses that application's 404 page for missing routes.
+One Express gateway serves each static Nx build under its own mount at [pixora.visomi.dev](https://pixora.visomi.dev/). Missing routes use the mounted application's 404 page. The Astro site uses static output because the landing page and its 404 are fully generated at build time.
 
 | URL path | Nx project           | Build output                    |
 | -------- | -------------------- | ------------------------------- |
@@ -62,6 +62,6 @@ One Express gateway serves [pixora.visomi.dev](https://pixora.visomi.dev/). It s
 
 `/docs` and `/play` redirect to their trailing-slash URLs. The gateway also exposes `/healthz` for Railway. Its Content Security Policy uses same-origin scripts and styles. PixiJS uses its CSP-compatible renderer support in the demos. Astro and Vite fingerprinted assets are immutable, while HTML and the plain-text agent indexes revalidate.
 
-The docs build includes a relative-base copy of Lantern Harbor so the standalone docs preview still supports embedded gameplay. The gateway's dedicated `/play/` build uses the `/play/` base. The two builds have separate Nx outputs.
+The docs build includes a relative-base copy of Lantern Harbor so the standalone docs preview still supports embedded gameplay. The gateway's dedicated `/play/` build uses the `/play/` base. Set `LANTERN_HARBOR_BASE_PATH` to change the standalone base and `DOCS_BASE_PATH` to change the docs base. The embedded build always uses a relative base and keeps its own Nx output.
 
-Michael deploys the single `web-gateway` service to Railway from `main` using the [root Dockerfile](../Dockerfile) and [Railway configuration](../.railway/README.md). Use `pnpm nx serve web-gateway` to preview the combined site locally.
+Michael deploys the single `web-gateway` service to Railway from `main` using the [root Dockerfile](../Dockerfile) and [Railway configuration](../.railway/README.md). Rolldown emits the ESM entry at `dist/apps/web/gateway/main.js`. The container installs the gateway’s production dependencies and copies the three static builds next to the gateway. Use `pnpm nx serve web-gateway` to preview the combined site locally.

@@ -1,6 +1,6 @@
 # Pixora gateway
 
-Run `pnpm nx serve web-gateway` from the workspace root. Nx builds the static applications and the gateway before serving them together at `http://127.0.0.1:3000/`. Run `pnpm nx test web-gateway` to exercise the routes with the built assets.
+Run `pnpm nx serve web-gateway` from the workspace root. Nx builds the static applications and the gateway before serving them together at `http://127.0.0.1:3000/`. The local target watches the gateway source with tsx and serves the built apps. Rebuild a static app to preview its changes through the gateway. Run `pnpm nx test web-gateway` for HTTP tests and `pnpm nx e2e web-gateway-e2e` to check the compiled gateway in Chromium.
 
 | Route      | Content                                          |
 | ---------- | ------------------------------------------------ |
@@ -9,7 +9,7 @@ Run `pnpm nx serve web-gateway` from the workspace root. Nx builds the static ap
 | `/play/`   | Lantern Harbor                                   |
 | `/healthz` | JSON health response                             |
 
-Run the built gateway directly with `node dist/apps/web/gateway/main.mjs`. It serves static builds from sibling directories by default.
+Run the built gateway directly with `node dist/apps/web/gateway/main.js`. It serves static builds from sibling directories by default.
 
 | Variable        | Default                                     |
 | --------------- | ------------------------------------------- |

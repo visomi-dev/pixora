@@ -3,6 +3,8 @@
 .agents
 .claude
 .codex
+.opencode
+.qmd
 .idea
 .nx
 .codegraph
@@ -18,6 +20,7 @@ tmp
 docs/legacy
 *.log
 
+# Keep private environment files out of image layers and the build cache.
 .env
 .env.*
 **/.env

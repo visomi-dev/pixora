@@ -9,7 +9,7 @@ pnpm nx serve web-docs
 
 The build writes a static site to `dist/apps/web/docs`. Nx builds the relative-base Lantern Harbor bundle first so that it can run inside the docs. The gateway serves the docs at [pixora.visomi.dev/docs/](https://pixora.visomi.dev/docs/). Agent indexes are available at `/docs/llms.txt` and `/docs/llms-full.txt`. The local preview defaults to `/docs/` on the URL Astro prints. Set `DOCS_BASE_PATH` on both commands to use a different mount path, or set it to `/` to serve from the root.
 
-Open `/docs/beacon/` in the preview to run the Signal Beacon demo.
+Run `pnpm nx serve web-gateway` to preview the docs alongside the site and game. Open `/docs/beacon/` in either preview to run the Signal Beacon demo.
 
 The [layout guide](guides/layout.md) demonstrates anchors, stacks, and reactive UI objects.
 

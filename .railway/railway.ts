@@ -7,7 +7,8 @@ const watchPatterns = [
   '/pnpm-lock.yaml',
   '/pnpm-workspace.yaml',
   '/nx.json',
-  '/tsconfig*.json',
+  '/tsconfig.base.json',
+  '/tools/development/**',
   '/.node-version',
   '/Dockerfile',
   '/.dockerignore',
@@ -21,7 +22,7 @@ export default defineRailway(() => {
     domains: [{ domain: 'pixora.visomi.dev', port: 3000 }],
     build: { builder: 'DOCKERFILE', dockerfilePath: 'Dockerfile', watchPatterns },
     deploy: {
-      startCommand: 'node dist/apps/web/gateway/main.mjs',
+      startCommand: 'node dist/apps/web/gateway/main.js',
       healthcheckPath: '/healthz',
       healthcheckTimeout: 60,
       restartPolicyType: 'ON_FAILURE',
