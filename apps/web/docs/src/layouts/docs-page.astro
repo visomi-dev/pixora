@@ -52,6 +52,7 @@ const next = current === -1 ? undefined : guides[current + 1];
           <a href={sitePath(`${section}/`)} class="text-link">
             {section === 'api' ? 'API reference' : 'Guides'}
           </a>
+
           {label && <span>{label}</span>}
         </p>
       )}

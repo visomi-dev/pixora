@@ -40,7 +40,7 @@ jobs:
       - &install
         run: pnpm install --frozen-lockfile
       - &verify
-        run: pnpm nx run-many -t lint typecheck test build --projects=core --skip-nx-cache
+        run: pnpm nx run-many -t lint typecheck typecheck-tests test build --projects=core --skip-nx-cache
       - name: Preview release
         run: |
           version=$(node -p 'require("./libs/core/package.json").version')

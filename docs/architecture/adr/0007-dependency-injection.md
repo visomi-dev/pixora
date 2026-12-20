@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-Game objects need app services and services that live for one scene. The legacy library used `create-service-registry` for [service lookup](../legacy/specs/services.md).
+Game objects need app services and services that live for one scene. The legacy library used `create-service-registry` for [service lookup](../../legacy/specs/services.md).
 
 ## Decision
 

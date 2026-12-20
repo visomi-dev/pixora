@@ -1,14 +1,9 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "rootDir": ".",
+    "allowJs": true,
     "outDir": "../../../dist/out-tsc/web-lantern-harbor/spec",
-    "types": ["node"]
+    "types": ["node", "vite/client"]
   },
-  "include": ["test/**/*.ts", "*.config.mts"],
-  "references": [
-    { "path": "./tsconfig.app.json" },
-    { "path": "../../../libs/core/tsconfig.lib.json" },
-    { "path": "../../../libs/core/tsconfig.spec.json" }
-  ]
+  "include": ["test/**/*.ts", "*.config.mts", "src/**/*.spec.ts", "src/**/*.test.ts"]
 }

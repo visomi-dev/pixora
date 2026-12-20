@@ -1,6 +1,6 @@
 {
-  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "name": "web-docs",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "projectType": "application",
   "sourceRoot": "apps/web/docs/src",
   "tags": ["scope:web-frontend", "type:app"],
@@ -17,10 +17,9 @@
     "typecheck": {
       "executor": "nx:run-commands",
       "cache": true,
-      "inputs": ["default", "^production"],
+      "inputs": ["production", "^production"],
       "options": {
-        "command": "astro check --tsconfig tsconfig.docs.json",
-        "cwd": "apps/web/docs",
+        "command": "astro check --root apps/web/docs",
         "env": {
           "ASTRO_TELEMETRY_DISABLED": "1"
         }
@@ -35,15 +34,22 @@
         "^production",
         {
           "env": "DOCS_BASE_PATH"
+        },
+        {
+          "dependentTasksOutputFiles": "**/*"
         }
       ],
       "outputs": ["{workspaceRoot}/dist/apps/web/docs"],
       "options": {
-        "command": "typedoc && node tools/prepare-markdown.mjs && astro build",
-        "cwd": "apps/web/docs",
         "env": {
           "ASTRO_TELEMETRY_DISABLED": "1"
-        }
+        },
+        "commands": [
+          "typedoc --options apps/web/docs/typedoc.json",
+          "node apps/web/docs/tools/prepare-markdown.mjs",
+          "astro build --root apps/web/docs"
+        ],
+        "parallel": false
       }
     },
     "test": {
@@ -55,6 +61,9 @@
         "^production",
         {
           "env": "DOCS_BASE_PATH"
+        },
+        {
+          "dependentTasksOutputFiles": "**/*"
         }
       ],
       "options": {
@@ -66,12 +75,19 @@
       "executor": "nx:run-commands",
       "dependsOn": ["build"],
       "options": {
-        "command": "astro preview --host 127.0.0.1",
-        "cwd": "apps/web/docs",
+        "command": "astro preview --ignore-lock --root apps/web/docs",
         "env": {
           "ASTRO_TELEMETRY_DISABLED": "1"
         }
-      }
+      },
+      "continuous": true
+    },
+    "test-ci": {
+      "executor": "nx:noop",
+      "dependsOn": ["test"]
     }
+  },
+  "namedInputs": {
+    "default": ["{projectRoot}/**/*", "sharedGlobals", "{workspaceRoot}/tools/development/ports.mjs"]
   }
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
+import test from 'node:test';
 
 import { Linter } from 'eslint';
-import { test } from 'vitest';
 
 import rule from './max-logical-nesting.mjs';
 
