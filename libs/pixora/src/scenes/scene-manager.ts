@@ -1,12 +1,19 @@
-import { computed, type ReadonlySignal, signal } from '@preact/signals-core';
+import { batch, computed, type ReadonlySignal, signal } from '@preact/signals-core';
 import type { Container } from 'pixi.js';
 
 import { runFrameStep } from '../app/report-frame-error.js';
 import { InjectionToken, type Injector, type Provider } from '../di/injector.js';
+import type { createInputRuntime } from '../input/input-runtime.js';
 import { runObjectUpdates } from '../objects/update-tree.js';
 import { throwCollectedErrors } from '../reactive/throw-collected-errors.js';
 
-import { createSceneEntry, disposeScene, type SceneDefinition, type SceneEntry } from './scene-entry.js';
+import {
+  createSceneEntry,
+  disposeScene,
+  routeSceneInput,
+  type SceneDefinition,
+  type SceneEntry,
+} from './scene-entry.js';
 import { Scene } from './scene.js';
 
 type SceneKey<Scenes> = Extract<keyof Scenes, string>;
@@ -15,7 +22,7 @@ type SceneFactory<Payload> = () => Scene<Payload>;
 type SceneSource<Payload> = SceneClass<Payload> | SceneFactory<Payload>;
 
 type PushOptions = {
-  /** Pauses updates below this overlay while keeping those scenes visible. Defaults to false. */
+  /** Pauses updates below this overlay and routes input to the top scene. Defaults to false. */
   modal?: boolean;
 };
 
@@ -75,6 +82,8 @@ export function createSceneManager<Scenes extends object>(
   root: Container,
   getInjector: () => Injector,
   isClosing: () => boolean,
+  inputRuntime: ReturnType<typeof createInputRuntime>,
+  setAppInputActive: (active: boolean) => void,
 ) {
   type Key = SceneKey<Scenes>;
 
@@ -134,7 +143,7 @@ export function createSceneManager<Scenes extends object>(
         throw new Error(`Pixora scene "${request.key}" is not registered.`);
       }
 
-      const entry = createSceneEntry(getInjector(), definition, request);
+      const entry = createSceneEntry(getInjector(), definition, request, inputRuntime);
 
       job.entry = entry;
 
@@ -210,6 +219,19 @@ export function createSceneManager<Scenes extends object>(
       entries.push(entry);
       job.entry = undefined;
     }
+
+    const modal = entries.some((currentEntry) => currentEntry.modal);
+    const top = entries.at(-1);
+
+    runFrameStep(() =>
+      batch(() => {
+        setAppInputActive(!modal);
+
+        for (const currentEntry of entries) {
+          runFrameStep(() => routeSceneInput(currentEntry, root, !modal || currentEntry === top));
+        }
+      }),
+    );
 
     runFrameStep(publishStack);
     refreshPauseState();

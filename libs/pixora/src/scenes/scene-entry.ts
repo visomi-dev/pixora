@@ -1,5 +1,8 @@
+import { Container } from 'pixi.js';
+
 import { DestroyRef } from '../di/destroy-ref.js';
 import { createInjector, type Injector, type Provider } from '../di/injector.js';
+import { type createInputRuntime, createInputView, Input, InputView } from '../input/input-runtime.js';
 import { createObject } from '../objects/game-object.js';
 import { Scope } from '../reactive/scope.js';
 import { throwCollectedErrors } from '../reactive/throw-collected-errors.js';
@@ -18,19 +21,25 @@ export type SceneEntry<Key extends string> = {
   preparation: AbortController;
   modal: boolean;
   paused: boolean;
+  input: ReturnType<typeof createInputView>;
+  blockedDisplay?: Container;
 };
 
 export function createSceneEntry<Key extends string>(
   parent: Injector,
   definition: SceneDefinition,
   options: { key: Key; payload: unknown; modal: boolean },
+  runtime: ReturnType<typeof createInputRuntime>,
 ): SceneEntry<Key> {
   const services = new Scope();
+  const input = createInputView(runtime, services);
 
   try {
     const injector = createInjector(
       [
+        { provide: Input, useValue: input.input },
         ...definition.providers,
+        { provide: InputView, useValue: input },
         { provide: ScenePayload, useValue: options.payload },
         { provide: DestroyRef, useValue: services },
       ],
@@ -45,6 +54,7 @@ export function createSceneEntry<Key extends string>(
       preparation: new AbortController(),
       modal: options.modal,
       paused: false,
+      input,
     };
   } catch (error) {
     try {
@@ -59,10 +69,38 @@ export function createSceneEntry<Key extends string>(
   }
 }
 
+export function routeSceneInput(entry: SceneEntry<string>, root: Container, active: boolean): void {
+  const display = entry.scene.display;
+
+  entry.input.setActive(active);
+
+  if (display.destroyed) {
+    return;
+  }
+
+  if (!active && !entry.blockedDisplay) {
+    const gate = new Container({ eventMode: 'none' });
+    const index = root.getChildIndex(display);
+
+    // Break Pixi's saved press and hover paths as well as blocking fresh hit tests.
+    entry.blockedDisplay = gate;
+    root.addChildAt(gate, index);
+    gate.addChild(display);
+  } else if (active && entry.blockedDisplay) {
+    const gate = entry.blockedDisplay;
+    const index = root.getChildIndex(gate);
+
+    entry.blockedDisplay = undefined;
+    root.addChildAt(display, index);
+    gate.destroy();
+  }
+}
+
 export function disposeScene(entry: SceneEntry<string>, entered: boolean): void {
   const errors: unknown[] = [];
 
   for (const dispose of [
+    () => entry.input.setActive(false),
     () => entry.preparation.abort(),
     () => {
       if (entered) {
@@ -70,6 +108,7 @@ export function disposeScene(entry: SceneEntry<string>, entered: boolean): void 
       }
     },
     () => entry.scene.destroy(),
+    () => entry.blockedDisplay?.destroy(),
     () => entry.services.dispose(),
   ]) {
     try {

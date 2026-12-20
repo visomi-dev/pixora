@@ -1,19 +1,45 @@
 # API sketch
 
-This example uses the current app, scene, signal, and game object APIs. Input and EventBus are planned for VIS-252. Tweens and layout are planned for VIS-253 and VIS-254 respectively.
+This example uses the current app, scene, signal, input, and event APIs. Tweens and layout are planned for VIS-253 and VIS-254 respectively.
 
 The scene supplies starting position and speed inputs. The player owns its horizontal position and health and moves on the ticker while alive. The app applies bound display properties before rendering.
 
 ```ts
 import { Graphics } from 'pixi.js';
-import { computed, createApp, GameObject, input, Scene, signal } from 'pixora';
+import {
+  computed,
+  createApp,
+  createEventBus,
+  DestroyRef,
+  EventBus,
+  GameObject,
+  inject,
+  injectPointer,
+  Input,
+  input,
+  Scene,
+  signal,
+} from 'pixora';
 
 type Scenes = {
   play: { startX: number };
   pause: undefined;
 };
 
+type PlayEvents = { playerTapped: { x: number } };
+
 class Player extends GameObject<Graphics> {
+  readonly keyboard = inject(Input).keyboard;
+  readonly right = this.keyboard.isHeld('ArrowRight');
+  readonly events = inject<EventBus<PlayEvents>>(EventBus);
+  readonly pointer = injectPointer();
+  readonly tap = this.pointer.onTap(() => this.events.emit('playerTapped', { x: this.x.value }));
+  readonly drag = this.pointer.onDrag(({ phase, viewport }) => {
+    if (phase === 'move') {
+      this.x.value = viewport.x;
+      this.y.value = viewport.y;
+    }
+  });
   readonly startX = input.required<number>();
   readonly speed = input.required<number>();
   readonly x = signal(0);
@@ -30,13 +56,16 @@ class Player extends GameObject<Graphics> {
   }
 
   override onUpdate(dt: number): void {
-    if (this.visible.value) {
+    if (this.visible.value && this.right.value) {
       this.x.value += (this.speed.value * dt) / 1000;
     }
   }
 }
 
 class Play extends Scene<Scenes['play']> {
+  readonly events = inject<EventBus<PlayEvents>>(EventBus);
+  readonly playerTapped = this.events.on('playerTapped', ({ x }) => console.log('Player tapped at', x));
+
   override onInit(): void {
     this.add(Player, { inputs: { startX: this.payload.startX, speed: 180 } });
   }
@@ -47,11 +76,20 @@ mount.style.height = '360px';
 document.body.append(mount);
 
 const app = await createApp<Scenes>({ mount, viewport: { mode: 'fit', width: 640, height: 360 } });
-app.scenes.register('play', Play);
+app.scenes.register('play', Play, {
+  providers: [{ provide: EventBus, useFactory: createEventBus<PlayEvents>, deps: [DestroyRef] }],
+});
 app.scenes.register('pause', Scene);
 await app.scenes.goTo('play', { startX: 40 });
-await app.scenes.push('pause', undefined, { modal: true });
-await app.scenes.pop();
+app.pixi.canvas.focus();
+
+// A pause control can call these when opening and closing the overlay.
+const pause = () => app.scenes.push('pause', undefined, { modal: true });
+const resume = () => app.scenes.pop();
 ```
 
 Scene classes read their typed payload through `this.payload`. Pass `{ providers: [...] }` when registering a scene that needs its own services. `scene.add` constructs children under the scene's injector. Declare dependencies, inputs, and named effect fields during construction. Read connected inputs in `onInit` or later. Effects declared in fields start after `onInit`, and the owning scope disposes the effects and bindings on exit. See [ADR 0002](adr/0002-game-objects.md) and [ADR 0003](adr/0003-app-scenes-lifecycle.md).
+
+The player moves while the canvas has focus and Arrow Right is held. A tap emits through the scene-provided bus. Pressing and releasing a key in the same frame still delivers both transitions to subscribers. The next update reads the released state. During pause, the overlay takes input and the player’s held state clears.
+
+The drag handler uses `viewport` to move the player because its parent scene aligns with the logical viewport. Pointer samples also expose object-local `x` and `y`. Tap tolerance uses four logical viewport units even if the player moves or scales during the press.

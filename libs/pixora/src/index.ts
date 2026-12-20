@@ -17,3 +17,16 @@ export type { AppRendererOptions } from './app/pixi-application.js';
 export { Viewport, type ViewportOptions, type ViewportSize } from './app/viewport.js';
 export { SceneManager } from './scenes/scene-manager.js';
 export { Scene } from './scenes/scene.js';
+
+export { createEventBus, EventBus } from './events/create-event-bus.js';
+export { Input } from './input/input-runtime.js';
+export type { DeviceMotion, MotionPermission } from './input/device-motion.js';
+export type { Keyboard } from './input/keyboard.js';
+export type { Gesture, TouchGestures } from './input/touch-gestures.js';
+export {
+  injectPointer,
+  type PointerDrag,
+  type PointerInteraction,
+  type PointerSample,
+} from './input/inject-pointer.js';
+export { VirtualGamepad, type GamepadButton, type JoystickDirection } from './input/virtual-gamepad.js';

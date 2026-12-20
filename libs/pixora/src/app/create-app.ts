@@ -1,7 +1,9 @@
-import { Container, type Application, type Ticker } from 'pixi.js';
+import { Container, Point, type Application, type PointData, type Ticker } from 'pixi.js';
 
 import { DestroyRef } from '../di/destroy-ref.js';
 import { createInjector, InjectionToken, type Injector, type Provider } from '../di/injector.js';
+import { createEventBus, EventBus } from '../events/create-event-bus.js';
+import { createInputRuntime, createInputView, Input } from '../input/input-runtime.js';
 import { ObjectWriteQueue } from '../objects/construction.js';
 import { FrameWriteQueue } from '../reactive/frame-write-queue.js';
 import { Scope } from '../reactive/scope.js';
@@ -109,9 +111,37 @@ function mountApp<Scenes extends object>(
   let closing = false;
   let inFrame = false;
   const isClosing = () => closing;
-  const scenes = createSceneManager<Scenes>(root, () => injector, isClosing);
+  const toViewport = (point: PointData) => root.toLocal(point);
+  const inputRuntime = createInputRuntime(
+    {
+      canvas: pixi.canvas,
+      document: mount.ownerDocument,
+      toViewport,
+      position(event, requireInside): Point | undefined {
+        if (pixi.canvas.hidden) {
+          return;
+        }
+
+        const global = new Point();
+
+        pixi.renderer.events.mapPositionToPoint(global, event.clientX, event.clientY);
+
+        const local = toViewport(global);
+        const { width, height } = viewport.size.peek();
+
+        return !requireInside || (local.x >= 0 && local.y >= 0 && local.x < width && local.y < height)
+          ? local
+          : undefined;
+      },
+    },
+    isClosing,
+  );
+  const appInput = createInputView(inputRuntime, services, true);
+  const scenes = createSceneManager<Scenes>(root, () => injector, isClosing, inputRuntime, appInput.setActive);
   const injector = createInjector([
     ...(providers ?? []),
+    { provide: EventBus, useFactory: () => createEventBus(services) },
+    { provide: Input, useValue: appInput.input },
     { provide: DestroyRef, useValue: services },
     { provide: Viewport, useValue: viewport },
     { provide: AppTicker, useValue: pixi.ticker },
@@ -120,6 +150,7 @@ function mountApp<Scenes extends object>(
   ]);
   const { ticker } = pixi;
 
+  services.onDestroy(inputRuntime.clear);
   scope.onDestroy(scenes.destroy);
 
   function frame(): void {
@@ -138,7 +169,7 @@ function mountApp<Scenes extends object>(
 
       runFrameStep(scenes.advance);
 
-      // Input will run here, before game objects and tweens update.
+      runFrameStep(inputRuntime.flush);
       runFrameStep(() => scenes.update(ticker.deltaMS));
 
       if (closing) {

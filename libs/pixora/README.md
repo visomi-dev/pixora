@@ -118,3 +118,21 @@ Signal fields named `x`, `y`, `rotation`, `scale`, `alpha`, `visible`, and `tint
 Children added in `onInit` finish initializing and start their effects before the parent's `onInit` continues. Children attach in insertion order. Updates visit the frame's starting tree in parent-first order. Destroyed objects are skipped, and additions first update on the next frame. Destroy a game object to release its descendants, effects, registered cleanup, and display. Shared textures remain owned by their caller.
 
 See the [Pixora repository](https://github.com/visomi-dev/pixora) for development instructions and project history.
+
+## Events
+
+Use `inject<EventBus<PlayEvents>>(EventBus)` in a field to access the app bus. To give a scene its own bus, register `{ provide: EventBus, useFactory: createEventBus<PlayEvents>, deps: [DestroyRef] }` in its providers. Declare each event name and payload in `PlayEvents`, then call `bus.emit(name, payload)`. Subscribers receive transient messages synchronously. A throwing handler is reported and the remaining handlers still run.
+
+`bus.on` and `bus.once` return unsubscribe functions and use the active scope during construction. Pass `this.scope` as the last argument when subscribing in a lifecycle method.
+
+## Input
+
+Declare `readonly keyboard = inject(Input).keyboard` and read `keyboard.isHeld('ArrowRight').value` in updates. Give the game canvas focus by clicking or tabbing to it. Unmodified arrows and Space suppress scrolling on the focused canvas. Text fields and contenteditable elements keep their keyboard input. `onDown` and `onUp` publish before updates, so a press and release in one frame delivers both events while the update sees the key released. Blur, document hiding, and loss of routing clear held keys.
+
+`inject(Input).gestures` exposes `isTouching`, `lastGesture`, and `onGesture` in logical viewport coordinates. `inject(Input).motion` exposes sensor readings and permission state. Call `requestPermission()` from a native click or tap handler, then call `start()` after access is granted.
+
+Declare `readonly pointer = injectPointer()` in a game object to read `hovered.value` and `pressed.value` and subscribe with `onTap` or `onDrag`. Pointer samples provide object-local `x` and `y` plus a `viewport` point in logical game units. Use `viewport` to follow a drag when the object's parent aligns with the viewport. Tap tolerance is four logical viewport units.
+
+Add `VirtualGamepad` to a scene or HUD with `this.add(VirtualGamepad, { inputs: { x: 20, y: 200 } })` and read its `direction` and `buttonsPressed` signals.
+
+When the stack contains a modal, only the top scene receives keyboard, gesture, and pointer input. Otherwise scene views share keyboard and gestures, and Pixi hit-tests in display order. See the [input design](../../docs/adr/0006-events-input-assets.md) for details.

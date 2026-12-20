@@ -2,6 +2,8 @@ import { InjectionToken, type Injector } from '../di/injector.js';
 import type { FrameWriteQueue } from '../reactive/frame-write-queue.js';
 import { getActiveScope, type Scope } from '../reactive/scope.js';
 
+import type { GameObject } from './game-object.js';
+
 export type InputDeclaration = {
   required: boolean;
   connect: (value: unknown) => void;
@@ -11,7 +13,7 @@ type Construction = {
   scope: Scope;
   inputs: Map<unknown, InputDeclaration>;
   bindings: ((queue: FrameWriteQueue) => void)[];
-  object?: { instance: object; initialize: () => void; destroy: () => void };
+  object?: { instance: GameObject; initialize: () => void; destroy: () => void };
 };
 
 const constructions = new WeakMap<Scope, Construction>();

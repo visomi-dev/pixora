@@ -14,8 +14,8 @@ Game objects need app services and services that live for one scene. The legacy 
 
 Use injection-js 2.6.1. Follow the wrapper in `visomi-stack` at `libs/backend/shared/src/lib/injection.ts`. Implement `createInjector(providers, parent)` with `ReflectiveInjector.resolveAndCreate(providers, parent)`. Use `inject`, `InjectionToken`, `Injector`, and `runInInjectionContext` from the package.
 
-- Create one app injector for the ticker, viewport, input services, asset registry, event bus, and scene manager.
-- Create one child injector per scene or overlay. Register scene providers there. Look up missing tokens in the app injector. Use typed `InjectionToken` values for configuration.
+- Create one app injector for the ticker, viewport, app input view, event bus, and scene manager. The asset registry will also belong to the app.
+- Create one child injector per scene or overlay. Register scene providers and the scene input view there. Look up missing tokens in the app injector. Use typed `InjectionToken` values for configuration.
 - Construct each game object synchronously with `runInInjectionContext`. An object-local injector supplies its `DestroyRef` and resolves services through the shared tree injector and scene injector. A scene can create multiple instances of one class.
 - Give each app and scene a scope for its providers. Expose a `DestroyRef` token with the owning scope's `onDestroy(cleanup)` for services. In an object constructor, `inject(DestroyRef)` registers cleanup with that object's scope. Object methods can also use `this.scope.onDestroy(cleanup)`.
 
