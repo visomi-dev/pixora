@@ -3,12 +3,14 @@
 | ADR                                                                          | Status   |
 | ---------------------------------------------------------------------------- | -------- |
 | [0001 · Reactive core on @preact/signals-core](0001-reactive-core.md)        | Accepted |
-| [0002 · Game objects instead of components](0002-game-objects.md)            | Proposed |
-| [0003 · App, scenes, and lifecycle](0003-app-scenes-lifecycle.md)            | Proposed |
-| [0004 · Layout wrapper over a swappable engine](0004-layout-wrapper.md)      | Proposed |
-| [0005 · Optional 3D through @pixi/3d](0005-optional-3d.md)                   | Proposed |
-| [0006 · Events, input, and assets carried over](0006-events-input-assets.md) | Proposed |
-| [0007 · Dependency injection](0007-dependency-injection.md)                  | Proposed |
+| [0002 · Game objects instead of components](0002-game-objects.md)            | Accepted |
+| [0003 · App, scenes, and lifecycle](0003-app-scenes-lifecycle.md)            | Accepted |
+| [0004 · Layout wrapper over a swappable engine](0004-layout-wrapper.md)      | Accepted |
+| [0005 · Optional 3D through @pixi/3d](0005-optional-3d.md)                   | Accepted |
+| [0006 · Events, input, and assets carried over](0006-events-input-assets.md) | Accepted |
+| [0007 · Dependency injection](0007-dependency-injection.md)                  | Accepted |
+
+Michael accepted ADRs 0002–0007 on 2026-12-20.
 
 ## Legacy decisions
 

@@ -10,9 +10,7 @@ Once the 1.0 alpha is published, run `pnpm add pixora@next pixi.js@^8.23.0` to i
 
 ## Migrating from 0.7
 
-There is no automatic migration path from 0.7. Replace declarative components with [game object classes](../objects/) composed in [scenes](../scenes-and-overlays/). Move mutable and derived state to [signals](../signals/) and pass reactive values to objects through signal inputs. The [first game guide](../first-game/) shows how these pieces fit together.
-
-## Set up the repository
+These docs cover Pixora's unreleased rewrite. It will ship as `1.0.0-alpha.0` under the `next` dist-tag (VIS-257). The current npm release, **0.7.0**, uses the previous, incompatible API.
 
 1. Clone the [Pixora repository](https://github.com/visomi-dev/pixora) and open the checkout.
 2. Use Node.js **24.15.0** and pnpm **12.15.0**.

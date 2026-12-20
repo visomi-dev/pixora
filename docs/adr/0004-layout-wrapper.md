@@ -2,28 +2,30 @@
 
 ## Status
 
-Proposed
+Accepted
+
+VIS-254 will implement layout next.
 
 ## Context
 
-Pixora needs predictable placement for HUDs, menus, and overlays. Michael ran into positioning problems with both Yoga and Pixora's old flex implementation. He proposes a Pixora-owned API with an engine behind it.
+Pixora needs predictable placement for HUDs, menus, and overlays. Michael ran into positioning problems with both Yoga and Pixora's old flex implementation.
 
 The history records two regressions.
 
 - `c4f8c64` restored per-item flex offsets and cross-axis alignment in `flex-engine.ts`. At `128ec10`, `applyTransforms` in that file still has no transform writes. Computing a rectangle and placing the displayed object need separate checks. [Flex placement patch](https://github.com/visomi-dev/pixora/commit/c4f8c641581d293f667ec8197a44d00d470a76ca)
 - `c3754bc` preserved viewport dimensions at the root and changed recursion to pass the parent's measured size at a local origin of `(0, 0)`. Previously it passed each child's own position and size as its available bounds. The same change also gave legacy flex a fallback when a container had no measured size. [Viewport bounds patch](https://github.com/visomi-dev/pixora/commit/c3754bcc842b359bf653bffc0b35e5c6646b8fb6)
 
-The remaining risks below come from reading the old paths or from the proposed integration. They are hypotheses about what Michael encountered.
+The remaining risks below come from the old code or the adapter design. They are hypotheses about what Michael encountered.
 
 ## Decision
 
-Adopt the wrapper. Start with one small built-in 2D adapter for anchors and stacks. Keep the old flex engine as a port candidate. Port its arithmetic if the example shooter needs flex features and the port passes the same placement tests.
+Use a Pixora-owned layout wrapper. Start with one small built-in 2D adapter for anchors and stacks. Keep the old flex engine as a port candidate. Port its arithmetic if the example shooter needs flex features and the port passes the same placement tests.
 
 ### Public layout API
 
 Layout is opt-in. Create a root with logical viewport bounds or supply a logical rectangle. Add game objects as layout items. A root or item can anchor its children or stack them in a row or column. Item options cover fixed sizes in logical pixels, intrinsic sizes, parent-relative percentages, alignment, and offsets. Container options cover padding and gap. Layout handles support updating the options, invalidating measurement for custom content, and detaching the item. The scene scope disposes the root.
 
-For an existing HUD, toolbar, score label, and pause button, the proposed calls look like this.
+This example shows how the API will lay out an existing HUD, toolbar, score label, and pause button.
 
 ```ts
 const root = app.layout.root(hud, { bounds: 'viewport', mode: 'anchor' });
@@ -55,7 +57,7 @@ The app runs this phase once per frame after updates and binding writes, before 
 | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A centred sprite anchor or nonzero pivot moves visible content away from the layout origin.                                     | Measure the bounds with anchor and pivot accounted for, then align their origin with the slot using a separate content container. Keep the original anchor and pivot. Verify a centred sprite and pivoted label against the same top-left slot.            |
 | Layout overwrites gameplay `x` or `y`, as the old `apply-layout.ts` and `applyNewLayout` paths could.                           | Place the layout wrapper and let bindings or gameplay move the inner object. Tween an offset while its parent resizes and verify that both motions survive.                                                                                                |
-| Text or sprites measure too early, leaving stale gaps after fonts or textures arrive.                                           | Measure pending content using an explicit placeholder or zero. Invalidate on font or texture readiness and changes in text or wrap constraints. Verify that the next pass moves siblings after a deferred asset resolves.                                  |
+| Text or sprites measure too early, leaving stale gaps after fonts or textures arrive.                                           | Measure pending content as an explicit zero-size placeholder. Invalidate on font or texture readiness and changes in text or wrap constraints. Verify that the next pass moves siblings after a deferred asset resolves.                                   |
 | Scaled containers mix global bounds and local placement, or sizing changes the object's scale.                                  | Measure in local logical units with authored position, scale, and rotation removed. Keep allocation separate from display `width` and `height`. Apply coordinates in the layout parent's local space. Verify nested slots under a translated, scaled root. |
 | Device resolution or repeated rounding leaves gaps or jitter.                                                                   | Keep fractional coordinates through compute. Offer opt-in snapping of final shared edges to integer renderer pixels at the current resolution for axis-aligned HUD roots. Test adjacent slots and stable positions at 1×, 1.5×, and 2×.                    |
 | Repeated passes or the wrong phase use stale sizes. The old scheduler called layout inside each update flagged as layout-dirty. | Coalesce dirty roots after the binding flush and apply one result per dirty root. Queue changes raised during layout for the next frame. Test several writes in one tick and verify one pass with current sizes.                                           |
@@ -76,10 +78,12 @@ Games use one layout API across engine choices. Pixora owns coordinate conversio
 
 Use the example shooter's menus and HUD as the layout and visual acceptance fixtures. Run shared rectangle goldens and visual fixtures on every candidate adapter. Check viewport resize, nested padded containers, scaled and anchored objects, and delayed text and textures. Keep a regression fixture for the viewport bounds and flex placement bugs.
 
-### Open questions for Michael
+### Initial scope
 
-- Which screen of the example shooter should be the first fixture, the main menu, the pause menu, or the gameplay HUD?
-- Does that screen need wrapping or distributed spacing beyond anchors and stacks?
-- Should initial intrinsic sizing support constrained text wrapping and explicit loading placeholders, or can those wait for a screen that needs them?
-- Does the example shooter's HUD need integer renderer-pixel snapping? At which resolutions should visual acceptance run?
-- Should game code choose among bundled adapters at launch, or should Pixora keep adapter selection internal until a second engine proves the contract?
+These defaults were set when the ADR was accepted on 2026-12-20, and Michael can revisit them.
+
+- Use the example shooter's gameplay HUD as the first fixture, followed by its pause overlay and main menu.
+- The first adapter omits stack wrapping and distributed spacing.
+- Text can wrap to a constrained width. Measure content as an explicit zero-size placeholder until it loads.
+- Integer renderer-pixel snapping is opt-in per root. Run visual acceptance at 1× and 2×.
+- Keep adapter selection internal until there is a second engine.

@@ -18,7 +18,7 @@ Each row lists direct dependencies. The app wires the modules together. The tick
 | App, viewport, and scenes | Renderer, logical viewport, ticker phases, scene transitions, and overlays         | All preceding modules, `pixi.js`                                                         |
 | `pixora/3d`               | Experimental wrappers for 3D views and objects                                     | Reactive core, objects, app integration hooks, `pixi.js`, `@pixi/3d`                     |
 
-The optional 3D entry depends on the core. The core entry and its declarations have zero imports or re-exports from the 3D entry or `@pixi/3d`.
+VIS-254 will implement layout next. The [experimental 3D entry](adr/0005-optional-3d.md) is also awaiting implementation. It will depend on the core. The core entry and its declarations must have zero imports or re-exports from the 3D entry or `@pixi/3d`.
 
 ## Ownership and disposal
 
