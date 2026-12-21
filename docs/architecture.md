@@ -4,9 +4,9 @@ PixiJS owns rendering, GPU resources, the display tree, and hit testing. Pixora 
 
 ## Workspace layout
 
-Apps live in `apps/<platform>/<name>` with Nx project names `<platform>-<name>`. The docs and Lantern Harbor use the `web` platform. Future Electron apps can use `desktop`. Libraries live in `libs/<name>` or `libs/<scope>/<name>`. The Pixora package lives in `libs/core` as one Nx project.
+Apps live in `apps/<platform>/<name>` with Nx project names `<platform>-<name>`. The site, docs, Lantern Harbor, and gateway use the `web` platform. Future Electron apps can use `desktop`. Libraries live in `libs/<name>` or `libs/<scope>/<name>`. The Pixora package lives in `libs/core` as one Nx project.
 
-The workspace uses native Nx web, JavaScript library, and Playwright scaffolds. Vite, Vitest, ESLint, TypeScript, and Playwright plugins infer targets from their configuration files. The Astro docs keep explicit build and preview commands and run `astro check` as part of `typecheck`. Core uses an explicit tsdown build and publishes from its build output. The two web apps each have a sibling Playwright project that tests the built app. See the [generator commands](development.md#project-generators).
+The workspace uses native Nx web, Node, JavaScript library, and Playwright scaffolds. Vite, Rolldown, Vitest, ESLint, TypeScript, and Playwright plugins infer targets from their configuration files. The Astro site and docs use explicit build and serve commands and run `astro check` as part of `typecheck`. Core uses a tsdown build and publishes from its build output. Each web app has a sibling Playwright project. See the [generator commands](development.md#project-generators).
 
 pnpm connects the app and test packages to Pixora through `workspace:*` dependencies. The root TypeScript solution references each project, and `@nx/js/typescript` uses the Nx project graph to keep cross-project references in sync via `pnpm nx sync`. TypeScript, Vite, Vitest, and Astro use the `@pixora/source` condition to resolve `pixora` and `pixora/3d` to their TypeScript entry points. tsdown removes the workspace condition from the published manifest, which exports the built JavaScript and declarations.
 
@@ -51,3 +51,19 @@ The app runs input, update, binding flush, layout, 3D projection bindings, and r
 With a modal in the stack, the top scene receives keyboard, gestures, and Pixora pointer events. The app suspends its own keyboard and gesture view and blocks Pixi hit testing and saved pointer targets in other scenes. Without a modal, scene views share keyboard and gesture input, and Pixi hit-tests in display order. See [ADR 0006](architecture/adr/0006-events-input-assets.md).
 
 A scene or game object can create a layout root through the injected `Layout` service. The anchor and stack adapter receives a snapshot and a measurement callback. The shared bridge applies the resulting rectangles to slot wrappers and keeps authored transforms on the object displays. The [Lantern Harbor example](../apps/web/lantern-harbor/) uses viewport roots for the HUD, pause overlay, and menus and keeps the playfield in game coordinates. See [ADR 0004](architecture/adr/0004-layout-wrapper.md).
+
+## Web deployment
+
+One Express gateway serves each static Nx build under its own mount at [pixora.visomi.dev](https://pixora.visomi.dev/). Missing routes use the mounted application's 404 page. The Astro site uses static output because the landing page and its 404 are fully generated at build time.
+
+| URL path | Nx project           | Build output                    |
+| -------- | -------------------- | ------------------------------- |
+| `/`      | `web-site`           | `dist/apps/web/site/`           |
+| `/docs/` | `web-docs`           | `dist/apps/web/docs/`           |
+| `/play/` | `web-lantern-harbor` | `dist/apps/web/lantern-harbor/` |
+
+`/docs` and `/play` redirect to their trailing-slash URLs. The gateway also exposes `/healthz` for Railway. Its Content Security Policy uses same-origin scripts and styles. PixiJS uses its CSP-compatible renderer support in the demos. Astro and Vite fingerprinted assets are immutable, while HTML and the plain-text agent indexes revalidate.
+
+The docs build includes a relative-base copy of Lantern Harbor so the standalone docs preview still supports embedded gameplay. The gateway's dedicated `/play/` build uses the `/play/` base. Set `LANTERN_HARBOR_BASE_PATH` to change the standalone base and `DOCS_BASE_PATH` to change the docs base. The embedded build always uses a relative base and keeps its own Nx output.
+
+Michael deploys the single `web-gateway` service to Railway from `main` using the [root Dockerfile](../Dockerfile) and [Railway configuration](../.railway/README.md). Rolldown emits the ESM entry at `dist/apps/web/gateway/main.js`. The container installs the gateway’s production dependencies and copies the three static builds next to the gateway. Use `pnpm nx serve web-gateway` to preview the combined site locally.

@@ -1,3 +1,5 @@
+import 'pixi.js/unsafe-eval';
+
 import { AssetRegistry, DestroyRef, effect, Scope } from 'pixora';
 
 import { createGame } from './game';

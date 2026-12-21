@@ -1,17 +1,27 @@
 export function resolvePorts() {
+  const defaults = {
+    docs: 4321,
+    'lantern-harbor': 5173,
+    site: 4322,
+    gateway: 3000,
+    'site-e2e': 14322,
+    'gateway-e2e': 13000,
+  };
   const base = process.env.DEV_PORT_BASE;
 
   if (base === undefined) {
-    return { docs: 4321, 'lantern-harbor': 5173 };
+    return defaults;
   }
 
+  const names = Object.keys(defaults);
   const firstPort = Number(base);
+  const lastBase = 65536 - names.length;
 
-  if (!/^\d+$/.test(base) || !Number.isInteger(firstPort) || firstPort < 1 || firstPort >= 65535) {
-    throw new Error('DEV_PORT_BASE must be a port between 1 and 65534.');
+  if (!/^\d+$/.test(base) || !Number.isInteger(firstPort) || firstPort < 1 || firstPort > lastBase) {
+    throw new Error(`DEV_PORT_BASE must be a port between 1 and ${lastBase}.`);
   }
 
-  return { docs: firstPort, 'lantern-harbor': firstPort + 1 };
+  return Object.fromEntries(names.map((name, offset) => [name, firstPort + offset]));
 }
 
 if (import.meta.main) {
@@ -23,7 +33,7 @@ if (import.meta.main) {
   } else if (!extra.length && Object.hasOwn(ports, name)) {
     console.log(ports[name]);
   } else {
-    console.error('Usage: pnpm ports [docs | lantern-harbor]');
+    console.error(`Usage: pnpm ports [${Object.keys(ports).join(' | ')}]`);
     process.exitCode = 1;
   }
 }

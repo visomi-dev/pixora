@@ -8,7 +8,7 @@ See the [documentation site setup](apps/web/docs/) for the guides, API reference
 
 ## Play the example
 
-The [Lantern Harbor example](apps/web/lantern-harbor/) is a playable harbor defense game with three waves. Run `pnpm nx serve web-lantern-harbor` to try it locally, or see the [development guide](docs/development.md) to run both web apps.
+The [Lantern Harbor example](apps/web/lantern-harbor/) is a playable harbor defense game with three waves. Run `pnpm nx serve web-lantern-harbor` to try it locally, or visit the game at [pixora.visomi.dev/play/](https://pixora.visomi.dev/play/).
 
 ## Experimental 3D
 
@@ -35,6 +35,8 @@ pnpm install --frozen-lockfile
 pnpm nx run-many -t lint typecheck typecheck-tests test build
 pnpm nx run-many -t e2e
 ```
+
+Use `pnpm dev` to start the gateway and the individual app servers. Use `pnpm nx serve web-gateway` to preview the home page, docs, and game together at [127.0.0.1:3000](http://127.0.0.1:3000/). Michael deploys the [gateway](apps/web/gateway/) to Railway.
 
 The Pixora build uses tsdown to write bundled ESM, TypeScript declarations, and source maps to `dist/libs/core/`. See the [development guide](docs/development.md) for the Nx generator commands and Chromium configuration. Earlier design documents are available in the [legacy archive](docs/legacy/).
 

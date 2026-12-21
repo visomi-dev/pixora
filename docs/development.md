@@ -2,9 +2,18 @@
 
 Install the workspace dependencies with `pnpm install --frozen-lockfile`. Node and pnpm versions are defined in `.node-version` and the root package's `devEngines`.
 
-Run `pnpm dev` from the workspace root to start the documentation preview at <http://127.0.0.1:4321/docs/> and the Lantern Harbor Vite server at <http://127.0.0.1:5173/>. The docs preview builds the site and embeds the Lantern Harbor production build. Run either app on its own with `pnpm nx serve web-docs` or `pnpm nx serve web-lantern-harbor`.
+Run `pnpm dev` from the workspace root to start these servers.
 
-Use `pnpm ports` to list the ports or pass the app name to print one port. Set `DEV_PORT_BASE` to assign consecutive ports to docs and Lantern Harbor, in that order. The VS Code browser launch configurations use the default ports.
+| Project              | Default URL                   | Local mode                   |
+| -------------------- | ----------------------------- | ---------------------------- |
+| `web-gateway`        | <http://127.0.0.1:3000/>      | Built apps, watched gateway  |
+| `web-site`           | <http://127.0.0.1:4322/>      | Astro development            |
+| `web-docs`           | <http://127.0.0.1:4321/docs/> | Built docs and embedded game |
+| `web-lantern-harbor` | <http://127.0.0.1:5173/play/> | Vite development             |
+
+Use `pnpm nx serve web-gateway` to preview the deployment routes on one port. Rebuild a static app to refresh its output in that preview. Use `pnpm nx serve <project>` to run a single app. The standalone marketing site’s links to docs and gameplay resolve through the gateway.
+
+Use `pnpm ports` to list the development and gateway-based Playwright ports. Pass a name such as `pnpm ports gateway` to print one port. Set `DEV_PORT_BASE` to allocate consecutive ports for docs, Lantern Harbor, site, gateway, site E2E, and gateway E2E, in that order. The VS Code browser launch configurations use the default ports.
 
 Use Nx to run the same project checks as CI.
 
@@ -14,7 +23,7 @@ pnpm nx run-many -t lint typecheck build test-ci
 pnpm nx run-many -t e2e
 ```
 
-The Playwright projects build the apps and preview them on loopback ports 14321 (docs) and 15173 (Lantern Harbor). They use `/usr/bin/chromium` locally. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use another Chromium binary.
+The Playwright projects build their dependencies first. Docs and Lantern Harbor run standalone previews on loopback ports 14321 and 15173. The site and gateway suites boot the compiled gateway on separate loopback ports, 14322 and 13000 by default. They use `/usr/bin/chromium` locally. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use another Chromium binary.
 
 ## Linking workspace packages
 
@@ -24,7 +33,7 @@ After adding a project or changing its workspace dependencies, run `pnpm install
 
 ## Project generators
 
-Pixora used these Nx 24.1.1 commands to scaffold the existing projects. The alignment run skipped post-generation installation callbacks and restored the existing sources, manifests, and package build settings.
+Pixora used Nx 24.1.1 to scaffold these projects. The scaffolds were adapted to the existing sources, manifests, and build settings.
 
 ```sh
 pnpm nx g @nx/web:application apps/web/lantern-harbor --name=web-lantern-harbor \
@@ -33,10 +42,18 @@ pnpm nx g @nx/web:application apps/web/lantern-harbor --name=web-lantern-harbor 
 pnpm nx g @nx/js:library libs/core --name=core --bundler=none --importPath=pixora \
   --unitTestRunner=vitest --linter=eslint --useProjectJson --skipPackageJson \
   --tags=scope:shared,type:lib --no-interactive
+pnpm nx g @nx/node:application apps/web/gateway --name=web-gateway \
+  --bundler=rolldown --framework=express --unitTestRunner=vitest --e2eTestRunner=none \
+  --linter=eslint --tags=scope:web-backend,type:app --useProjectJson \
+  --skipPackageJson --skipFormat --no-interactive
+pnpm nx g @nx/playwright:configuration --project=web-gateway-e2e --directory=src \
+  --linter=eslint --skipInstall --skipPackageJson --skipFormat --no-interactive
+pnpm nx g @nx/playwright:configuration --project=web-site-e2e --directory=src \
+  --linter=eslint --skipInstall --skipPackageJson --skipFormat --no-interactive
 pnpm nx g @nx/playwright:configuration --project=web-docs-e2e --directory=src \
   --linter=eslint --skipInstall --skipPackageJson \
   --webServerCommand='pnpm exec astro preview --root apps/web/docs --port 14321' \
   --webServerAddress=http://127.0.0.1:14321/docs/ --no-interactive
 ```
 
-The web generator creates `web-lantern-harbor-e2e` alongside the game. The Astro app uses explicit build and preview targets alongside the inferred TypeScript target. Its sibling project `web-docs-e2e` has a small `project.json` that the Playwright generator adds configuration to. Core uses the generated TypeScript project structure with tsdown wired into the build and release targets.
+The web generator creates `web-lantern-harbor-e2e` alongside the game. Both Astro apps use explicit build and serve targets alongside the inferred TypeScript target. The docs, site, and gateway E2E projects use a sibling `project.json` scaffold that the Playwright generator adds configuration to. Core uses the generated TypeScript project structure with tsdown wired into the build and release targets.

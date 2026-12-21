@@ -5,7 +5,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 const port = 15173;
 const origin = `http://127.0.0.1:${port}`;
-const baseURL = new URL(process.env['LANTERN_HARBOR_BASE_PATH'] ?? '/', origin).href;
+const baseURL = new URL(process.env['LANTERN_HARBOR_BASE_PATH'] ?? '/play/', origin).href;
 
 export default defineConfig({
   ...nxE2EPreset(import.meta.dirname, { testDir: './src' }),

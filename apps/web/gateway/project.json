@@ -1,0 +1,93 @@
+{
+  "name": "web-gateway",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/web/gateway/src",
+  "projectType": "application",
+  "tags": ["scope:web-backend", "type:app"],
+  "targets": {
+    "prune-lockfile": {
+      "dependsOn": ["build"],
+      "cache": true,
+      "executor": "@nx/js:prune-lockfile",
+      "inputs": [
+        "default",
+        "^default",
+        "{workspaceRoot}/pnpm-workspace.yaml",
+        "{workspaceRoot}/package.json",
+        {
+          "runtime": "node -e \"try{console.log('pnpm major '+require('child_process').execSync('pnpm --version',{stdio:['ignore','pipe','ignore']}).toString().trim().split('.')[0])}catch{console.log('pnpm major unavailable')}\""
+        }
+      ],
+      "outputs": [
+        "{workspaceRoot}/dist/apps/web/gateway/package.json",
+        "{workspaceRoot}/dist/apps/web/gateway/pnpm-lock.yaml",
+        "{workspaceRoot}/dist/apps/web/gateway/pnpm-workspace.yaml",
+        "{workspaceRoot}/dist/apps/web/gateway/patches",
+        "{workspaceRoot}/dist/apps/web/gateway/local_path_modules"
+      ],
+      "options": {
+        "buildTarget": "build"
+      }
+    },
+    "copy-workspace-modules": {
+      "dependsOn": ["build"],
+      "cache": true,
+      "outputs": ["{workspaceRoot}/dist/apps/web/gateway/workspace_modules"],
+      "executor": "@nx/js:copy-workspace-modules",
+      "options": {
+        "buildTarget": "build"
+      }
+    },
+    "prune": {
+      "dependsOn": ["prune-lockfile", "copy-workspace-modules"],
+      "executor": "nx:noop"
+    },
+    "serve": {
+      "executor": "nx:run-commands",
+      "continuous": true,
+      "dependsOn": ["build"],
+      "readyWhen": {
+        "signal": true
+      },
+      "options": {
+        "command": "node ../../../tools/development/serve.mjs gateway tsx watch src/main.ts",
+        "cwd": "apps/web/gateway",
+        "env": {
+          "SITE_APP_PATH": "../../../dist/apps/web/site",
+          "DOCS_APP_PATH": "../../../dist/apps/web/docs",
+          "PLAY_APP_PATH": "../../../dist/apps/web/lantern-harbor"
+        }
+      }
+    },
+    "build": {
+      "dependsOn": ["^build"]
+    },
+    "test": {
+      "dependsOn": ["build"],
+      "inputs": [
+        "default",
+        "^production",
+        {
+          "externalDependencies": ["vitest"]
+        },
+        {
+          "dependentTasksOutputFiles": "**/*",
+          "transitive": true
+        }
+      ]
+    },
+    "test-ci": {
+      "executor": "nx:noop",
+      "dependsOn": ["test"]
+    }
+  },
+  "implicitDependencies": ["web-site", "web-docs", "web-lantern-harbor"],
+  "namedInputs": {
+    "default": [
+      "{projectRoot}/**/*",
+      "sharedGlobals",
+      "{workspaceRoot}/tools/development/ports.mjs",
+      "{workspaceRoot}/tools/development/serve.mjs"
+    ]
+  }
+}

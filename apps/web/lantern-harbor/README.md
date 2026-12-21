@@ -4,9 +4,7 @@ Protect a harbor through three waves of drifting glass lanterns. Lanterns that c
 
 ## Run
 
-From the repository root, run `pnpm nx serve web-lantern-harbor` and open the local URL printed by Vite. Run `pnpm nx build web-lantern-harbor` to write the production site to `dist/apps/web/lantern-harbor/`.
-
-The standalone app defaults to `/`. Set `LANTERN_HARBOR_BASE_PATH` when serving or building for another mount path. The docs use a separate relative-base build for the embedded game.
+From the repository root, run `pnpm nx serve web-lantern-harbor` and open `/play/` on the local URL printed by Vite. Run `pnpm nx build web-lantern-harbor` to write the production site to `dist/apps/web/lantern-harbor/`. The gateway serves this build at [pixora.visomi.dev/play/](https://pixora.visomi.dev/play/). Set `LANTERN_HARBOR_BASE_PATH` for a different Vite base during development or a standalone build. The docs build uses the separate `web-lantern-harbor:build-embedded` target for its iframe.
 
 Run `pnpm nx e2e web-lantern-harbor-e2e` to build the game and verify that the main menu starts the first wave in Chromium. Both projects come from the [Nx web application generator](../../../docs/development.md#project-generators).
 

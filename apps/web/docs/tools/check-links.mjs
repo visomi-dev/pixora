@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { docsBase } from './markdown.mjs';
 
 const output = fileURLToPath(new URL('../../../../dist/apps/web/docs/', import.meta.url));
-const origin = 'https://visomi-dev.github.io';
+const origin = 'https://pixora.visomi.dev';
 const base = docsBase(process.env.DOCS_BASE_PATH);
 const files = new Set(
   readdirSync(output, { recursive: true, withFileTypes: true })
@@ -68,7 +68,7 @@ for (const file of ['llms.txt', 'llms-full.txt']) {
 
   assert.ok(body.includes(`${origin}${base}guides/installation/`), `${file} is missing the installation guide`);
 
-  for (const [href] of body.matchAll(/https:\/\/visomi-dev\.github\.io\/[^\s)]+/g)) {
+  for (const [href] of body.matchAll(/https:\/\/pixora\.visomi\.dev\/[^\s)]+/g)) {
     check(href, file);
   }
 }

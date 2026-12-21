@@ -1,0 +1,33 @@
+import { defineConfig } from 'rolldown';
+
+import packageJson from './package.json' with { type: 'json' };
+
+const dependencies = Object.keys(packageJson.dependencies);
+
+export default defineConfig({
+  input: { main: 'src/main.ts' },
+  platform: 'node',
+  tsconfig: 'tsconfig.app.json',
+  // Keep Node packages available to their own runtime loaders.
+  external: (id) =>
+    id === '@nx/js/ready-signal' || dependencies.some((name) => id === name || id.startsWith(`${name}/`)),
+  plugins: [
+    {
+      name: 'gateway-runtime-manifest',
+      generateBundle() {
+        this.emitFile({
+          type: 'asset',
+          fileName: 'package.json',
+          source: `${JSON.stringify({ ...packageJson, main: './main.js' }, null, 2)}\n`,
+        });
+      },
+    },
+  ],
+  output: {
+    dir: '../../../dist/apps/web/gateway',
+    cleanDir: true,
+    format: 'es',
+    entryFileNames: '[name].js',
+    sourcemap: true,
+  },
+});

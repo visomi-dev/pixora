@@ -1,0 +1,93 @@
+import express, { type ErrorRequestHandler, type Express } from 'express';
+import helmet from 'helmet';
+import type { Logger } from 'pino';
+
+import { loadSite } from './site-module';
+
+export type GatewayOptions = {
+  logger: Logger;
+  siteDirectory: string;
+  docsDirectory: string;
+  playDirectory: string;
+};
+
+export async function createGatewayApp({
+  logger,
+  siteDirectory,
+  docsDirectory,
+  playDirectory,
+}: GatewayOptions): Promise<Express> {
+  const [site, docs, play] = await Promise.all([
+    loadSite(siteDirectory),
+    loadSite(docsDirectory),
+    loadSite(playDirectory),
+  ]);
+  const app = express();
+
+  app.set('strict routing', true);
+  app.set('case sensitive routing', true);
+  app.disable('x-powered-by');
+  app.use((_request, response, next) => {
+    const start = performance.now();
+
+    response.set('Cache-Control', 'no-cache');
+    response.once('finish', () => {
+      logger.info(
+        { status: response.statusCode, durationMs: Math.round(performance.now() - start) },
+        'Request completed',
+      );
+    });
+
+    next();
+  });
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        useDefaults: false,
+        directives: {
+          defaultSrc: ["'none'"],
+          baseUri: ["'none'"],
+          formAction: ["'none'"],
+          frameAncestors: ["'self'"],
+          frameSrc: ["'self'"],
+          scriptSrc: ["'self'"],
+          styleSrc: ["'self'"],
+          // Signal Beacon’s glTF includes an embedded geometry buffer.
+          connectSrc: ["'self'", 'data:'],
+          imgSrc: ["'self'", 'data:', 'blob:'],
+          fontSrc: ["'self'"],
+          workerSrc: ["'self'", 'blob:'],
+        },
+      },
+    }),
+  );
+  app.get('/healthz', (_request, response) => {
+    response.set('Cache-Control', 'no-store').json({ status: 'ok' });
+  });
+
+  for (const [mount, router] of [
+    ['/docs', docs],
+    ['/play', play],
+  ] as const) {
+    app.get(mount, (request, response) => {
+      response.redirect(308, `${mount}/${request.originalUrl.slice(mount.length)}`);
+    });
+    app.use(mount, router);
+  }
+
+  const requestError: ErrorRequestHandler = (error: unknown, _request, response, next) => {
+    logger.error('Static response failed');
+
+    if (response.headersSent) {
+      next(error);
+
+      return;
+    }
+
+    response.status(500).set('Cache-Control', 'no-store').type('text').send('The page could not be served.');
+  };
+
+  app.use(site, requestError);
+
+  return app;
+}

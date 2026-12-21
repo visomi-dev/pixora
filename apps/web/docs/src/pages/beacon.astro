@@ -36,6 +36,7 @@ import Site from '../layouts/site.astro';
         const [{ startBeacon }, { default: modelUrl }] = await Promise.all([
           import('../../samples/optional-3d'),
           import('../art/signal-beacon.gltf?url'),
+          import('../beacon-uniforms.mjs'),
         ]);
         const app = await startBeacon(mount, modelUrl, (message) => {
           status.textContent = message;

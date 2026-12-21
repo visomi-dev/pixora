@@ -6,7 +6,7 @@ import { resolvePorts } from '../../../tools/development/ports.mjs';
 
 export default defineConfig({
   root: import.meta.dirname,
-  base: process.env['LANTERN_HARBOR_BASE_PATH'] ?? '/',
+  base: process.env['LANTERN_HARBOR_BASE_PATH'] ?? '/play/',
   // Vite stores process locks in cacheDir. Both builds can run in parallel with separate caches and outputs.
   cacheDir:
     process.env['LANTERN_HARBOR_BUILD_EMBEDDED'] === '1'
