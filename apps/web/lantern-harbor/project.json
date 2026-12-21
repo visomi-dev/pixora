@@ -42,7 +42,10 @@
     "build-embedded": {
       "command": "vite build --base=./ --outDir=../../../dist/apps/web/lantern-harbor-embedded",
       "options": {
-        "cwd": "apps/web/lantern-harbor"
+        "cwd": "apps/web/lantern-harbor",
+        "env": {
+          "LANTERN_HARBOR_BUILD_EMBEDDED": "1"
+        }
       },
       "cache": true,
       "inputs": [
