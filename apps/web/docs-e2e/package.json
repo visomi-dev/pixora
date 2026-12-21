@@ -1,0 +1,7 @@
+{
+  "name": "@pixora/web-docs-e2e",
+  "private": true,
+  "devDependencies": {
+    "pixora": "workspace:*"
+  }
+}

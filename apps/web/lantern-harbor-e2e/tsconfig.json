@@ -2,18 +2,15 @@
   "extends": "../../../tsconfig.base.json",
   "compilerOptions": {
     "allowJs": true,
-    "outDir": "../../../dist/out-tsc",
+    "lib": ["es2022", "dom"],
+    "outDir": "../../../dist/out-tsc/web-lantern-harbor-e2e/playwright",
     "sourceMap": false,
     "types": ["node"]
   },
-  "include": [
-    "**/*.ts",
-    "**/*.js",
-    "playwright.config.mts",
-    "src/**/*.spec.ts",
-    "src/**/*.spec.js",
-    "src/**/*.test.ts",
-    "src/**/*.test.js",
-    "src/**/*.d.ts"
+  "include": ["src/**/*.ts", "src/**/*.js", "playwright.config.mts"],
+  "references": [
+    {
+      "path": "../../../libs/core"
+    }
   ]
 }

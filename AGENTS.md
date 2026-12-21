@@ -27,6 +27,7 @@
 - Test every public behavior through the public API.
 - Keep the ESM output, declarations, and package exports in agreement.
 - Use the public `pixora` and `pixora/3d` entries when an app consumes the library. Restrict cross-project test fixtures to tests.
+- Link local packages with pnpm `workspace:*` dependencies and TypeScript project references. Use the `@pixora/source` export condition for workspace builds. Run `pnpm nx sync` after changing project dependencies and commit the updated references.
 
 ## TypeScript
 

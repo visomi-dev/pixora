@@ -25,10 +25,12 @@
   ],
   "exports": {
     ".": {
+      "@pixora/source": "./src/index.ts",
       "types": "./index.d.ts",
       "import": "./index.js"
     },
     "./3d": {
+      "@pixora/source": "./src/3d.ts",
       "types": "./3d.d.ts",
       "import": "./3d.js"
     }

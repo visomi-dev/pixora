@@ -9,11 +9,18 @@ Use `pnpm ports` to list the ports or pass the app name to print one port. Set `
 Use Nx to run the same project checks as CI.
 
 ```sh
-pnpm nx run-many -t lint typecheck typecheck-tests build test-ci
+pnpm nx sync:check
+pnpm nx run-many -t lint typecheck build test-ci
 pnpm nx run-many -t e2e
 ```
 
 The Playwright projects build the apps and preview them on loopback ports 14321 (docs) and 15173 (Lantern Harbor). They use `/usr/bin/chromium` locally. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use another Chromium binary.
+
+## Linking workspace packages
+
+Declare `"pixora": "workspace:*"` in the consuming project's `package.json` and import from `pixora` or `pixora/3d`. pnpm links the package, and TypeScript and Vite select its `@pixora/source` export condition. Use package exports for workspace imports and keep `tsconfig` path mappings out of the workspace.
+
+After adding a project or changing its workspace dependencies, run `pnpm install` and `pnpm nx sync`. Include the updated lockfile and TypeScript project references in the change. CI runs `pnpm nx sync:check` to detect stale references. Nx's `typecheck` follows each project's references, including the Vitest and Playwright test configurations. The docs target also runs `astro check` for `.astro` files.
 
 ## Project generators
 
@@ -32,4 +39,4 @@ pnpm nx g @nx/playwright:configuration --project=web-docs-e2e --directory=src \
   --webServerAddress=http://127.0.0.1:14321/docs/ --no-interactive
 ```
 
-The web generator creates `web-lantern-harbor-e2e` alongside the game. The Astro app uses explicit build, preview, and typecheck targets. Its sibling project `web-docs-e2e` has a small `project.json` that the Playwright generator adds configuration to. Core uses the generated TypeScript project structure with tsdown wired into the build and release targets.
+The web generator creates `web-lantern-harbor-e2e` alongside the game. The Astro app uses explicit build and preview targets alongside the inferred TypeScript target. Its sibling project `web-docs-e2e` has a small `project.json` that the Playwright generator adds configuration to. Core uses the generated TypeScript project structure with tsdown wired into the build and release targets.

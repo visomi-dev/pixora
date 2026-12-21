@@ -4,7 +4,7 @@
   "projectType": "application",
   "sourceRoot": "apps/web/docs/src",
   "tags": ["scope:web-frontend", "type:app"],
-  "implicitDependencies": ["core", "web-lantern-harbor"],
+  "implicitDependencies": ["web-lantern-harbor"],
   "targets": {
     "lint": {
       "executor": "nx:run-commands",
@@ -15,11 +15,21 @@
       }
     },
     "typecheck": {
+      "dependsOn": ["...", "astro-check"]
+    },
+    "astro-check": {
       "executor": "nx:run-commands",
       "cache": true,
-      "inputs": ["production", "^production", "webStyles"],
+      "dependsOn": ["^typecheck"],
+      "inputs": [
+        "production",
+        "^production",
+        "webStyles",
+        { "externalDependencies": ["typescript", "astro", "@astrojs/check"] }
+      ],
       "options": {
-        "command": "astro check --root apps/web/docs",
+        "cwd": "apps/web/docs",
+        "command": "astro check --tsconfig tsconfig.app.json",
         "env": {
           "ASTRO_TELEMETRY_DISABLED": "1"
         }

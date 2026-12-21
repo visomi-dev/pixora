@@ -320,11 +320,32 @@ importers:
         specifier: ~5.1.2
         version: 5.1.2(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1))
 
+  apps/web/docs:
+    dependencies:
+      pixi.js:
+        specifier: ^8.24.0
+        version: 8.24.0
+      pixora:
+        specifier: workspace:*
+        version: link:../../../libs/core
+
+  apps/web/docs-e2e:
+    devDependencies:
+      pixora:
+        specifier: workspace:*
+        version: link:../../../libs/core
+
   apps/web/lantern-harbor:
     dependencies:
       pixi.js:
         specifier: ^8.24.0
         version: 8.24.0
+      pixora:
+        specifier: workspace:*
+        version: link:../../../libs/core
+
+  apps/web/lantern-harbor-e2e:
+    devDependencies:
       pixora:
         specifier: workspace:*
         version: link:../../../libs/core

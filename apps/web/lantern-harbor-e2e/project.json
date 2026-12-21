@@ -28,10 +28,6 @@
           "env": "LANTERN_HARBOR_BASE_PATH"
         }
       ]
-    },
-    "typecheck": {
-      "command": "tsc -p apps/web/lantern-harbor-e2e/tsconfig.json --noEmit",
-      "cache": true
     }
   }
 }

@@ -36,6 +36,8 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Check TypeScript project references
+        run: pnpm nx sync:check
       - name: Check formatting
         run: |
           if [ "$NX_TASK_COMMAND" = run-many ]; then
@@ -44,7 +46,7 @@ jobs:
             pnpm nx format:check --base="$NX_BASE" --head="$NX_HEAD"
           fi
       - name: Lint and check types
-        run: pnpm nx "$NX_TASK_COMMAND" -t lint typecheck typecheck-tests
+        run: pnpm nx "$NX_TASK_COMMAND" -t lint typecheck
       - name: Build and test
         run: pnpm nx "$NX_TASK_COMMAND" -t build test-ci
       - name: Run end-to-end tests

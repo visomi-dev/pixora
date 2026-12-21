@@ -29,10 +29,6 @@
         },
         "{workspaceRoot}/apps/web/docs/tools/markdown.mjs"
       ]
-    },
-    "typecheck": {
-      "command": "tsc -p apps/web/docs-e2e/tsconfig.json --noEmit",
-      "cache": true
     }
   }
 }
