@@ -14,6 +14,7 @@ WORKDIR /workspace
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY libs/core/package.json ./libs/core/
+COPY apps/web/docs/package.json ./apps/web/docs/
 COPY apps/web/gateway/package.json ./apps/web/gateway/
 COPY apps/web/lantern-harbor/package.json ./apps/web/lantern-harbor/
 RUN HUSKY=0 pnpm install --frozen-lockfile

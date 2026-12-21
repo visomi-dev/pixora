@@ -17,6 +17,18 @@
     },
     {
       "path": "./libs/core"
+    },
+    {
+      "path": "./apps/web/gateway-e2e"
+    },
+    {
+      "path": "./apps/web/site-e2e"
+    },
+    {
+      "path": "./apps/web/gateway"
+    },
+    {
+      "path": "./apps/web/site"
     }
   ]
 }
