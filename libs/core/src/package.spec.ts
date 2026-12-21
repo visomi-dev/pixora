@@ -1,0 +1,88 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+import { preProcessFile } from 'typescript';
+import { expect, test } from 'vitest';
+
+const dist = new URL('../../../dist/libs/core/', import.meta.url);
+
+test('exports built JavaScript and declarations from the published manifest', () => {
+  const manifest = JSON.parse(readFileSync(new URL('package.json', dist), 'utf8'));
+
+  expect(manifest.exports).toEqual({
+    '.': { types: './index.d.ts', import: './index.js' },
+    './3d': { types: './3d.d.ts', import: './3d.js' },
+  });
+});
+
+function entryImports(entry: string, extension: '.js' | '.d.ts'): Set<string> {
+  const pending = [new URL(entry, dist)];
+  const seen = new Set<string>();
+  const external = new Set<string>();
+
+  for (const file of pending) {
+    if (seen.has(file.href)) {
+      continue;
+    }
+
+    seen.add(file.href);
+
+    const { importedFiles, typeReferenceDirectives } = preProcessFile(readFileSync(file, 'utf8'), true, true);
+
+    for (const { fileName } of [...importedFiles, ...typeReferenceDirectives]) {
+      if (fileName.startsWith('.')) {
+        pending.push(new URL(fileName.replace(/(?:\.d)?\.js$/, extension), file));
+      } else {
+        external.add(fileName);
+      }
+    }
+  }
+
+  return external;
+}
+
+test('ships an independent core JS and declaration graph', () => {
+  const optionalEntry = /^(?:@pixi\/3d|pixora\/3d)(?:\/|$)/;
+
+  expect([...entryImports('index.js', '.js')]).not.toEqual(
+    expect.arrayContaining([expect.stringMatching(optionalEntry)]),
+  );
+  expect([...entryImports('index.d.ts', '.d.ts')]).not.toEqual(
+    expect.arrayContaining([expect.stringMatching(optionalEntry)]),
+  );
+  expect(entryImports('3d.js', '.js')).toContain('@pixi/3d');
+  expect(entryImports('3d.d.ts', '.d.ts')).toContain('@pixi/3d');
+
+  execFileSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '--eval',
+      `
+    import { registerHooks } from 'node:module';
+    import { strict as assert } from 'node:assert';
+    let loadingCore = true;
+    registerHooks({
+      resolve(specifier, context, nextResolve) {
+        if (loadingCore) {
+          assert.doesNotMatch(specifier, /^(?:@pixi\\/3d|pixora\\/3d)(?:\\/|$)/);
+        }
+        if (context.parentURL?.startsWith(${JSON.stringify(dist.href)}) && !specifier.startsWith('.')) {
+          // Resolve dependencies from the library's pnpm importer for this unpacked build.
+          return nextResolve(specifier, { ...context, parentURL: import.meta.url });
+        }
+        return nextResolve(specifier, context);
+      },
+    });
+    const core = await import(${JSON.stringify(new URL('index.js', dist).href)});
+    assert.equal(core.signal(42).value, 42);
+    loadingCore = false;
+    const entry = await import(${JSON.stringify(new URL('3d.js', dist).href)});
+    assert.ok(entry.View3D.prototype instanceof core.GameObject);
+    assert.ok(entry.Object3D.prototype instanceof core.GameObject);
+    `,
+    ],
+    { cwd: fileURLToPath(new URL('../', import.meta.url)) },
+  );
+});

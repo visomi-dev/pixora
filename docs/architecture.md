@@ -1,6 +1,14 @@
 # Pixora architecture
 
-PixiJS owns rendering, GPU resources, the display tree, and hit testing. Pixora structures game state, object ownership, scenes, and the order of work on the PixiJS ticker. Game code composes Pixora objects and can use the underlying PixiJS display objects directly. This is the VIS-248 target architecture. Decision status is tracked in the [ADR index](adr/).
+PixiJS owns rendering, GPU resources, the display tree, and hit testing. Pixora structures game state, object ownership, scenes, and the order of work on the PixiJS ticker. Game code composes Pixora objects and can use the underlying PixiJS display objects directly. This is the VIS-248 target architecture. Decision status is tracked in the [ADR index](architecture/adr/).
+
+## Workspace layout
+
+Apps live in `apps/<platform>/<name>` with Nx project names `<platform>-<name>`. The docs and Lantern Harbor use the `web` platform. Future Electron apps can use `desktop`. Libraries live in `libs/<name>` or `libs/<scope>/<name>`. The Pixora package lives in `libs/core` as one Nx project.
+
+The workspace uses native Nx web, JavaScript library, and Playwright scaffolds. Vite, Vitest, ESLint, TypeScript, and Playwright plugins infer targets from their configuration files. The Astro docs keep explicit build and preview commands and run `astro check` as part of `typecheck`. Core uses an explicit tsdown build and publishes from its build output. The two web apps each have a sibling Playwright project that tests the built app. See the [generator commands](development.md#project-generators).
+
+pnpm connects the app and test packages to Pixora through `workspace:*` dependencies. The root TypeScript solution references each project, and `@nx/js/typescript` uses the Nx project graph to keep cross-project references in sync via `pnpm nx sync`. TypeScript, Vite, Vitest, and Astro use the `@pixora/source` condition to resolve `pixora` and `pixora/3d` to their TypeScript entry points. tsdown removes the workspace condition from the published manifest, which exports the built JavaScript and declarations.
 
 ## Module dependencies
 
@@ -18,13 +26,13 @@ Each row lists direct dependencies. The app wires the modules together. The tick
 | App, viewport, and scenes | Renderer, logical viewport, ticker phases, scene transitions, and overlays         | All preceding modules, `pixi.js`                                                         |
 | `pixora/3d`               | Experimental wrappers for 3D views and objects                                     | Reactive core, objects, app integration hooks, `pixi.js`, `@pixi/3d`                     |
 
-The [experimental 3D entry](adr/0005-optional-3d.md) adds a 2D `View3D` whose 3D root hosts its game object children. The two entries share object construction, signal bindings, and scopes through a common ESM chunk. The core runtime and declaration graphs are independent of the optional `@pixi/3d` peer.
+The [experimental 3D entry](architecture/adr/0005-optional-3d.md) adds a 2D `View3D` whose 3D root hosts its game object children. The two entries share object construction, signal bindings, and scopes through a common ESM chunk. The core runtime and declaration graphs are independent of the optional `@pixi/3d` peer.
 
 ## Ownership and disposal
 
-The app owns the renderer, ticker, app injector, and scene stack. The app injector provides `AppTicker`, `Viewport`, `SceneManager`, `Input`, `EventBus`, `AssetRegistry`, and `Layout`. Each scene entry has a child injector with its own lazy input and asset views. It inherits the app event bus by default. Pixora constructs scene classes and their objects inside an injection context that can resolve scene and app providers. See [ADR 0007](adr/0007-dependency-injection.md).
+The app owns the renderer, ticker, app injector, and scene stack. The app injector provides `AppTicker`, `Viewport`, `SceneManager`, `Input`, `EventBus`, `AssetRegistry`, and `Layout`. Each scene entry has a child injector with its own lazy input and asset views. It inherits the app event bus by default. Pixora constructs scene classes and their objects inside an injection context that can resolve scene and app providers. See [ADR 0007](architecture/adr/0007-dependency-injection.md).
 
-Each game object owns its display object, children, and disposal scope. Its declared inputs and state signals drive display bindings. Put bindings, listeners, subscriptions, and tweens in the scope that matches their lifetime. See [ADR 0002](adr/0002-game-objects.md).
+Each game object owns its display object, children, and disposal scope. Its declared inputs and state signals drive display bindings. Put bindings, listeners, subscriptions, and tweens in the scope that matches their lifetime. See [ADR 0002](architecture/adr/0002-game-objects.md).
 
 On scene exit, stop updates and call `onExit`. Dispose the objects, then the scene service scope and references to the scene injector. App services are disposed after all scenes. Scope disposal is idempotent and cancels queued writes. Pass the scene preparation signal to asset loads. A registry view holds its successfully loaded assets until the scene or app service scope is disposed. The shared cache tracks references by PixiJS's resolved loader URL across all Pixora apps. A new load waits for any unload of that URL to finish. Upon scene replacement, the incoming scene acquires its references during preparation, while the outgoing scene still owns its references.
 
@@ -40,6 +48,6 @@ The app runs input, update, binding flush, layout, 3D projection bindings, and r
 5. **3D projection bindings.** Convert points with the current 3D node, camera, and 2D view transforms. Translate the projected coordinates into each HUD object’s display parent space after layout has placed its slots. Apply the HUD position and visibility immediately for the current render.
 6. **Render.** PixiJS renders the resulting stage.
 
-With a modal in the stack, the top scene receives keyboard, gestures, and Pixora pointer events. The app suspends its own keyboard and gesture view and blocks Pixi hit testing and saved pointer targets in other scenes. Without a modal, scene views share keyboard and gesture input, and Pixi hit-tests in display order. See [ADR 0006](adr/0006-events-input-assets.md).
+With a modal in the stack, the top scene receives keyboard, gestures, and Pixora pointer events. The app suspends its own keyboard and gesture view and blocks Pixi hit testing and saved pointer targets in other scenes. Without a modal, scene views share keyboard and gesture input, and Pixi hit-tests in display order. See [ADR 0006](architecture/adr/0006-events-input-assets.md).
 
-A scene or game object can create a layout root through the injected `Layout` service. The anchor and stack adapter receives a snapshot and a measurement callback. The shared bridge applies the resulting rectangles to slot wrappers and keeps authored transforms on the object displays. The [example shooter](../apps/example-shooter/) uses viewport roots for the HUD, pause overlay, and menus and keeps the playfield in game coordinates. See [ADR 0004](adr/0004-layout-wrapper.md).
+A scene or game object can create a layout root through the injected `Layout` service. The anchor and stack adapter receives a snapshot and a measurement callback. The shared bridge applies the resulting rectangles to slot wrappers and keeps authored transforms on the object displays. The [Lantern Harbor example](../apps/web/lantern-harbor/) uses viewport roots for the HUD, pause overlay, and menus and keeps the playfield in game coordinates. See [ADR 0004](architecture/adr/0004-layout-wrapper.md).

@@ -1,0 +1,60 @@
+{
+  "name": "core",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/core/src",
+  "projectType": "library",
+  "tags": ["scope:shared", "type:util"],
+  "// targets": "to see all targets run: nx show project core --web",
+  "targets": {
+    "nx-release-publish": {
+      "options": {
+        "packageRoot": "dist/libs/core",
+        "registry": "https://registry.npmjs.org/",
+        "tag": "next"
+      }
+    },
+    "test": {
+      "dependsOn": ["build", "eslint-check"],
+      "inputs": [
+        "default",
+        "{workspaceRoot}/vitest.config.mts",
+        {
+          "dependentTasksOutputFiles": "**/*"
+        }
+      ]
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["production"],
+      "outputs": ["{workspaceRoot}/dist/libs/core"],
+      "options": {
+        "command": "tsdown",
+        "cwd": "libs/core"
+      }
+    },
+    "test-ci": {
+      "executor": "nx:noop",
+      "dependsOn": ["test"]
+    },
+    "eslint-check": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "sharedGlobals",
+        "{workspaceRoot}/eslint.config.mjs",
+        "{projectRoot}/eslint.config.mjs",
+        "{workspaceRoot}/tools/lint-rules/**/*",
+        "{workspaceRoot}/tools/development/**/*",
+        "{workspaceRoot}/lint-staged.config.mjs"
+      ],
+      "options": {
+        "commands": [
+          "eslint tools/lint-rules/*.mjs tools/development/*.mjs lint-staged.config.mjs",
+          "node --test tools/lint-rules/*.spec.mjs"
+        ],
+        "parallel": false
+      }
+    }
+  }
+}

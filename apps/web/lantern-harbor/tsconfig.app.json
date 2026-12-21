@@ -1,0 +1,17 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2022", "dom"],
+    "rootDir": "src",
+    "outDir": "../../../dist/out-tsc/web-lantern-harbor/app",
+    "tsBuildInfoFile": "../../../dist/out-tsc/web-lantern-harbor/app/tsconfig.app.tsbuildinfo",
+    "types": ["vite/client"]
+  },
+  "exclude": ["src/**/*.spec.ts", "src/**/*.test.ts"],
+  "include": ["src/**/*.ts"],
+  "references": [
+    {
+      "path": "../../../libs/core/tsconfig.lib.json"
+    }
+  ]
+}

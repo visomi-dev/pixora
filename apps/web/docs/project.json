@@ -1,0 +1,104 @@
+{
+  "name": "web-docs",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "apps/web/docs/src",
+  "tags": ["scope:web-frontend", "type:app"],
+  "implicitDependencies": ["web-lantern-harbor"],
+  "targets": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "options": {
+        "command": "eslint .",
+        "cwd": "apps/web/docs"
+      }
+    },
+    "typecheck": {
+      "dependsOn": ["...", "astro-check"]
+    },
+    "astro-check": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "dependsOn": ["^typecheck"],
+      "inputs": [
+        "production",
+        "^production",
+        "webStyles",
+        { "externalDependencies": ["typescript", "astro", "@astrojs/check"] }
+      ],
+      "options": {
+        "cwd": "apps/web/docs",
+        "command": "astro check --tsconfig tsconfig.app.json",
+        "env": {
+          "ASTRO_TELEMETRY_DISABLED": "1"
+        }
+      }
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "dependsOn": ["web-lantern-harbor:build-embedded"],
+      "inputs": [
+        "production",
+        "^production",
+        "webStyles",
+        {
+          "env": "DOCS_BASE_PATH"
+        },
+        {
+          "dependentTasksOutputFiles": "**/*"
+        }
+      ],
+      "outputs": ["{workspaceRoot}/dist/apps/web/docs"],
+      "options": {
+        "env": {
+          "ASTRO_TELEMETRY_DISABLED": "1"
+        },
+        "commands": [
+          "typedoc --options apps/web/docs/typedoc.json",
+          "node apps/web/docs/tools/prepare-markdown.mjs",
+          "astro build --root apps/web/docs"
+        ],
+        "parallel": false
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "dependsOn": ["build"],
+      "inputs": [
+        "default",
+        "^production",
+        {
+          "env": "DOCS_BASE_PATH"
+        },
+        {
+          "dependentTasksOutputFiles": "**/*"
+        }
+      ],
+      "options": {
+        "command": "node tools/check-links.mjs",
+        "cwd": "apps/web/docs"
+      }
+    },
+    "serve": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build"],
+      "options": {
+        "command": "astro preview --ignore-lock --root apps/web/docs",
+        "env": {
+          "ASTRO_TELEMETRY_DISABLED": "1"
+        }
+      },
+      "continuous": true
+    },
+    "test-ci": {
+      "executor": "nx:noop",
+      "dependsOn": ["test"]
+    }
+  },
+  "namedInputs": {
+    "default": ["{projectRoot}/**/*", "sharedGlobals", "{workspaceRoot}/tools/development/ports.mjs"]
+  }
+}

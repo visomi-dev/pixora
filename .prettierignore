@@ -9,5 +9,9 @@ pnpm-lock.yaml
 /docs/legacy/*
 !/docs/legacy/README.md
 
-/apps/docs/.astro
-/apps/docs/.generated
+**/.astro/
+/apps/web/docs/.generated
+
+# Keep vendored skill content as published.
+/.agents/skills/
+/.claude/skills

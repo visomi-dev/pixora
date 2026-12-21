@@ -3,7 +3,6 @@ import stylistic from '@stylistic/eslint-plugin';
 import * as tsParser from '@typescript-eslint/parser';
 import * as astroParser from 'astro-eslint-parser';
 import eslintConfigPrettier from 'eslint-config-prettier/flat';
-import { configs as astroConfigs } from 'eslint-plugin-astro';
 import { importX } from 'eslint-plugin-import-x';
 import perfectionist from 'eslint-plugin-perfectionist';
 import eslintPluginUnicorn from 'eslint-plugin-unicorn';
@@ -11,10 +10,12 @@ import globals from 'globals';
 
 import maxLogicalNesting from './tools/lint-rules/max-logical-nesting.mjs';
 import { scriptFiles, scriptLintConfig } from './tools/lint-rules/script-config.mjs';
+import templateSiblingNewlines from './tools/lint-rules/template-sibling-newlines.mjs';
 
 const workspacePlugin = {
   rules: {
     'max-logical-nesting': maxLogicalNesting,
+    'template-sibling-newlines': templateSiblingNewlines,
   },
 };
 
@@ -43,15 +44,26 @@ export const statementPadding = [
   { blankLine: 'always', prev: '*', next: 'try' },
 ];
 
+export const moduleBoundaryOptions = {
+  enforceBuildableLibDependency: true,
+  allow: [],
+  depConstraints: [
+    { sourceTag: 'scope:shared', onlyDependOnLibsWithTags: ['scope:shared'] },
+    { sourceTag: 'scope:web-frontend', onlyDependOnLibsWithTags: ['scope:web-frontend', 'scope:shared'] },
+    { sourceTag: 'type:util', onlyDependOnLibsWithTags: ['type:util'] },
+  ],
+};
+
 export default [
   ...nxConfigs['flat/base'],
   ...nxConfigs['flat/typescript'],
   ...nxConfigs['flat/javascript'],
-  ...astroConfigs.recommended,
   eslintConfigPrettier,
   {
-    files: ['**/*.astro'],
+    files: ['**/*.{html,astro}'],
     languageOptions: { parser: astroParser, parserOptions: { parser: tsParser } },
+    plugins: { workspace: workspacePlugin },
+    rules: { 'workspace/template-sibling-newlines': 'error' },
   },
   {
     ...importX.flatConfigs.recommended,
@@ -64,12 +76,18 @@ export default [
   {
     ignores: [
       '**/dist',
+      '**/test-output/playwright',
       '**/tmp',
+      '**/vite.config.*.timestamp*',
       '**/vitest.config.*.timestamp*',
       '**/node_modules',
       '**/.astro/**',
       '**/.generated/**',
     ],
+  },
+  {
+    files: ['**/*.{js,jsx,ts,tsx}'],
+    rules: { '@nx/enforce-module-boundaries': ['error', moduleBoundaryOptions] },
   },
   {
     files: scriptFiles,

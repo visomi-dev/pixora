@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "importHelpers": false,
+    "lib": ["es2022", "dom"],
+    "noUnusedLocals": false,
+    "rootDir": "src",
+    "outDir": "../../dist/out-tsc/core/lib",
+    "tsBuildInfoFile": "../../dist/out-tsc/core/lib/tsconfig.lib.tsbuildinfo"
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["src/**/*.spec.ts", "src/**/*.test.ts"]
+}

@@ -1,7 +1,11 @@
 {
-  "editor.formatOnSave": true,
-  "editor.defaultFormatter": "esbenp.prettier-vscode",
-  "editor.codeActionsOnSave": {
-    "source.fixAll.eslint": "always"
+  "cSpell.language": "en,es",
+  "cSpell.words": ["pixora", "visomi"],
+  "eslint.workingDirectories": [{ "mode": "auto" }],
+  "eslint.validate": ["javascript", "javascriptreact", "typescript", "typescriptreact", "html", "astro"],
+  "editor.codeActionsOnSave": { "source.fixAll.eslint": "explicit" },
+  "[html][astro]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.formatOnSave": true
   }
 }

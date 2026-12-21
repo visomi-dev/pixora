@@ -1,0 +1,16 @@
+{
+  "extends": ["astro/tsconfigs/strict", "../../../tsconfig.base.json"],
+  "compilerOptions": {
+    "noEmit": false,
+    "lib": ["es2022", "dom"],
+    "outDir": "../../../dist/out-tsc/web-docs/app",
+    "types": ["astro/client", "node"]
+  },
+  "include": [".astro/types.d.ts", "src/**/*", "samples/**/*.ts", "tools/markdown.mjs"],
+  "exclude": ["dist"],
+  "references": [
+    {
+      "path": "../../../libs/core/tsconfig.lib.json"
+    }
+  ]
+}

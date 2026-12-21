@@ -1,5 +1,22 @@
 {
   "extends": "./tsconfig.base.json",
+  "compileOnSave": false,
   "files": [],
-  "references": [{ "path": "./libs/pixora" }, { "path": "./apps/example-shooter" }]
+  "references": [
+    {
+      "path": "./apps/web/lantern-harbor-e2e"
+    },
+    {
+      "path": "./apps/web/lantern-harbor"
+    },
+    {
+      "path": "./apps/web/docs-e2e"
+    },
+    {
+      "path": "./apps/web/docs"
+    },
+    {
+      "path": "./libs/core"
+    }
+  ]
 }

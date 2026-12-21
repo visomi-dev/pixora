@@ -1,6 +1,6 @@
 # Releasing Pixora
 
-Michael publishes the reviewed Pixora library from `main` using the manual **Release Pixora** workflow. The first rewrite release is `1.0.0-alpha.0`. Alphas publish from `dist/libs/pixora` to npm under `next`.
+Michael publishes the reviewed Pixora library from `main` using the manual **Release Pixora** workflow. The first rewrite release is `1.0.0-alpha.0`. The Nx project is `core`. Alphas publish the `pixora` package from `dist/libs/core` under the npm dist-tag `next`.
 
 ## One-time setup
 
@@ -9,7 +9,7 @@ Michael publishes the reviewed Pixora library from `main` using the manual **Rel
 
 ## Prepare and publish
 
-1. Review `libs/pixora/package.json` and `libs/pixora/CHANGELOG.md` in a pull request. This makes the exact version and release notes reviewable before publishing. Merge the approved PR to `main`.
+1. Review `libs/core/package.json` and `libs/core/CHANGELOG.md` in a pull request. This makes the exact version and release notes reviewable before publishing. Merge the approved PR to `main`.
 2. In GitHub Actions, open **Release Pixora**, choose **Run workflow** on `main`, and leave **dry-run** checked. Confirm the source version, the `next` tag, and the built package contents in the log.
 3. From the same commit on `main`, Michael dispatches **Release Pixora** again with **dry-run** unchecked. The job checks the library, builds it, and publishes the reviewed version to npm with provenance. After publishing succeeds, the workflow pushes only the `pixora@{version}` Git tag for that commit.
 4. Confirm `pixora@next` resolves to the reviewed version on npm and that the matching Git tag exists. If publishing succeeds but pushing the tag fails, fix the tag permission and rerun the original workflow so it can tag the original commit.
@@ -20,14 +20,14 @@ On the release PR branch, run the Nx versioning subcommand to increment the alph
 
 ```sh
 pnpm nx release version prerelease --preid=alpha --git-commit=false --git-tag=false --stage-changes=false
-version=$(node -p 'require("./libs/pixora/package.json").version')
+version=$(node -p 'require("./libs/core/package.json").version')
 pnpm nx release changelog "$version" --from=pixora@1.0.0-alpha.0 --git-commit=false --git-tag=false --git-push=false --stage-changes=false
 ```
 
 Review the generated changes before opening the pull request. To preview the package locally after editing the version and changelog, run the same dry run as the workflow.
 
 ```sh
-pnpm nx build pixora
-version=$(node -p 'require("./libs/pixora/package.json").version')
+pnpm nx build core
+version=$(node -p 'require("./libs/core/package.json").version')
 pnpm nx release "$version" --preid=alpha --dry-run --yes
 ```

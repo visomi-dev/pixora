@@ -1,9 +1,0 @@
-{
-  "name": "example-shooter",
-  "private": true,
-  "type": "module",
-  "dependencies": {
-    "pixi.js": "^8.24.0",
-    "pixora": "workspace:*"
-  }
-}

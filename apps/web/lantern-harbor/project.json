@@ -1,0 +1,57 @@
+{
+  "name": "web-lantern-harbor",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "apps/web/lantern-harbor/src",
+  "tags": ["scope:web-frontend", "type:app"],
+  "// targets": "to see all targets run: nx show project web-lantern-harbor --web",
+  "targets": {
+    "serve": {
+      "continuous": true
+    },
+    "test": {
+      "inputs": ["default", "^default", "{workspaceRoot}/vitest.config.mts"]
+    },
+    "test-ci": {
+      "executor": "nx:noop",
+      "dependsOn": ["test"]
+    },
+    "build": {
+      "inputs": [
+        "production",
+        "^production",
+        {
+          "externalDependencies": ["vite"]
+        },
+        {
+          "dependentTasksOutputFiles": "**/*",
+          "transitive": true
+        },
+        {
+          "env": "LANTERN_HARBOR_BASE_PATH"
+        }
+      ]
+    },
+    "build-embedded": {
+      "command": "vite build --base=./ --outDir=../../../dist/apps/web/lantern-harbor-embedded",
+      "options": {
+        "cwd": "apps/web/lantern-harbor",
+        "env": {
+          "LANTERN_HARBOR_BUILD_EMBEDDED": "1"
+        }
+      },
+      "cache": true,
+      "inputs": [
+        "production",
+        "^production",
+        {
+          "externalDependencies": ["vite"]
+        }
+      ],
+      "outputs": ["{workspaceRoot}/dist/apps/web/lantern-harbor-embedded"]
+    }
+  },
+  "namedInputs": {
+    "default": ["{projectRoot}/**/*", "sharedGlobals", "{workspaceRoot}/tools/development/ports.mjs"]
+  }
+}

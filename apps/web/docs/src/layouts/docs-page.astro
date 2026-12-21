@@ -1,0 +1,77 @@
+---
+import { guides, sitePath } from '../navigation';
+
+import Site from './site.astro';
+
+type Props = {
+  title: string;
+  description: string;
+  section: 'guides' | 'api';
+  slug?: string;
+  label?: string;
+};
+
+const { title, description, section, slug, label } = Astro.props;
+
+const links = [
+  { name: 'All guides', href: sitePath('guides/') },
+  ...guides.map((guide) => ({ name: guide.title, href: sitePath(`guides/${guide.slug}/`) })),
+  { name: 'API reference', href: sitePath('api/') },
+];
+const current = guides.findIndex((guide) => guide.slug === slug);
+const next = current === -1 ? undefined : guides[current + 1];
+---
+
+<Site title={title} description={description}>
+  <div class="shell grid gap-8 pt-6 pb-14 md:grid-cols-[12rem_minmax(0,1fr)] md:gap-12 md:pt-12 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-16">
+    <aside class="min-w-0 md:border-r md:border-line md:pr-6">
+      <details class="rounded-lg border border-line p-2 md:hidden">
+        <summary class="cursor-pointer rounded-md px-3 py-2 text-sm font-semibold">Documentation</summary>
+
+        <nav aria-label="Documentation" class="grid gap-1">
+          {links.map(({ name, href }) => (
+            <a class="nav-link" href={href} aria-current={Astro.url.pathname === href ? 'page' : undefined}>
+              {name}
+            </a>
+          ))}
+        </nav>
+      </details>
+
+      <nav aria-label="Documentation" class="hidden gap-1 md:grid">
+        {links.map(({ name, href }) => (
+          <a class="nav-link" href={href} aria-current={Astro.url.pathname === href ? 'page' : undefined}>
+            {name}
+          </a>
+        ))}
+      </nav>
+    </aside>
+
+    <article class="min-w-0 max-w-3xl">
+      {(slug || label) && (
+        <p class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+          <a href={sitePath(`${section}/`)} class="text-link">
+            {section === 'api' ? 'API reference' : 'Guides'}
+          </a>
+
+          {label && <span>{label}</span>}
+        </p>
+      )}
+
+      <h1 class="page-title break-words">{title}</h1>
+
+      <p class="mt-4 mb-7 text-lg leading-7 text-muted">{description}</p>
+
+      <div class="prose-docs">
+        <slot />
+      </div>
+
+      {next && (
+        <nav aria-label="Next guide" class="mt-9 border-t border-line pt-5">
+          <a class="text-link" href={sitePath(`guides/${next.slug}/`)}>
+            Next · {next.title}
+          </a>
+        </nav>
+      )}
+    </article>
+  </div>
+</Site>

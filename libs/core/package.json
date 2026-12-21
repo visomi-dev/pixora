@@ -1,0 +1,54 @@
+{
+  "name": "pixora",
+  "version": "1.0.0-alpha.0",
+  "type": "module",
+  "types": "./index.d.ts",
+  "license": "MIT",
+  "sideEffects": [
+    "./3d.js"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/visomi-dev/pixora"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "next",
+    "provenance": true
+  },
+  "files": [
+    "CHANGELOG.md",
+    "**/*.js",
+    "**/*.js.map",
+    "**/*.d.ts",
+    "**/*.d.ts.map"
+  ],
+  "exports": {
+    ".": {
+      "@pixora/source": "./src/index.ts",
+      "types": "./index.d.ts",
+      "import": "./index.js"
+    },
+    "./3d": {
+      "@pixora/source": "./src/3d.ts",
+      "types": "./3d.d.ts",
+      "import": "./3d.js"
+    }
+  },
+  "peerDependencies": {
+    "pixi.js": "^8.24.0",
+    "@pixi/3d": "^0.2.0"
+  },
+  "devDependencies": {
+    "pixi.js": "^8.24.0"
+  },
+  "dependencies": {
+    "@preact/signals-core": "^1.15.0",
+    "injection-js": "^2.6.1"
+  },
+  "peerDependenciesMeta": {
+    "@pixi/3d": {
+      "optional": true
+    }
+  }
+}

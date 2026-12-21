@@ -1,0 +1,8 @@
+{
+  "name": "@pixora/web-docs",
+  "private": true,
+  "dependencies": {
+    "pixi.js": "^8.24.0",
+    "pixora": "workspace:*"
+  }
+}

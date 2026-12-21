@@ -1,0 +1,104 @@
+---
+import SiteLinks from '../components/site-links.astro';
+import ThemeToggle from '../components/theme-toggle.astro';
+import { sitePath } from '../navigation';
+
+import '../styles/global.css';
+
+type Props = { title: string; description: string };
+const { title, description } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <meta name="description" content={description} />
+
+    <title>{title} · Pixora</title>
+
+    <link rel="icon" href="data:," />
+
+    <script is:inline>
+      const root = document.documentElement;
+
+      try {
+        const theme = localStorage.getItem('pixora.theme');
+        if (theme === 'light' || theme === 'dark') {
+          root.dataset.theme = theme;
+        }
+      } catch {
+        // CSS follows the system preference if storage is unavailable.
+      }
+
+      root.classList.toggle(
+        'dark',
+        root.dataset.theme === 'dark' || (!root.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches),
+      );
+    </script>
+  </head>
+
+  <body class="flex min-h-screen flex-col">
+    <a
+      class="sr-only focus:not-sr-only focus:fixed focus:z-20 focus:m-3 focus:rounded-lg focus:bg-canvas focus:p-3"
+      href="#main"
+    >
+      Skip to content
+    </a>
+
+    <header class="border-b border-line bg-canvas">
+      <div class="shell flex min-h-16 items-center gap-3">
+        <a class="mr-auto rounded-sm font-heading text-2xl font-bold tracking-tight" href={sitePath()}>
+          Pixora
+        </a>
+
+        <nav class="hidden items-center gap-1 md:flex" aria-label="Main navigation">
+          <SiteLinks />
+        </nav>
+
+        <ThemeToggle />
+
+        <details class="relative md:hidden">
+          <summary class="action cursor-pointer">
+            Menu{' '}
+            <span aria-hidden="true" class="ml-2">
+              ▾
+            </span>
+          </summary>
+
+          <nav
+            class="absolute right-0 z-10 mt-2 grid w-44 gap-1 rounded-lg border border-line bg-canvas p-2 shadow-lg"
+            aria-label="Main navigation"
+          >
+            <SiteLinks />
+          </nav>
+        </details>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1" class="min-w-0 flex-1">
+      <slot />
+    </main>
+
+    <footer class="border-t border-line">
+      <div class="shell flex flex-wrap items-center justify-between gap-x-8 gap-y-3 py-6 text-sm text-muted">
+        <a href={sitePath()} class="font-heading text-base font-bold text-ink">
+          Pixora
+        </a>
+
+        <nav class="flex flex-wrap gap-5" aria-label="Text documentation">
+          <a class="text-link" href={sitePath('llms.txt')}>
+            llms.txt
+          </a>
+
+          <a class="text-link" href={sitePath('llms-full.txt')}>
+            llms-full.txt
+          </a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>

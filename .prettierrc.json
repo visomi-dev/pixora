@@ -1,5 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/prettierrc",
+  "plugins": ["prettier-plugin-astro", "prettier-plugin-tailwindcss"],
   "printWidth": 120,
   "semi": true,
   "singleQuote": true,
@@ -8,12 +9,18 @@
   "endOfLine": "lf",
   "overrides": [
     {
+      "files": "*.html",
+      "options": {
+        "parser": "angular",
+        "htmlWhitespaceSensitivity": "ignore"
+      }
+    },
+    {
       "files": "*.astro",
       "options": {
-        "parser": "astro",
-        "plugins": ["prettier-plugin-astro", "prettier-plugin-tailwindcss"],
-        "tailwindStylesheet": "./apps/docs/src/styles/global.css"
+        "parser": "astro"
       }
     }
-  ]
+  ],
+  "tailwindStylesheet": "./styles.base.css"
 }

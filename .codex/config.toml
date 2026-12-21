@@ -1,3 +1,20 @@
 [mcp_servers.nx-mcp]
-command = "npx"
-args = ["nx-mcp@latest", "--minimal"]
+command = "pnpm"
+args = [ "--reporter=silent", "nx", "mcp", "--disableTelemetry" ]
+
+[mcp_servers.codegraph]
+command = "codegraph"
+args = [ "serve", "--mcp" ]
+env = { CODEGRAPH_TELEMETRY = "0" }
+
+[mcp_servers.qmd]
+command = "pnpm"
+args = [ "--reporter=silent", "--config.ignore-scripts=true", "dlx", "@tobilu/qmd@2.8.3", "mcp" ]
+startup_timeout_sec = 60
+
+[features]
+multi_agent = true
+
+[agents.ci-monitor-subagent]
+description = "Read-only CI helper for /monitor-ci. Fetches Pixora GitHub Actions status or failure details in one call."
+config_file = "agents/ci-monitor-subagent.toml"

@@ -1,0 +1,22 @@
+{
+  "mcp": {
+    "nx-mcp": {
+      "type": "local",
+      "command": ["pnpm", "--reporter=silent", "nx", "mcp", "--disableTelemetry"],
+      "enabled": true
+    },
+    "codegraph": {
+      "type": "local",
+      "command": ["codegraph", "serve", "--mcp"],
+      "enabled": true,
+      "environment": {
+        "CODEGRAPH_TELEMETRY": "0"
+      }
+    },
+    "qmd": {
+      "type": "local",
+      "command": ["pnpm", "--reporter=silent", "--config.ignore-scripts=true", "dlx", "@tobilu/qmd@2.8.3", "mcp"],
+      "enabled": true
+    }
+  }
+}

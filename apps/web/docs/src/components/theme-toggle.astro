@@ -1,0 +1,42 @@
+<button
+  class="action shrink-0 aria-pressed:border-blue-400 aria-pressed:bg-accent-soft aria-pressed:text-accent"
+  type="button"
+  data-theme-toggle
+  aria-pressed="false"
+  hidden
+>
+  Dark mode
+</button>
+
+<script>
+  const key = 'pixora.theme';
+  const root = document.documentElement;
+  const toggle = document.querySelector<HTMLButtonElement>('[data-theme-toggle]');
+  const media = matchMedia('(prefers-color-scheme: dark)');
+
+  if (toggle) {
+    const update = () => {
+      const theme = root.dataset['theme'];
+      const dark = theme === 'dark' || (!theme && media.matches);
+
+      root.classList.toggle('dark', dark);
+      toggle.setAttribute('aria-pressed', String(dark));
+    };
+
+    update();
+    toggle.hidden = false;
+    media.addEventListener('change', update);
+    toggle.addEventListener('click', () => {
+      const theme = toggle.getAttribute('aria-pressed') === 'true' ? 'light' : 'dark';
+
+      root.dataset['theme'] = theme;
+      update();
+
+      try {
+        localStorage.setItem(key, theme);
+      } catch {
+        // The control still works if storage is unavailable.
+      }
+    });
+  }
+</script>
