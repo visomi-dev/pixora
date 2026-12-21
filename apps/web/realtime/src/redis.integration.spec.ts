@@ -13,7 +13,7 @@ import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import pino from 'pino';
 import { io, type Socket } from 'socket.io-client';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import { createRealtime } from './app';
 import { createRedisTransport } from './redis';
@@ -28,6 +28,7 @@ it.skipIf(!url)(
   'publishes a validated snapshot and enqueues the room summary on close',
   async () => {
     const logger = pino({ enabled: false });
+    const info = vi.spyOn(logger, 'info');
     const transport = createRedisTransport(url!, logger);
     const realtime = createRealtime(logger, transport);
     const subscriber = new Redis(url!, { maxRetriesPerRequest: 1 });
@@ -44,6 +45,8 @@ it.skipIf(!url)(
     });
 
     try {
+      expect(info.mock.calls).toEqual([['Realtime Redis transport configured']]);
+
       await subscriber.subscribe(snapshotChannel);
 
       realtime.server.listen(0, '127.0.0.1');

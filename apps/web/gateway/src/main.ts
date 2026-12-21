@@ -14,13 +14,7 @@ const logger = pino();
 const host = process.env['HOST'] ?? '127.0.0.1';
 const port = Number(process.env['PORT'] ?? '3000');
 
-try {
-  const realtimeOrigin = new URL(process.env['REALTIME_ORIGIN'] ?? 'http://127.0.0.1:3001');
-
-  if (realtimeOrigin.protocol !== 'http:') {
-    throw new Error('REALTIME_ORIGIN must use HTTP');
-  }
-
+async function start(realtimeOrigin: URL) {
   const app = await createGatewayApp({
     logger,
     realtimeOrigin,
@@ -30,7 +24,7 @@ try {
   });
   const server = app.listen(port, host, (error) => {
     if (error) {
-      logger.error({ err: error }, 'Gateway could not listen');
+      logger.error('Gateway could not listen');
       process.exitCode = 1;
 
       return;
@@ -53,7 +47,16 @@ try {
 
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
-} catch (error) {
-  logger.error({ err: error }, 'Gateway could not start');
+}
+
+const realtimeOrigin = URL.parse(process.env['REALTIME_ORIGIN'] ?? 'http://127.0.0.1:3001');
+
+if (realtimeOrigin?.protocol === 'http:') {
+  await start(realtimeOrigin).catch(() => {
+    logger.error('Gateway could not start');
+    process.exitCode = 1;
+  });
+} else {
+  logger.error('REALTIME_ORIGIN must be a valid HTTP URL');
   process.exitCode = 1;
 }

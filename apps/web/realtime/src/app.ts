@@ -72,8 +72,8 @@ export function createRealtime(logger: Logger, transport?: WorldTransport) {
       if (room.empty) {
         rooms.delete(room.roomId);
 
-        const job = transport?.closeMatch(room.close()).catch((error: unknown) => {
-          logger.error({ errorType: error instanceof Error ? error.name : 'unknown' }, 'Match enqueue failed');
+        const job = transport?.closeMatch(room.close()).catch(() => {
+          logger.error('Match enqueue failed');
         });
 
         if (job) {

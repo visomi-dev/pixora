@@ -62,7 +62,7 @@ async function main() {
 
     await once(app.server, 'listening');
 
-    logger.info({ host: HOST, port: PORT, redis: Boolean(REDIS_URL) }, 'Realtime listening');
+    logger.info({ host: HOST, port: PORT }, 'Realtime listening');
   } catch {
     logger.error('Realtime could not listen');
     process.exitCode = 1;
@@ -70,4 +70,7 @@ async function main() {
   }
 }
 
-await main();
+await main().catch(() => {
+  logger.error('Realtime could not start');
+  process.exitCode = 1;
+});

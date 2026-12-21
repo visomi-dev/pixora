@@ -21,6 +21,7 @@ export function createRedisTransport(url: string, logger: Logger) {
 
   connection.on('error', () => logger.warn('Snapshot Redis connection error'));
   queue.on('error', () => logger.warn('Match queue connection error'));
+  logger.info('Realtime Redis transport configured');
 
   return {
     broadcast(snapshot: Snapshot) {

@@ -82,11 +82,11 @@ export async function createGatewayApp({
     app.use(mount, router);
   }
 
-  const requestError: ErrorRequestHandler = (error: unknown, _request, response, next) => {
+  const requestError: ErrorRequestHandler = (_error: unknown, _request, response, _next) => {
     logger.error('Static response failed');
 
     if (response.headersSent) {
-      next(error);
+      response.destroy();
 
       return;
     }

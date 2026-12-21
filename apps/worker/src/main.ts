@@ -60,4 +60,9 @@ function main() {
     });
 }
 
-main();
+try {
+  main();
+} catch {
+  logger.error('Worker could not start');
+  process.exitCode = 1;
+}

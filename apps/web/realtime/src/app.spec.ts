@@ -8,9 +8,14 @@ import { expect, it, vi } from 'vitest';
 
 import { createRealtime } from './app';
 
-it('validates and limits messages, broadcasts positions, and queues the closing snapshot', async () => {
-  const closeMatch = vi.fn(async (_match: ClosedMatch) => undefined);
-  const app = createRealtime(pino({ enabled: false }), { closeMatch, broadcast: vi.fn() });
+it('validates and limits messages, broadcasts positions, and submits the closing snapshot', async () => {
+  const enqueueError = new Error('redis://fixture:synthetic-password@example.test');
+  const logger = pino({ enabled: false });
+  const error = vi.spyOn(logger, 'error');
+  const closeMatch = vi.fn<(_match: ClosedMatch) => Promise<unknown>>().mockRejectedValue(enqueueError);
+  const app = createRealtime(logger, { closeMatch, broadcast: vi.fn() });
+
+  enqueueError.name = enqueueError.message;
 
   app.server.listen(0, '127.0.0.1');
 
@@ -78,6 +83,8 @@ it('validates and limits messages, broadcasts positions, and queues the closing 
           players: expect.arrayContaining([expect.objectContaining({ id: a.id, distance: 8 })]),
         }),
       );
+
+    expect(error.mock.calls).toEqual([['Match enqueue failed']]);
   } finally {
     a.disconnect();
     b.disconnect();
