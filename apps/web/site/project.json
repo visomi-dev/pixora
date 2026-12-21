@@ -9,7 +9,7 @@
     "build": {
       "executor": "nx:run-commands",
       "cache": true,
-      "inputs": ["production"],
+      "inputs": ["production", "webStyles"],
       "outputs": ["{workspaceRoot}/dist/apps/web/site"],
       "options": {
         "command": "astro build --root apps/web/site",
@@ -46,7 +46,7 @@
           "ASTRO_TELEMETRY_DISABLED": "1"
         }
       },
-      "inputs": ["default"]
+      "inputs": ["default", "webStyles"]
     },
     "test": {
       "dependsOn": ["build"],

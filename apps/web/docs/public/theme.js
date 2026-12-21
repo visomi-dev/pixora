@@ -1,9 +1,16 @@
+const root = document.documentElement;
+
 try {
   const theme = localStorage.getItem('pixora.theme');
 
   if (theme === 'light' || theme === 'dark') {
-    document.documentElement.dataset.theme = theme;
+    root.dataset.theme = theme;
   }
 } catch {
-  // CSS follows the system preference if storage is unavailable.
+  // Fall back to the system preference if storage is unavailable.
 }
+
+root.classList.toggle(
+  'dark',
+  root.dataset.theme === 'dark' || (!root.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches),
+);
