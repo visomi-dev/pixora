@@ -1,27 +1,28 @@
 {
-  "compileOnSave": false,
   "compilerOptions": {
-    "rootDir": ".",
-    "declaration": false,
-    "sourceMap": true,
-    "moduleResolution": "bundler",
-    "target": "es2022",
+    "composite": true,
+    "declarationMap": true,
+    "emitDeclarationOnly": true,
+    "importHelpers": true,
+    "isolatedModules": true,
+    "lib": ["es2022"],
     "module": "esnext",
-    "lib": ["es2022", "dom"],
-    "types": [],
+    "moduleResolution": "bundler",
+    "noEmitOnError": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noUnusedLocals": true,
     "skipLibCheck": true,
     "skipDefaultLibCheck": true,
     "strict": true,
     "forceConsistentCasingInFileNames": true,
-    "noImplicitOverride": true,
-    "noImplicitReturns": true,
-    "noFallthroughCasesInSwitch": true,
-    "noPropertyAccessFromIndexSignature": true,
+    "target": "es2022",
+    "types": [],
+    "customConditions": ["@pixora/source"],
     "paths": {
-      "pixora": ["./libs/core/src/index.ts"],
-      "pixora/3d": ["./libs/core/src/3d.ts"],
       "@pixora/shared-protocol": ["./libs/shared/protocol/src/index.ts"]
     }
-  },
-  "exclude": ["node_modules", "tmp"]
+  }
 }

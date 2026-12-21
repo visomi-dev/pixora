@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'astro/config';
+import { defaultClientConditions, defaultServerConditions } from 'vite';
 
 import { resolvePorts } from '../../../tools/development/ports.mjs';
 
@@ -40,10 +41,13 @@ export default defineConfig({
           find: '#pixi-ubo',
           replacement: fileURLToPath(new URL('ubo/uboSyncFunctions.mjs', pixiCsp)),
         },
-        { find: /^pixora$/, replacement: fileURLToPath(new URL('libs/core/src/index.ts', repo)) },
-        { find: /^pixora\/3d$/, replacement: fileURLToPath(new URL('libs/core/src/3d.ts', repo)) },
       ],
+      conditions: ['@pixora/source', ...defaultClientConditions],
       dedupe: ['pixi.js'],
+    },
+    ssr: {
+      resolve: { conditions: ['@pixora/source', ...defaultServerConditions] },
+      noExternal: ['pixora'],
     },
   },
   markdown: {

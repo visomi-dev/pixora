@@ -1,8 +1,12 @@
 {
-  "extends": ["../../../tsconfig.base.json", "astro/tsconfigs/strict"],
-  "include": [".astro/types.d.ts", "src/**/*", "test/**/*.ts", "vitest.config.mts"],
-  "exclude": ["dist"],
-  "compilerOptions": {
-    "types": ["astro/client", "node"]
-  }
+  "extends": "../../../tsconfig.base.json",
+  "files": [],
+  "references": [
+    {
+      "path": "./tsconfig.app.json"
+    },
+    {
+      "path": "./tsconfig.spec.json"
+    }
+  ]
 }

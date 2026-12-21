@@ -77,6 +77,7 @@ export default [
   {
     ignores: [
       '**/dist',
+      '**/test-output/playwright',
       '**/tmp',
       '**/vite.config.*.timestamp*',
       '**/vitest.config.*.timestamp*',

@@ -62,9 +62,6 @@
     "build": {
       "dependsOn": ["^build"]
     },
-    "typecheck-tests": {
-      "command": "tsc -p apps/web/gateway/tsconfig.spec.json --noEmit"
-    },
     "test": {
       "dependsOn": ["build"],
       "inputs": [

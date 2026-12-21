@@ -38,15 +38,7 @@
       }
     },
     "typecheck": {
-      "executor": "nx:run-commands",
-      "cache": true,
-      "options": {
-        "command": "astro check --root apps/web/site",
-        "env": {
-          "ASTRO_TELEMETRY_DISABLED": "1"
-        }
-      },
-      "inputs": ["default", "webStyles"]
+      "dependsOn": ["...", "astro-check"]
     },
     "test": {
       "dependsOn": ["build"],
@@ -63,6 +55,24 @@
     "test-ci": {
       "executor": "nx:noop",
       "dependsOn": ["test"]
+    },
+    "astro-check": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "options": {
+        "command": "astro check --tsconfig tsconfig.app.json",
+        "env": {
+          "ASTRO_TELEMETRY_DISABLED": "1"
+        },
+        "cwd": "apps/web/site"
+      },
+      "inputs": [
+        "default",
+        "webStyles",
+        {
+          "externalDependencies": ["typescript", "astro", "@astrojs/check"]
+        }
+      ]
     }
   },
   "namedInputs": {

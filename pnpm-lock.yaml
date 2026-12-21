@@ -359,8 +359,17 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
+  apps/web/docs-e2e:
+    devDependencies:
+      pixora:
+        specifier: workspace:*
+        version: link:../../../libs/core
+
   apps/web/docs:
     dependencies:
+      pixi.js:
+        specifier: ^8.24.0
+        version: 8.24.0
       pixora:
         specifier: workspace:*
         version: link:../../../libs/core
@@ -379,6 +388,12 @@ importers:
       pino:
         specifier: 10.4.0
         version: 10.4.0
+
+  apps/web/lantern-harbor-e2e:
+    devDependencies:
+      pixora:
+        specifier: workspace:*
+        version: link:../../../libs/core
 
   apps/web/lantern-harbor:
     dependencies:

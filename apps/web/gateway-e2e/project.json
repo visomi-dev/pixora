@@ -30,10 +30,6 @@
           "transitive": true
         }
       ]
-    },
-    "typecheck": {
-      "command": "tsc -p apps/web/gateway-e2e/tsconfig.json --noEmit",
-      "cache": true
     }
   }
 }
