@@ -30,10 +30,6 @@ export default defineConfig({
     resolve: {
       alias: [
         {
-          find: '@pixora/shared-protocol',
-          replacement: fileURLToPath(new URL('libs/shared/protocol/src/index.ts', repo)),
-        },
-        {
           find: '#pixi-uniforms',
           replacement: fileURLToPath(new URL('uniforms/uniformSyncFunctions.mjs', pixiCsp)),
         },
@@ -47,7 +43,7 @@ export default defineConfig({
     },
     ssr: {
       resolve: { conditions: ['@pixora/source', ...defaultServerConditions] },
-      noExternal: ['pixora'],
+      noExternal: ['pixora', '@pixora/shared-protocol'],
     },
   },
   markdown: {

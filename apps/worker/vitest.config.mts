@@ -1,10 +1,12 @@
+import { defaultServerConditions } from 'vite';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig(() => ({
   root: import.meta.dirname,
   cacheDir: '../../node_modules/.vite/apps/worker',
-  resolve: {
-    tsconfigPaths: true,
+  ssr: {
+    resolve: { conditions: ['@pixora/source', ...defaultServerConditions] },
+    noExternal: ['@pixora/shared-protocol'],
   },
   test: {
     name: 'worker',

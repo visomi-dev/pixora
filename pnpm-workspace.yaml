@@ -1,6 +1,7 @@
 autoInstallPeers: true
 packages:
   - libs/*
+  - libs/shared/*
   - apps/*/*
   - apps/worker
 allowBuilds:

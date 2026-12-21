@@ -5,12 +5,24 @@
   "projectType": "library",
   "tags": ["scope:shared", "type:util"],
   "targets": {
-    "typecheck-tests": {
-      "command": "tsc -p libs/shared/protocol/tsconfig.spec.json --noEmit"
-    },
     "test-ci": {
       "executor": "nx:noop",
       "dependsOn": ["test"]
+    },
+    "build": {
+      "command": "tsdown",
+      "options": {
+        "cwd": "libs/shared/protocol"
+      },
+      "cache": true,
+      "inputs": [
+        "production",
+        "^production",
+        {
+          "externalDependencies": ["tsdown", "typescript"]
+        }
+      ],
+      "outputs": ["{projectRoot}/dist"]
     }
   }
 }

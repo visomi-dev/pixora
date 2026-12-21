@@ -3,9 +3,6 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig(() => ({
   root: import.meta.dirname,
   cacheDir: '../../../node_modules/.vite/libs/shared/protocol',
-  resolve: {
-    tsconfigPaths: true,
-  },
   test: {
     name: 'shared-protocol',
     watch: false,

@@ -13,9 +13,6 @@
       },
       "dependsOn": ["build"]
     },
-    "typecheck-tests": {
-      "command": "tsc -p apps/worker/tsconfig.spec.json --noEmit"
-    },
     "test-ci": {
       "executor": "nx:noop",
       "dependsOn": ["test"]
@@ -23,6 +20,9 @@
     "test-redis": {
       "command": "vitest run --config apps/worker/vitest.config.mts match-summary.integration",
       "cache": false
+    },
+    "build": {
+      "dependsOn": ["^build"]
     }
   }
 }

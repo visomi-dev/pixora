@@ -36,7 +36,8 @@
       "executor": "@nx/js:copy-workspace-modules",
       "options": {
         "buildTarget": "build"
-      }
+      },
+      "inputs": ["default", "^default"]
     },
     "prune": {
       "dependsOn": ["prune-lockfile", "copy-workspace-modules"],
@@ -50,7 +51,7 @@
         "signal": true
       },
       "options": {
-        "command": "node ../../../tools/development/serve.mjs gateway tsx watch src/main.ts",
+        "command": "node ../../../tools/development/serve.mjs gateway tsx watch --conditions=@pixora/source src/main.ts",
         "cwd": "apps/web/gateway",
         "env": {
           "SITE_APP_PATH": "../../../dist/apps/web/site",

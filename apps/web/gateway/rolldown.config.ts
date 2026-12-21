@@ -2,12 +2,13 @@ import { defineConfig } from 'rolldown';
 
 import packageJson from './package.json' with { type: 'json' };
 
-const dependencies = Object.keys(packageJson.dependencies);
+const dependencies = Object.keys(packageJson.dependencies).filter((name) => name !== '@pixora/shared-protocol');
 
 export default defineConfig({
   input: { main: 'src/main.ts' },
   platform: 'node',
   tsconfig: 'tsconfig.app.json',
+  resolve: { conditionNames: ['@pixora/source'] },
   // Keep Node packages available to their own runtime loaders.
   external: (id) =>
     id === '@nx/js/ready-signal' || dependencies.some((name) => id === name || id.startsWith(`${name}/`)),

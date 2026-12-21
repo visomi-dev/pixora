@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@pixora/shared-protocol": "workspace:*",
     "express": "5.3.0",
     "helmet": "8.3.0",
     "pino": "10.4.0"

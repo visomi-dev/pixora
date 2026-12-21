@@ -20,9 +20,6 @@
     "forceConsistentCasingInFileNames": true,
     "target": "es2022",
     "types": [],
-    "customConditions": ["@pixora/source"],
-    "paths": {
-      "@pixora/shared-protocol": ["./libs/shared/protocol/src/index.ts"]
-    }
+    "customConditions": ["@pixora/source"]
   }
 }

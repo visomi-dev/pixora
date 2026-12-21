@@ -6,7 +6,8 @@ export default defineConfig({
   input: { main: 'src/main.ts' },
   platform: 'node',
   tsconfig: 'tsconfig.app.json',
-  external: Object.keys(packageJson.dependencies),
+  resolve: { conditionNames: ['@pixora/source'] },
+  external: Object.keys(packageJson.dependencies).filter((name) => name !== '@pixora/shared-protocol'),
   plugins: [
     {
       name: 'runtime-manifest',

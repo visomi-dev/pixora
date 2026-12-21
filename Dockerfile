@@ -14,6 +14,7 @@ WORKDIR /workspace
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY libs/core/package.json ./libs/core/
+COPY libs/shared/protocol/package.json ./libs/shared/protocol/
 COPY apps/web/gateway/package.json ./apps/web/gateway/
 COPY apps/web/docs/package.json ./apps/web/docs/
 COPY apps/web/realtime/package.json ./apps/web/realtime/
@@ -26,7 +27,7 @@ FROM deps AS build
 COPY . .
 RUN pnpm nx run-many -t build -p web-gateway web-realtime worker
 
-FROM deps AS production-deps
+FROM build AS production-deps
 
 RUN pnpm --filter @pixora/web-gateway deploy --prod --legacy --offline --ignore-scripts /runtime/gateway && \
     pnpm --filter @pixora/web-realtime deploy --prod --legacy --offline --ignore-scripts /runtime/realtime && \
