@@ -29,6 +29,15 @@
     },
     {
       "path": "./apps/web/site"
+    },
+    {
+      "path": "./libs/shared/protocol"
+    },
+    {
+      "path": "./apps/web/realtime"
+    },
+    {
+      "path": "./apps/worker"
     }
   ]
 }

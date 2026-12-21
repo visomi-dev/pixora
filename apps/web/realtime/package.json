@@ -1,0 +1,17 @@
+{
+  "name": "@pixora/web-realtime",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@pixora/shared-protocol": "workspace:*",
+    "bullmq": "6.9.0",
+    "ioredis": "6.2.0",
+    "pino": "10.4.0",
+    "socket.io": "4.8.4",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "socket.io-client": "4.8.4"
+  }
+}

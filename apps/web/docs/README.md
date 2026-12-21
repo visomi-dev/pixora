@@ -18,3 +18,5 @@ Edit Markdown in `guides/` and runnable TypeScript snippets in `samples/`. A gui
 Run `pnpm nx run-many -t lint typecheck test build -p web-docs` to verify the site. The test target builds first and checks local links and anchors in the static output.
 
 Run `pnpm nx e2e web-docs-e2e` to smoke-test the home page, an installation guide, the API reference, and `llms.txt` in Chromium. See the [Playwright generator command](../../../docs/development.md#project-generators).
+
+The [Server-backed games guide](guides/server-backed-games.md) includes a Pixora multiplayer sample. Run it through `pnpm dev` at `/docs/shared-world/` so the browser reaches realtime through the gateway.

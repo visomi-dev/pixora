@@ -11,6 +11,9 @@
   "references": [
     {
       "path": "../../../libs/core/tsconfig.lib.json"
+    },
+    {
+      "path": "../../../libs/shared/protocol/tsconfig.lib.json"
     }
   ]
 }

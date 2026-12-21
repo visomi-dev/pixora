@@ -6,6 +6,10 @@ export function resolvePorts() {
     gateway: 3000,
     'site-e2e': 14322,
     'gateway-e2e': 13000,
+    realtime: 3001,
+    'realtime-e2e': 13001,
+    redis: 16379,
+    'redis-test': 26379,
   };
   const base = process.env.DEV_PORT_BASE;
 

@@ -1,0 +1,15 @@
+services:
+  redis:
+    image: docker.io/library/redis:7-alpine
+    pull_policy: never
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 2s
+      timeout: 2s
+      retries: 10
+
+volumes:
+  redis-data:

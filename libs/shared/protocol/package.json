@@ -1,0 +1,19 @@
+{
+  "name": "@pixora/shared-protocol",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "@pixora/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}

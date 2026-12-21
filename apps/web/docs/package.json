@@ -1,8 +1,12 @@
 {
   "name": "@pixora/web-docs",
+  "version": "0.0.1",
   "private": true,
+  "type": "module",
   "dependencies": {
+    "@pixora/shared-protocol": "workspace:*",
     "pixi.js": "^8.24.0",
-    "pixora": "workspace:*"
+    "pixora": "workspace:*",
+    "socket.io-client": "4.8.4"
   }
 }

@@ -11,13 +11,15 @@
 ## Workspace layout
 
 - Put apps in `apps/<platform>/<name>` and name their Nx projects `<platform>-<name>`. Use `web` today and `desktop` for future Electron apps.
+- Put background jobs in `apps/worker` as Nx project `worker`.
 - Put libraries in `libs/<name>` or `libs/<scope>/<name>`.
 - Use `@nx/web:application` with Vite for browser games and `@nx/js:library` for TypeScript libraries. Use `@nx/node:application` with Rolldown for Node applications. Use inferred targets where available. Keep Playwright projects alongside the apps they exercise and configure Astro targets in `project.json`. See the [generator commands](docs/development.md#project-generators).
 
 ## Web deployment
 
 - Serve all Pixora web apps through `web-gateway` at `pixora.visomi.dev`. The marketing site uses `/`, docs use `/docs/`, and Lantern Harbor uses `/play/`.
-- Run `pnpm nx serve web-gateway` for a local preview of all three routes. Run `pnpm dev` to start the gateway and individual app servers, and use `pnpm ports` to list their ports. Michael deploys the gateway to Railway. See [the deployment architecture](docs/architecture.md#web-deployment).
+- Route Socket.IO through the gateway at `/socket.io/` to `web-realtime`. Run `pnpm dev` for the combined local stack and use `pnpm ports` to list its ports. Michael manages Railway deployments. See [the deployment architecture](docs/architecture.md#web-deployment).
+- Run local Redis on viserver only via rootless `podman compose` with a unique project name, isolated volumes and network, and loopback-only host ports. See [local Redis development](docs/development.md#redis).
 
 ## Releases
 

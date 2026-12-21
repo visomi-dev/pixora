@@ -43,7 +43,7 @@ export default defineConfig({
     },
     ssr: {
       resolve: { conditions: ['@pixora/source', ...defaultServerConditions] },
-      noExternal: ['pixora'],
+      noExternal: ['pixora', '@pixora/shared-protocol'],
     },
   },
   markdown: {

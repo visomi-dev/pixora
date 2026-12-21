@@ -1,0 +1,28 @@
+{
+  "name": "shared-protocol",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/shared/protocol/src",
+  "projectType": "library",
+  "tags": ["scope:shared", "type:util"],
+  "targets": {
+    "test-ci": {
+      "executor": "nx:noop",
+      "dependsOn": ["test"]
+    },
+    "build": {
+      "command": "tsdown",
+      "options": {
+        "cwd": "libs/shared/protocol"
+      },
+      "cache": true,
+      "inputs": [
+        "production",
+        "^production",
+        {
+          "externalDependencies": ["tsdown", "typescript"]
+        }
+      ],
+      "outputs": ["{projectRoot}/dist"]
+    }
+  }
+}

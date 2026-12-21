@@ -2,6 +2,7 @@ import express, { type ErrorRequestHandler, type Express } from 'express';
 import helmet from 'helmet';
 import type { Logger } from 'pino';
 
+import { realtimePolling } from './realtime-module';
 import { loadSite } from './site-module';
 
 export type GatewayOptions = {
@@ -9,6 +10,7 @@ export type GatewayOptions = {
   siteDirectory: string;
   docsDirectory: string;
   playDirectory: string;
+  realtimeOrigin?: URL;
 };
 
 export async function createGatewayApp({
@@ -16,6 +18,7 @@ export async function createGatewayApp({
   siteDirectory,
   docsDirectory,
   playDirectory,
+  realtimeOrigin,
 }: GatewayOptions): Promise<Express> {
   const [site, docs, play] = await Promise.all([
     loadSite(siteDirectory),
@@ -52,7 +55,7 @@ export async function createGatewayApp({
           frameSrc: ["'self'"],
           scriptSrc: ["'self'"],
           styleSrc: ["'self'"],
-          // Signal Beacon’s glTF includes an embedded geometry buffer.
+          // Allow same-origin Socket.IO and Signal Beacon’s embedded glTF geometry buffer.
           connectSrc: ["'self'", 'data:'],
           imgSrc: ["'self'", 'data:', 'blob:'],
           fontSrc: ["'self'"],
@@ -65,6 +68,10 @@ export async function createGatewayApp({
     response.set('Cache-Control', 'no-store').json({ status: 'ok' });
   });
 
+  if (realtimeOrigin) {
+    app.use(realtimePolling(realtimeOrigin));
+  }
+
   for (const [mount, router] of [
     ['/docs', docs],
     ['/play', play],
@@ -75,11 +82,11 @@ export async function createGatewayApp({
     app.use(mount, router);
   }
 
-  const requestError: ErrorRequestHandler = (error: unknown, _request, response, next) => {
+  const requestError: ErrorRequestHandler = (_error: unknown, _request, response, _next) => {
     logger.error('Static response failed');
 
     if (response.headersSent) {
-      next(error);
+      response.destroy();
 
       return;
     }

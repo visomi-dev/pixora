@@ -1,0 +1,104 @@
+---
+import Site from '../layouts/site.astro';
+---
+
+<Site title="Shared world" description="Move around a small Pixora world with another player.">
+  <div class="shell py-9 md:py-12">
+    <h1 class="page-title">Shared world</h1>
+
+    <p class="mt-4 text-muted">Join from two windows with the same room name. Focus the game and use the arrow keys.</p>
+
+    <form class="my-5 flex flex-wrap items-center gap-3" data-join>
+      <label>
+        Room
+        <input
+          class="rounded border border-line px-2 py-1"
+          name="room"
+          value="plaza"
+          pattern="[a-z0-9\-]{1,32}"
+          required
+        />
+      </label>
+
+      <button class="action action-primary" type="submit">
+        Join room
+      </button>
+    </form>
+
+    <div
+      class="aspect-video max-w-2xl overflow-hidden rounded border border-line"
+      data-world
+      tabindex="0"
+      aria-label="Shared world game"
+    ></div>
+
+    <p class="mt-3 text-muted" role="status" data-status></p>
+
+    <ul class="mt-3 text-muted" aria-label="Players" data-players></ul>
+  </div>
+</Site>
+
+<script>
+  import { startSharedWorld } from '../../samples/shared-world';
+
+  const form = document.querySelector<HTMLFormElement>('[data-join]');
+  const mount = document.querySelector<HTMLElement>('[data-world]');
+  const status = document.querySelector<HTMLElement>('[data-status]');
+  const players = document.querySelector<HTMLElement>('[data-players]');
+
+  if (form && mount && status && players) {
+    const lifetime = new AbortController();
+
+    form.addEventListener(
+      'submit',
+      async (event) => {
+        event.preventDefault();
+
+        const room = new FormData(form).get('room');
+
+        if (typeof room !== 'string') {
+          return;
+        }
+
+        form.hidden = true;
+        status.textContent = `Connecting to ${room}…`;
+
+        const observer = new MutationObserver(() => {
+          const state = mount.dataset['connection'];
+
+          status.textContent = state === 'connected' ? `Joined ${room}` : `Waiting for ${room}…`;
+        });
+
+        try {
+          observer.observe(mount, { attributeFilter: ['data-connection'] });
+
+          const app = await startSharedWorld(mount, players, room);
+
+          if (lifetime.signal.aborted) {
+            observer.disconnect();
+            app.destroy();
+
+            return;
+          }
+
+          mount.focus();
+          lifetime.signal.addEventListener(
+            'abort',
+            () => {
+              observer.disconnect();
+              app.destroy();
+            },
+            { once: true },
+          );
+        } catch (error) {
+          console.error(error);
+          observer.disconnect();
+          form.hidden = false;
+          status.textContent = 'The game could not start.';
+        }
+      },
+      { signal: lifetime.signal },
+    );
+    window.addEventListener('pagehide', () => lifetime.abort(), { once: true });
+  }
+</script>

@@ -4,7 +4,7 @@ PixiJS owns rendering, GPU resources, the display tree, and hit testing. Pixora 
 
 ## Workspace layout
 
-Apps live in `apps/<platform>/<name>` with Nx project names `<platform>-<name>`. The site, docs, Lantern Harbor, and gateway use the `web` platform. Future Electron apps can use `desktop`. Libraries live in `libs/<name>` or `libs/<scope>/<name>`. The Pixora package lives in `libs/core` as one Nx project.
+Apps live in `apps/<platform>/<name>` with Nx project names `<platform>-<name>`. The site, docs, Lantern Harbor, gateway, and realtime service use the `web` platform. Background jobs live in `apps/worker`. Future Electron apps can use `desktop`. Libraries live in `libs/<name>` or `libs/<scope>/<name>`. The Pixora package lives in `libs/core` as one Nx project.
 
 The workspace uses native Nx web, Node, JavaScript library, and Playwright scaffolds. Vite, Rolldown, Vitest, ESLint, TypeScript, and Playwright plugins infer targets from their configuration files. The Astro site and docs use explicit build and serve commands and run `astro check` as part of `typecheck`. Core uses a tsdown build and publishes from its build output. Each web app has a sibling Playwright project. See the [generator commands](development.md#project-generators).
 
@@ -66,4 +66,14 @@ One Express gateway serves each static Nx build under its own mount at [pixora.v
 
 The docs build includes a relative-base copy of Lantern Harbor so the standalone docs preview still supports embedded gameplay. The gateway's dedicated `/play/` build uses the `/play/` base. Set `LANTERN_HARBOR_BASE_PATH` to change the standalone base and `DOCS_BASE_PATH` to change the docs base. The embedded build always uses a relative base and keeps its own Nx output.
 
-Michael deploys the single `web-gateway` service to Railway from `main` using the [root Dockerfile](../Dockerfile) and [Railway configuration](../.railway/README.md). Rolldown emits the ESM entry at `dist/apps/web/gateway/main.js`. The container installs the gateway’s production dependencies and copies the three static builds next to the gateway. Use `pnpm nx serve web-gateway` to preview the combined site locally.
+The [root Dockerfile](../Dockerfile) builds the gateway, realtime, and worker ESM entry points and installs each service's production dependencies. The [Railway configuration](../.railway/README.md) gives the gateway the public domain and routes Socket.IO to realtime over the private network. Realtime and worker share a private Redis service.
+
+## Server-backed games
+
+The browser opens Socket.IO at the gateway's same-origin `/socket.io/` path. The gateway proxies polling requests and WebSocket upgrades to `REALTIME_ORIGIN`. The CSP's `connect-src 'self'` permits the same-origin connection. [Server-backed games](../apps/web/docs/guides/server-backed-games.md) includes a runnable Pixora client.
+
+`@pixora/shared-protocol` owns the versioned Zod schemas. Clients send input intent and render validated snapshots. Realtime owns movement and room membership, applies at most one sequenced move per active player on each 100 ms tick, and sends the resulting snapshot. Players have connection-scoped IDs. The last departure closes the match. The room retains each participant's latest state for the summary, up to 32 participants per match.
+
+With Redis configured, realtime publishes snapshots to a versioned Redis Pub/Sub channel and enqueues the final match record in BullMQ. The worker validates the job and computes a leaderboard by distance travelled. Results are retained on completed jobs within a bounded history. Socket.IO rooms and the simulation live in a single realtime process.
+
+Room placement and authority across instances, reconnect identity, and durable leaderboard storage remain open. Job submission during a Redis outage is best effort. Choose persistence and recovery semantics before using this flow for durable game state.
