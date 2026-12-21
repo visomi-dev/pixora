@@ -17,7 +17,7 @@
     "typecheck": {
       "executor": "nx:run-commands",
       "cache": true,
-      "inputs": ["production", "^production"],
+      "inputs": ["production", "^production", "webStyles"],
       "options": {
         "command": "astro check --root apps/web/docs",
         "env": {
@@ -32,6 +32,7 @@
       "inputs": [
         "production",
         "^production",
+        "webStyles",
         {
           "env": "DOCS_BASE_PATH"
         },

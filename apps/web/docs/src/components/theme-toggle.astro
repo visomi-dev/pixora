@@ -19,6 +19,7 @@
       const theme = root.dataset['theme'];
       const dark = theme === 'dark' || (!theme && media.matches);
 
+      root.classList.toggle('dark', dark);
       toggle.setAttribute('aria-pressed', String(dark));
     };
 

@@ -12,3 +12,7 @@ pnpm-lock.yaml
 **/.astro/
 /apps/web/docs/.generated
 /apps/web/site/.astro
+
+# Keep vendored skill content as published.
+/.agents/skills/
+/.claude/skills
