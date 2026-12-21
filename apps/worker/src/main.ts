@@ -3,7 +3,7 @@ import pino from 'pino';
 import { workerConfig } from './config';
 import { createMatchWorker } from './worker';
 
-const config = workerConfig.safeParse(process.env);
+const config = workerConfig.safeParse({ REDIS_URL: process.env['REDIS_URL'] });
 const logger = pino({ name: 'worker' });
 
 function main() {

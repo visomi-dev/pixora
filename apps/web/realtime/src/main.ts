@@ -13,7 +13,11 @@ const config = z
     PORT: z.coerce.number().int().min(1).max(65535).default(3001),
     REDIS_URL: redisUrlSchema.optional(),
   })
-  .safeParse(process.env);
+  .safeParse({
+    HOST: process.env['HOST'],
+    PORT: process.env['PORT'],
+    REDIS_URL: process.env['REDIS_URL'],
+  });
 const logger = pino({ name: 'web-realtime' });
 
 async function main() {
