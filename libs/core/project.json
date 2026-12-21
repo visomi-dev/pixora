@@ -37,13 +37,6 @@
       "executor": "nx:noop",
       "dependsOn": ["test"]
     },
-    "typecheck-tests": {
-      "executor": "nx:run-commands",
-      "options": {
-        "command": "tsc -p tsconfig.spec.json --noEmit",
-        "cwd": "libs/core"
-      }
-    },
     "eslint-check": {
       "executor": "nx:run-commands",
       "cache": true,

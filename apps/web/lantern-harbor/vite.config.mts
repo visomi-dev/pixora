@@ -1,6 +1,5 @@
-import { fileURLToPath } from 'node:url';
-
 import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
+import { defaultClientConditions, defaultServerConditions } from 'vite';
 import { defineConfig } from 'vitest/config';
 
 import { resolvePorts } from '../../../tools/development/ports.mjs';
@@ -16,13 +15,12 @@ export default defineConfig({
   plugins: [nxReadySignal()],
   server: { host: '127.0.0.1', port: resolvePorts()['lantern-harbor'], strictPort: true },
   resolve: {
-    alias: [
-      {
-        find: /^pixora$/,
-        replacement: fileURLToPath(new URL('../../../libs/core/src/index.ts', import.meta.url)),
-      },
-    ],
+    conditions: ['@pixora/source', ...defaultClientConditions],
     dedupe: ['pixi.js'],
+  },
+  ssr: {
+    resolve: { conditions: ['@pixora/source', ...defaultServerConditions] },
+    noExternal: ['pixora'],
   },
   build: {
     outDir: '../../../dist/apps/web/lantern-harbor',

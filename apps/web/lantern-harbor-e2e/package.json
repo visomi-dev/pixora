@@ -1,0 +1,7 @@
+{
+  "name": "@pixora/web-lantern-harbor-e2e",
+  "private": true,
+  "devDependencies": {
+    "pixora": "workspace:*"
+  }
+}

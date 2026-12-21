@@ -16,13 +16,6 @@
       "executor": "nx:noop",
       "dependsOn": ["test"]
     },
-    "typecheck-tests": {
-      "executor": "nx:run-commands",
-      "options": {
-        "command": "tsc -p tsconfig.spec.json --noEmit",
-        "cwd": "apps/web/lantern-harbor"
-      }
-    },
     "build": {
       "inputs": [
         "production",

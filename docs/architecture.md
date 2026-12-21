@@ -6,7 +6,9 @@ PixiJS owns rendering, GPU resources, the display tree, and hit testing. Pixora 
 
 Apps live in `apps/<platform>/<name>` with Nx project names `<platform>-<name>`. The site, docs, Lantern Harbor, and gateway use the `web` platform. Future Electron apps can use `desktop`. Libraries live in `libs/<name>` or `libs/<scope>/<name>`. The Pixora package lives in `libs/core` as one Nx project.
 
-The workspace uses native Nx web, Node, JavaScript library, and Playwright scaffolds. Vite, Rolldown, Vitest, ESLint, TypeScript, and Playwright plugins infer targets from their configuration files. The Astro site and docs use explicit build, serve, and typecheck commands. Core uses a tsdown build and publishes from its build output. Each web app has a sibling Playwright project. See the [generator commands](development.md#project-generators).
+The workspace uses native Nx web, Node, JavaScript library, and Playwright scaffolds. Vite, Rolldown, Vitest, ESLint, TypeScript, and Playwright plugins infer targets from their configuration files. The Astro site and docs use explicit build and serve commands and run `astro check` as part of `typecheck`. Core uses a tsdown build and publishes from its build output. Each web app has a sibling Playwright project. See the [generator commands](development.md#project-generators).
+
+pnpm connects the app and test packages to Pixora through `workspace:*` dependencies. The root TypeScript solution references each project, and `@nx/js/typescript` uses the Nx project graph to keep cross-project references in sync via `pnpm nx sync`. TypeScript, Vite, Vitest, and Astro use the `@pixora/source` condition to resolve `pixora` and `pixora/3d` to their TypeScript entry points. tsdown removes the workspace condition from the published manifest, which exports the built JavaScript and declarations.
 
 ## Module dependencies
 

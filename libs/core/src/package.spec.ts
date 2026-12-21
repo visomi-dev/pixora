@@ -7,6 +7,15 @@ import { expect, test } from 'vitest';
 
 const dist = new URL('../../../dist/libs/core/', import.meta.url);
 
+test('exports built JavaScript and declarations from the published manifest', () => {
+  const manifest = JSON.parse(readFileSync(new URL('package.json', dist), 'utf8'));
+
+  expect(manifest.exports).toEqual({
+    '.': { types: './index.d.ts', import: './index.js' },
+    './3d': { types: './3d.d.ts', import: './3d.js' },
+  });
+});
+
 function entryImports(entry: string, extension: '.js' | '.d.ts'): Set<string> {
   const pending = [new URL(entry, dist)];
   const seen = new Set<string>();
