@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "nx-mcp": {
+      "command": "pnpm",
+      "args": ["--reporter=silent", "nx", "mcp", "--disableTelemetry"]
+    },
+    "codegraph": {
+      "command": "codegraph",
+      "args": ["serve", "--mcp"],
+      "env": {
+        "CODEGRAPH_TELEMETRY": "0"
+      }
+    },
+    "qmd": {
+      "command": "pnpm",
+      "args": ["--reporter=silent", "--config.ignore-scripts=true", "dlx", "@tobilu/qmd@2.8.3", "mcp"]
+    }
+  }
+}

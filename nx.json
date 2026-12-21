@@ -39,7 +39,8 @@
       "{workspaceRoot}/pnpm-lock.yaml",
       "{workspaceRoot}/pnpm-workspace.yaml",
       "{workspaceRoot}/.node-version"
-    ]
+    ],
+    "webStyles": ["{workspaceRoot}/styles.base.css", "{workspaceRoot}/.postcssrc.json"]
   },
   "plugins": [
     {
@@ -51,6 +52,7 @@
         "build": false
       }
     },
+    "@nx/js/tsx",
     {
       "plugin": "@nx/eslint/plugin",
       "options": {

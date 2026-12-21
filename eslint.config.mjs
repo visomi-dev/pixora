@@ -50,7 +50,7 @@ export const moduleBoundaryOptions = {
   depConstraints: [
     { sourceTag: 'scope:shared', onlyDependOnLibsWithTags: ['scope:shared'] },
     { sourceTag: 'scope:web-frontend', onlyDependOnLibsWithTags: ['scope:web-frontend', 'scope:shared'] },
-    { sourceTag: 'type:lib', onlyDependOnLibsWithTags: ['type:lib'] },
+    { sourceTag: 'type:util', onlyDependOnLibsWithTags: ['type:util'] },
   ],
 };
 
@@ -60,7 +60,7 @@ export default [
   ...nxConfigs['flat/javascript'],
   eslintConfigPrettier,
   {
-    files: ['**/*.astro'],
+    files: ['**/*.{html,astro}'],
     languageOptions: { parser: astroParser, parserOptions: { parser: tsParser } },
     plugins: { workspace: workspacePlugin },
     rules: { 'workspace/template-sibling-newlines': 'error' },

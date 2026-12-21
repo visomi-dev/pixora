@@ -9,11 +9,18 @@
   "endOfLine": "lf",
   "overrides": [
     {
+      "files": "*.html",
+      "options": {
+        "parser": "angular",
+        "htmlWhitespaceSensitivity": "ignore"
+      }
+    },
+    {
       "files": "*.astro",
       "options": {
         "parser": "astro"
       }
     }
   ],
-  "tailwindStylesheet": "./apps/web/docs/src/styles/global.css"
+  "tailwindStylesheet": "./styles.base.css"
 }
