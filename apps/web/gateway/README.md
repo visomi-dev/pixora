@@ -22,3 +22,5 @@ Run the built gateway directly with `node dist/apps/web/gateway/main.js`. It ser
 Overrides can be absolute or relative to the working directory. Each static directory contains its own `index.html` and `404.html`. HTML revalidates, fingerprinted Astro and Vite assets are immutable, and the agent indexes use `text/plain`.
 
 Michael deploys the gateway to Railway at [pixora.visomi.dev](https://pixora.visomi.dev/) using the [Railway configuration](../../../.railway/README.md).
+
+The gateway proxies `/socket.io/` polling and WebSocket upgrades to `REALTIME_ORIGIN`. Use `pnpm dev` to run the gateway and realtime together. The [Shared world demo](../docs/guides/server-backed-games.md) uses this same-origin route.

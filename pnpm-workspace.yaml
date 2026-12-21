@@ -2,6 +2,7 @@ autoInstallPeers: true
 packages:
   - libs/*
   - apps/*/*
+  - apps/worker
 allowBuilds:
   nx: true
   unrs-resolver: true

@@ -100,6 +100,7 @@ describe('Pixora gateway', () => {
     expect(csp).toContain("default-src 'none'");
     expect(csp).toContain("script-src 'self'");
     expect(csp).toContain("style-src 'self'");
+    expect(csp).toContain("connect-src 'self' data:");
     expect(csp).not.toMatch(/unsafe-inline|unsafe-eval/);
   });
 

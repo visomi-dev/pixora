@@ -1,0 +1,16 @@
+{
+  "name": "shared-protocol",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/shared/protocol/src",
+  "projectType": "library",
+  "tags": ["scope:shared", "type:util"],
+  "targets": {
+    "typecheck-tests": {
+      "command": "tsc -p libs/shared/protocol/tsconfig.spec.json --noEmit"
+    },
+    "test-ci": {
+      "executor": "nx:noop",
+      "dependsOn": ["test"]
+    }
+  }
+}

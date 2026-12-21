@@ -1,0 +1,28 @@
+{
+  "name": "web-realtime",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/web/realtime/src",
+  "projectType": "application",
+  "tags": ["scope:web-backend", "type:app"],
+  "targets": {
+    "serve": {
+      "continuous": true,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/development/serve.mjs realtime node dist/apps/web/realtime/main.js"
+      },
+      "dependsOn": ["build"]
+    },
+    "typecheck-tests": {
+      "command": "tsc -p apps/web/realtime/tsconfig.spec.json --noEmit"
+    },
+    "test-ci": {
+      "executor": "nx:noop",
+      "dependsOn": ["test"]
+    },
+    "test-redis": {
+      "command": "vitest run --config apps/web/realtime/vitest.config.mts redis.integration",
+      "cache": false
+    }
+  }
+}

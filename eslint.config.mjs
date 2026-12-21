@@ -49,6 +49,7 @@ export const moduleBoundaryOptions = {
   allow: [],
   depConstraints: [
     { sourceTag: 'scope:shared', onlyDependOnLibsWithTags: ['scope:shared'] },
+    { sourceTag: 'scope:web-backend', onlyDependOnLibsWithTags: ['scope:shared'] },
     { sourceTag: 'scope:web-frontend', onlyDependOnLibsWithTags: ['scope:web-frontend', 'scope:shared'] },
     { sourceTag: 'type:lib', onlyDependOnLibsWithTags: ['type:lib'] },
   ],

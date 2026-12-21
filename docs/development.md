@@ -4,16 +4,18 @@ Install the workspace dependencies with `pnpm install --frozen-lockfile`. Node a
 
 Run `pnpm dev` from the workspace root to start these servers.
 
-| Project              | Default URL                   | Local mode                   |
-| -------------------- | ----------------------------- | ---------------------------- |
-| `web-gateway`        | <http://127.0.0.1:3000/>      | Built apps, watched gateway  |
-| `web-site`           | <http://127.0.0.1:4322/>      | Astro development            |
-| `web-docs`           | <http://127.0.0.1:4321/docs/> | Built docs and embedded game |
-| `web-lantern-harbor` | <http://127.0.0.1:5173/play/> | Vite development             |
+| Project              | Default URL                     | Local mode                                     |
+| -------------------- | ------------------------------- | ---------------------------------------------- |
+| `web-gateway`        | <http://127.0.0.1:3000/>        | Built apps, watched gateway                    |
+| `web-site`           | <http://127.0.0.1:4322/>        | Astro development                              |
+| `web-docs`           | <http://127.0.0.1:4321/docs/>   | Built docs and embedded game                   |
+| `web-lantern-harbor` | <http://127.0.0.1:5173/play/>   | Vite development                               |
+| `web-realtime`       | <http://127.0.0.1:3001/healthz> | Built Socket.IO service                        |
+| `worker`             | `REDIS_URL`                     | Built BullMQ consumer when Redis is configured |
 
 Use `pnpm nx serve web-gateway` to preview the deployment routes on one port. Rebuild a static app to refresh its output in that preview. Use `pnpm nx serve <project>` to run a single app. The standalone marketing site’s links to docs and gameplay resolve through the gateway.
 
-Use `pnpm ports` to list the development and gateway-based Playwright ports. Pass a name such as `pnpm ports gateway` to print one port. Set `DEV_PORT_BASE` to allocate consecutive ports for docs, Lantern Harbor, site, gateway, site E2E, and gateway E2E, in that order. The VS Code browser launch configurations use the default ports.
+Use `pnpm ports` to list development, Redis, and gateway-based Playwright ports. Pass a name such as `pnpm ports gateway` to print one port. Set `DEV_PORT_BASE` to allocate a separate consecutive range in the order printed by `pnpm ports`. The VS Code browser launch configurations use the default ports.
 
 Use Nx to run the same project checks as CI.
 
@@ -23,6 +25,32 @@ pnpm nx run-many -t e2e
 ```
 
 The Playwright projects build their dependencies first. Docs and Lantern Harbor run standalone previews on loopback ports 14321 and 15173. The site and gateway suites boot the compiled gateway on separate loopback ports, 14322 and 13000 by default. They use `/usr/bin/chromium` locally. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use another Chromium binary.
+
+## Redis
+
+For the optional queue and Pub/Sub, start only Redis with rootless Podman Compose. Set `DEV_PORT_BASE` to an unused range for each checkout that runs concurrently. Use a unique Compose project name per checkout so each gets a separate network and volume.
+
+```sh
+export REDIS_HOST_PORT="$(pnpm --silent ports redis)"
+podman compose -p pixora-my-checkout-dev -f compose.yaml -f compose.dev.yaml up -d --wait
+export REDIS_URL="redis://127.0.0.1:${REDIS_HOST_PORT}"
+pnpm dev
+```
+
+Stop the development stack with `podman compose -p pixora-my-checkout-dev -f compose.yaml -f compose.dev.yaml down`. The pinned Redis image is `docker.io/library/redis:7-alpine` and must be available locally. For integration tests, use a separate project and port. The subshell below tears down the test stack and its volume even if a test fails.
+
+```sh
+(
+  export REDIS_TEST_HOST_PORT="$(pnpm --silent ports redis-test)"
+  compose_test() {
+    podman compose -p pixora-my-checkout-test -f compose.yaml -f compose.test.yaml "$@"
+  }
+  trap 'compose_test down -v' EXIT
+  compose_test up -d --wait &&
+    REDIS_URL="redis://127.0.0.1:${REDIS_TEST_HOST_PORT}" \
+      pnpm nx run-many -t test-redis -p web-realtime worker --skip-nx-cache
+)
+```
 
 ## Project generators
 
@@ -39,6 +67,15 @@ pnpm nx g @nx/node:application apps/web/gateway --name=web-gateway \
   --bundler=rolldown --framework=express --unitTestRunner=vitest --e2eTestRunner=none \
   --linter=eslint --tags=scope:web-backend,type:app --useProjectJson \
   --skipPackageJson --skipFormat --no-interactive
+pnpm nx g @nx/js:library libs/shared/protocol --name=shared-protocol \
+  --importPath=@pixora/shared-protocol --bundler=none --unitTestRunner=vitest --linter=eslint \
+  --tags=scope:shared,type:util --useProjectJson --skipPackageJson --skipFormat --no-interactive
+pnpm nx g @nx/node:application apps/web/realtime --name=web-realtime \
+  --bundler=rolldown --unitTestRunner=vitest --linter=eslint --tags=scope:web-backend,type:app \
+  --useProjectJson --skipPackageJson --skipFormat --no-interactive
+pnpm nx g @nx/node:application apps/worker --name=worker \
+  --bundler=rolldown --unitTestRunner=vitest --linter=eslint --tags=type:app \
+  --useProjectJson --skipPackageJson --skipFormat --no-interactive
 pnpm nx g @nx/playwright:configuration --project=web-gateway-e2e --directory=src \
   --linter=eslint --skipInstall --skipPackageJson --skipFormat --no-interactive
 pnpm nx g @nx/playwright:configuration --project=web-site-e2e --directory=src \

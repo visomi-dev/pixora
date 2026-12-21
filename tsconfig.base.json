@@ -19,7 +19,8 @@
     "noPropertyAccessFromIndexSignature": true,
     "paths": {
       "pixora": ["./libs/core/src/index.ts"],
-      "pixora/3d": ["./libs/core/src/3d.ts"]
+      "pixora/3d": ["./libs/core/src/3d.ts"],
+      "@pixora/shared-protocol": ["./libs/shared/protocol/src/index.ts"]
     }
   },
   "exclude": ["node_modules", "tmp"]

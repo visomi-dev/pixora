@@ -5,8 +5,8 @@ import { resolvePorts } from './ports.mjs';
 const [service, command, ...args] = process.argv.slice(2);
 const ports = resolvePorts();
 
-if (!(service === 'site' || service === 'gateway') || !command) {
-  throw new Error('Usage: node tools/development/serve.mjs <site|gateway> <command> [args]');
+if (!['site', 'gateway', 'realtime'].includes(service) || !command) {
+  throw new Error('Usage: node tools/development/serve.mjs <site|gateway|realtime> <command> [args]');
 }
 
 const host = process.env.HOST || '127.0.0.1';
@@ -20,9 +20,10 @@ if (service === 'site') {
   args.push('--host', host, '--port', String(port));
 }
 
+const realtimeOrigin = process.env.REALTIME_ORIGIN ?? `http://127.0.0.1:${ports.realtime}`;
 const child = spawn(command, args, {
   stdio: 'inherit',
-  env: { ...process.env, HOST: host, PORT: String(port) },
+  env: { ...process.env, REALTIME_ORIGIN: realtimeOrigin, HOST: host, PORT: String(port) },
 });
 const interrupt = () => child.kill('SIGINT');
 const terminate = () => child.kill('SIGTERM');
