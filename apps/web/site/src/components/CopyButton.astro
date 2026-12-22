@@ -1,0 +1,12 @@
+---
+import type { LandingCopy } from '../landing-copy';
+
+type Props = { copy: LandingCopy; target: string; fallback: string };
+const { copy, target, fallback } = Astro.props;
+---
+
+<button type="button" class="cp" data-copy={target} data-copied={copy.copied} data-fallback={fallback} hidden>
+  {copy.copy}
+</button>
+
+<span class="copy-status" role="status"></span>

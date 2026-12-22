@@ -7,13 +7,13 @@ const locale = isLocale(prefix) ? prefix : 'en';
 const copy = messages[locale].notFound;
 ---
 
-<Site locale={locale} title={copy.title} description={copy.description} notFound>
-  <div class="shell py-16 md:py-24">
-    <h1 class="text-4xl">{copy.heading}</h1>
+<Site locale={locale} title={copy.title} description={copy.description}>
+  <div class="wrap band not-found">
+    <h1>{copy.heading}</h1>
 
-    <p class="mt-4 text-lg text-muted">{copy.detail}</p>
+    <p>{copy.detail}</p>
 
-    <a class="action action-primary mt-6" href={`/${locale}/`}>
+    <a class="btn" href={`/${locale}/`}>
       {copy.back}
     </a>
   </div>

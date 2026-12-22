@@ -4,19 +4,19 @@
   "projectType": "application",
   "sourceRoot": "apps/web/site/src",
   "tags": ["scope:web-frontend", "type:app"],
-  "implicitDependencies": ["web-lantern-harbor"],
   "targets": {
     "build": {
       "executor": "nx:run-commands",
       "cache": true,
-      "inputs": ["production", "webStyles"],
+      "inputs": ["production", "^production"],
       "outputs": ["{workspaceRoot}/dist/apps/web/site"],
       "options": {
         "command": "astro build --root apps/web/site",
         "env": {
           "ASTRO_TELEMETRY_DISABLED": "1"
         }
-      }
+      },
+      "dependsOn": ["typecheck"]
     },
     "prune-lockfile": {
       "dependsOn": ["build"],
@@ -98,7 +98,7 @@
       },
       "inputs": [
         "default",
-        "webStyles",
+        "^production",
         {
           "externalDependencies": ["typescript", "astro", "@astrojs/check"]
         }
@@ -110,8 +110,7 @@
       "{projectRoot}/**/*",
       "sharedGlobals",
       "{workspaceRoot}/tools/development/ports.mjs",
-      "{workspaceRoot}/tools/development/serve.mjs",
-      "{workspaceRoot}/apps/web/lantern-harbor/src/art/harbor.png"
+      "{workspaceRoot}/tools/development/serve.mjs"
     ]
   }
 }

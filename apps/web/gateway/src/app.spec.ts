@@ -107,8 +107,8 @@ describe('Pixora gateway', () => {
   });
 
   it.each([
-    ['/en/', 'Build web games with PixiJS'],
-    ['/es/', 'Crea juegos web con PixiJS'],
+    ['/en/', 'Draw with PixiJS. Build the game with Pixora.'],
+    ['/es/', 'Dibuja con PixiJS. Arma el juego con Pixora.'],
     ['/docs/', 'Pixora'],
     ['/play/', 'Loading harbor'],
   ])('serves %s as revalidatable HTML', async (route, heading) => {

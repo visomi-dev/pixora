@@ -6,7 +6,7 @@ Run `pnpm dev` from the workspace root and open <http://127.0.0.1:3000/>. The ga
 
 The proxy shows a loading page while Nx builds the apps and the gateway starts. Edits to the gateway, site, docs, game, realtime, worker, shared libraries, and root build inputs trigger a rebuild and restart. Open pages refresh when `/healthz` reports that the new gateway is ready. Build errors appear in the terminal, and the next source edit retries the build. Press Ctrl+C to stop the proxy, child processes, and its Redis Compose project.
 
-Use `pnpm nx serve <project>` to serve an individual app. The default ports are 4322 for the Astro site, 4321 for the docs, 5173 for Lantern Harbor, and 3001 for standalone Socket.IO. The standalone marketing site's links to docs and gameplay resolve through the gateway. `pnpm nx serve web-gateway` also uses port 3000 and serves the compiled apps. Rebuild changed dependencies and restart that preview to pick up their output.
+Use `pnpm nx serve <project>` to serve an individual app. The default ports are 4322 for the Astro site, 4321 for the docs, 5173 for Lantern Harbor, and 3001 for standalone Socket.IO. The bilingual marketing home renders a playable Pixora harbor and a signal-controlled lantern. Its docs and game links resolve through the gateway. `pnpm nx serve web-gateway` also uses port 3000 and serves the compiled apps. Rebuild changed dependencies and restart that preview to pick up their output.
 
 Use `pnpm ports` to list development, Redis, and gateway-based Playwright ports. Pass a name such as `pnpm ports gateway` to print one port. Set `DEV_PORT_BASE` to allocate a separate consecutive range in the order printed by `pnpm ports`. The VS Code browser launch configurations use the default ports.
 

@@ -1,0 +1,43 @@
+---
+import type { LandingCopy } from '../landing-copy';
+import functional from '../samples/lantern-functional.ts?raw';
+import classBased from '../samples/lantern-class.ts?raw';
+
+type Props = { copy: LandingCopy };
+const { copy } = Astro.props;
+const token =
+  /(\b(?:const|return|class|extends|readonly|override|void|this)\b)|(\b(?:defineObject|input|onInit|add|drawLantern|draw)\b)|(\b0x[\da-f]+\b)|\b(Lantern|GraphicsObject|ContainerObject)\b/g;
+const examples = [
+  { title: copy.fn, source: functional.slice(functional.indexOf('const Lantern')) },
+  { title: copy.cl, source: classBased.slice(classBased.indexOf('class Lantern')) },
+].map(({ title, source }) => {
+  let index = 0;
+  const parts = [...source.trimEnd().matchAll(token)].flatMap((match) => {
+    const before = source.slice(index, match.index);
+    index = match.index + match[0].length;
+    return [{ text: before }, { text: match[0], color: match[1] ? 'k' : match[2] ? 'f' : match[3] ? 'n' : 'p' }];
+  });
+  return { title, parts: [...parts, { text: source.trimEnd().slice(index) }] };
+});
+---
+
+<section class="band sty">
+  <div class="wrap">
+    <h2>{copy.styH}</h2>
+
+    <p>{copy.styP}</p>
+
+    <div class="two">
+      {examples.map(({ title, parts }) => (
+        <figure>
+          <figcaption>{title}</figcaption>
+
+          <pre
+            tabindex="0"
+            aria-label={title}
+          ><code>{parts.map(({ text, color }) => color ? <span class={color}>{text}</span> : text)}</code></pre>
+        </figure>
+      ))}
+    </div>
+  </div>
+</section>

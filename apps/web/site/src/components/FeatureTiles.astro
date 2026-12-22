@@ -1,0 +1,42 @@
+---
+import type { LandingCopy } from '../landing-copy';
+import TileArt from './TileArt.astro';
+
+type Props = { copy: LandingCopy };
+const { copy } = Astro.props;
+const slugs = [
+  'scenes-and-overlays',
+  'input-and-events',
+  'layout',
+  'assets-and-tweens',
+  'server-backed-games',
+  'optional-3d',
+];
+---
+
+<section class="band box">
+  <div class="wrap">
+    <h2>{copy.boxH}</h2>
+
+    <div class="grid">
+      {copy.tiles.map(([title, description, badge], index) => (
+        <a class="tile" href={`/docs/guides/${slugs[index]}/`}>
+          <TileArt index={index} />
+
+          <h3>
+            {title}
+
+            {badge && (
+              <>
+                {' '}
+                <em>{badge}</em>
+              </>
+            )}
+          </h3>
+
+          <p>{description}</p>
+        </a>
+      ))}
+    </div>
+  </div>
+</section>

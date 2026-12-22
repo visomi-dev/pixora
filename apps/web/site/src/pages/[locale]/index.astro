@@ -1,112 +1,31 @@
 ---
-import harbor from '../../../../lantern-harbor/src/art/harbor.png?url';
-
-import { isLocale, messages } from '../../i18n';
+import CodeStyles from '../../components/CodeStyles.astro';
+import FeatureTiles from '../../components/FeatureTiles.astro';
+import GettingStarted from '../../components/GettingStarted.astro';
+import HarborHero from '../../components/HarborHero.astro';
+import SignalDemo from '../../components/SignalDemo.astro';
+import { isLocale } from '../../i18n';
+import { landing, metadata } from '../../landing-copy';
 import Site from '../../layouts/site.astro';
 
 const { locale } = Astro.params;
-
-if (!isLocale(locale)) {
-  return new Response(null, { status: 404 });
-}
-
-const copy = messages[locale].home;
+if (!isLocale(locale)) return Astro.rewrite('/404');
+const copy = landing[locale];
+const spanish = locale === 'es';
 ---
 
-<Site locale={locale} title={copy.title} description={copy.description}>
-  <section class="shell grid items-center gap-10 py-12 md:grid-cols-[1.08fr_1fr] md:py-20">
-    <div>
-      <h1 class="max-w-xl text-4xl leading-[1.08] sm:text-5xl lg:text-6xl">{copy.heading}</h1>
+<Site locale={locale} {...metadata[locale]}>
+  <HarborHero copy={copy} locale={locale} />
 
-      <p class="mt-5 max-w-lg text-lg leading-8 text-muted">{copy.intro}</p>
+  <SignalDemo copy={copy} spanish={spanish} />
 
-      <div class="mt-7 flex flex-wrap gap-3">
-        <a class="action action-primary" href="/docs/guides/first-game/">
-          {copy.firstGame}
-        </a>
+  <CodeStyles copy={copy} />
 
-        <a class="action" href="/play/">
-          {copy.playHarbor}
-        </a>
-      </div>
+  <FeatureTiles copy={copy} />
 
-      <div class="mt-8 max-w-lg rounded-xl border border-line bg-panel px-5 py-4">
-        <h2 class="text-sm">{copy.install}</h2>
-
-        <pre class="mt-2 overflow-x-auto text-sm leading-6"><code>pnpm add pixora pixi.js</code></pre>
-
-        <p class="mt-3 text-sm text-muted">
-          <Fragment>{`${copy.alpha} `}</Fragment>
-
-          <code>next</code>
-
-          <Fragment>{copy.alphaEnd}</Fragment>
-        </p>
-
-        <pre class="mt-1 overflow-x-auto text-sm leading-6"><code>pnpm add pixora@next pixi.js</code></pre>
-      </div>
-    </div>
-
-    <figure class="overflow-hidden rounded-2xl border border-line bg-panel">
-      <img class="aspect-[4/3] w-full bg-[#091b31] object-cover" src={harbor} alt={copy.harborAlt} />
-
-      <figcaption class="px-5 py-4">
-        <a class="text-link font-heading text-lg font-bold" href="/play/">
-          Lantern Harbor
-        </a>
-
-        <p class="mt-1 text-sm leading-6 text-muted">{copy.harborDescription}</p>
-      </figcaption>
-    </figure>
-  </section>
-
-  <section class="border-t border-line bg-panel" aria-labelledby="features">
-    <div class="shell py-12 md:py-16">
-      <h2 id="features" class="text-3xl">
-        {copy.features}
-      </h2>
-
-      <div class="mt-7 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        <section>
-          <h3 class="text-lg">{copy.signals}</h3>
-
-          <p class="mt-2 text-sm leading-6 text-muted">{copy.signalsDescription}</p>
-        </section>
-
-        <section>
-          <h3 class="text-lg">{copy.layout}</h3>
-
-          <p class="mt-2 text-sm leading-6 text-muted">{copy.layoutDescription}</p>
-        </section>
-
-        <section>
-          <h3 class="text-lg">{copy.optional3d}</h3>
-
-          <p class="mt-2 text-sm leading-6 text-muted">
-            {copy.modelIntro} <code>pixora/3d</code> {copy.modelEnd}
-          </p>
-        </section>
-
-        <section>
-          <h3 class="text-lg">{copy.agentDocs}</h3>
-
-          <p class="mt-2 text-sm leading-6 text-muted">
-            <Fragment>{`${copy.guideIntro} `}</Fragment>
-
-            <a class="text-link" href="/docs/">
-              {copy.guideLink}
-            </a>
-
-            <Fragment>{`${copy.guideMiddle} `}</Fragment>
-
-            <a class="text-link" href="/docs/llms.txt">
-              {copy.indexLink}
-            </a>
-
-            <Fragment>.</Fragment>
-          </p>
-        </section>
-      </div>
-    </div>
-  </section>
+  <GettingStarted copy={copy} spanish={spanish} />
 </Site>
+
+<script>
+  import '../../landing-client';
+</script>

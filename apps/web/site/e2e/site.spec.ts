@@ -1,96 +1,392 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type CDPSession } from '@playwright/test';
 
-test('shows the install commands and links to the docs and game', async ({ page }) => {
-  await page.goto('/en/');
+const locales = {
+  es: {
+    heading: 'Dibuja con PixiJS. Arma el juego con Pixora.',
+    title: 'Pixora · Framework de TypeScript para juegos con PixiJS',
+    language: 'Español',
+    alternate: 'English',
+    alternateLocale: 'en',
+    guide: 'Crea tu primer juego',
+    play: 'Juega Lantern Harbor',
+  },
+  en: {
+    heading: 'Draw with PixiJS. Build the game with Pixora.',
+    title: 'Pixora · TypeScript framework for PixiJS games',
+    language: 'English',
+    alternate: 'Español',
+    alternateLocale: 'es',
+    guide: 'Build your first game',
+    play: 'Play Lantern Harbor',
+  },
+};
 
-  await expect(page.getByRole('heading', { name: 'Build web games with PixiJS' })).toBeVisible();
+test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 });
 
-  await expect(page.getByText('pnpm add pixora pixi.js', { exact: true })).toBeVisible();
+for (const locale of ['es', 'en'] as const) {
+  test(`renders Puerto and its metadata at 360 px in ${locale}`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
 
-  await expect(page.getByText('pnpm add pixora@next pixi.js', { exact: true })).toBeVisible();
+    const errors: string[] = [];
+    const external: string[] = [];
 
-  await expect(page.getByRole('link', { name: 'Play Lantern Harbor' })).toHaveAttribute('href', '/play/');
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('console', (message) => {
+      if (message.type() === 'error') {
+        errors.push(message.text());
+      }
+    });
+    page.on('request', (request) => {
+      if (new URL(request.url()).origin !== baseURL) {
+        external.push(request.url());
+      }
+    });
 
-  const harbor = page.getByRole('img', { name: 'A lighthouse overlooking a moonlit harbor' });
+    await page.addInitScript(() => {
+      document.addEventListener('securitypolicyviolation', (event) => {
+        document.documentElement.dataset['cspViolation'] = event.violatedDirective;
+      });
+    });
 
-  await expect(harbor).toBeVisible();
+    const copy = locales[locale];
 
-  await expect(harbor).toHaveJSProperty('complete', true);
+    await page.goto(`/${locale}/?from=example`);
 
-  await expect(harbor).not.toHaveJSProperty('naturalWidth', 0);
+    await expect(page.getByRole('heading', { name: copy.heading, level: 1 })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Build your first game' }).click();
+    await expect(page.getByRole('link', { name: copy.guide }).first()).toHaveAttribute(
+      'href',
+      '/docs/guides/first-game/',
+    );
 
-  await expect(page).toHaveURL(/\/docs\/guides\/first-game\/$/);
+    await expect(page.getByRole('link', { name: copy.play }).first()).toHaveAttribute('href', '/play/');
 
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'llms.txt' })).toHaveAttribute('href', '/docs/llms.txt');
+
+    await expect(page.getByText('pnpm nx serve web-lantern-harbor', { exact: false })).toBeVisible();
+
+    await expect(page.getByText(/pnpm add pixora|npm install pixora/)).toHaveCount(0);
+
+    await expect(page).toHaveTitle(copy.title);
+
+    await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', `https://pixora.visomi.dev/${locale}/`);
+
+    await expect(page.locator('link[hreflang=x-default]')).toHaveAttribute('href', 'https://pixora.visomi.dev/en/');
+
+    const socialImage = `https://pixora.visomi.dev/art/social-${locale}.jpg`;
+
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', socialImage);
+
+    await expect(page.locator('meta[property="og:image:type"]')).toHaveAttribute('content', 'image/jpeg');
+
+    await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute('content', socialImage);
+
+    const socialResponse = await page.request.get(`/art/social-${locale}.jpg`);
+
+    expect(socialResponse.ok()).toBe(true);
+    expect(socialResponse.headers()['content-type']).toBe('image/jpeg');
+
+    await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image');
+
+    const description = await page.locator('meta[name=description]').getAttribute('content');
+
+    expect(description?.length).toBeLessThan(160);
+
+    const harbor = page.locator('[data-scene=harbor]');
+    const stage = page.locator('[data-scene=signals]');
+
+    await expect(harbor).toHaveAttribute('data-ready', '');
+
+    await expect(page.locator('.hud')).toBeInViewport({ ratio: 1 });
+
+    await stage.scrollIntoViewIfNeeded();
+
+    await expect(stage).toHaveAttribute('data-ready', '');
+
+    await expect(harbor).toHaveAttribute('data-running', 'false');
+
+    await expect(page.locator('html')).not.toHaveAttribute('data-csp-violation', /.+/);
+
+    await page.evaluate(() => document.fonts.ready);
+
+    const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+
+    expect(scrollWidth).toBe(360);
+    const undersized = await page.locator('a, button, input[type=range], summary').evaluateAll((controls) =>
+      controls.flatMap((element) => {
+        const bounds = element.getBoundingClientRect();
+
+        return bounds.width && bounds.height && (bounds.width < 44 || bounds.height < 44)
+          ? [element.textContent?.trim() || element.getAttribute('aria-label')]
+          : [];
+      }),
+    );
+
+    expect(undersized).toEqual([]);
+    expect(errors).toEqual([]);
+    expect(external).toEqual([]);
+
+    await expect(page.getByRole('link', { name: copy.language })).toHaveAttribute('aria-current', 'page');
+
+    await page.getByRole('link', { name: copy.alternate }).click();
+
+    await expect(page).toHaveURL(`/${copy.alternateLocale}/?from=example`);
+  });
+}
+
+for (const locale of ['es', 'en'] as const) {
+  test(`keeps header spacing and touch targets on narrow phones in ${locale}`, async ({ page }) => {
+    await page.goto(`/${locale}/`);
+
+    await page.evaluate(() => document.fonts.ready);
+
+    for (const viewportWidth of [360, 390]) {
+      await page.setViewportSize({ width: viewportWidth, height: 844 });
+
+      const targets = await page.locator('header a:visible').evaluateAll((links) =>
+        links.map((link) => {
+          const { top, width, height, left, right } = link.getBoundingClientRect();
+
+          return { top, width, height, left, right };
+        }),
+      );
+
+      expect(targets).toHaveLength(5);
+      expect(targets[1].left - targets[0].right).toBeGreaterThanOrEqual(10);
+
+      for (const [index, target] of targets.entries()) {
+        expect(target.width).toBeGreaterThanOrEqual(44);
+        expect(target.height).toBeGreaterThanOrEqual(44);
+        expect(target.top).toBe(targets[0].top);
+        expect(target.left).toBeGreaterThanOrEqual(targets[index - 1]?.right ?? 0);
+        expect(target.right).toBeLessThanOrEqual(viewportWidth);
+      }
+    }
+  });
+}
+
+test('starts with antialiasing at DPR 2 and downshifts after sustained slow frames', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+
+  await page.goto('/es/');
+
+  const harbor = page.locator('[data-scene=harbor]');
+  const canvas = harbor.locator('canvas');
+
+  await expect(harbor).toHaveAttribute('data-ready', '');
+
+  await expect(canvas).toHaveJSProperty('width', 780);
+
+  const antialias = await canvas.evaluate((element: HTMLCanvasElement) => {
+    const context = element.getContext('webgl2') ?? element.getContext('webgl');
+
+    return context?.getContextAttributes()?.antialias;
+  });
+
+  expect(antialias).toBe(true);
+
+  await page.evaluate(() => {
+    window.requestAnimationFrame = (callback) => window.setTimeout(() => callback(performance.now()), 40);
+    window.cancelAnimationFrame = window.clearTimeout;
+  });
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+  await expect(harbor).toHaveAttribute('data-running', 'true');
+
+  await expect(canvas).toHaveJSProperty('width', 585, { timeout: 10_000 });
+
+  await page.setViewportSize({ width: 400, height: 844 });
+
+  await expect(canvas).toHaveJSProperty('width', 600);
 });
 
-test('redirects to English regardless of the browser language', async ({ request, page }) => {
+async function swipe(cdp: CDPSession, points: { x: number; y: number }[]) {
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [points[0]] });
+
+  for (const point of points.slice(1)) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point] });
+  }
+
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
+test('touch steers and fires, while vertical swipes over the canvas scroll without firing', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/es/');
+
+  const harbor = page.locator('[data-scene=harbor]');
+
+  await expect(harbor).toHaveAttribute('data-running', 'true');
+
+  const canvas = harbor.locator('canvas');
+
+  await expect(canvas).toHaveCSS('touch-action', 'pan-y');
+
+  const cdp = await context.newCDPSession(page);
+
+  await swipe(cdp, [
+    { x: 80, y: 687 },
+    { x: 140, y: 687 },
+    { x: 210, y: 687 },
+    { x: 260, y: 687 },
+  ]);
+
+  await expect(harbor).toHaveAttribute('data-ship-x', '260');
+
+  await expect(harbor).toHaveAttribute('data-shots', '0');
+
+  await page.touchscreen.tap(205, 675);
+
+  await expect(harbor).toHaveAttribute('data-shots', '1');
+
+  await swipe(cdp, [
+    { x: 205, y: 724 },
+    { x: 206, y: 682 },
+    { x: 206, y: 612 },
+    { x: 206, y: 515 },
+  ]);
+
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(50);
+
+  await expect(harbor).toHaveAttribute('data-shots', '1');
+
+  await expect(page.locator('#score')).toHaveText(/^score\.value = \d+$/);
+});
+
+test('idle play hits a lantern and updates the score signal', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+
+  await page.goto('/es/');
+
+  await expect(page.locator('#score')).toHaveText(/^score\.value = [1-9]\d*$/, { timeout: 15_000 });
+});
+
+test('reduced motion freezes the signal scene and controls redraw on demand', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+
+  await page.goto('/en/');
+
+  const harbor = page.locator('[data-scene=harbor]');
+
+  await expect(harbor).toHaveAttribute('data-running', 'false');
+
+  const stage = page.locator('[data-scene=signals]');
+
+  await stage.scrollIntoViewIfNeeded();
+
+  await expect(stage).toHaveAttribute('data-running', 'false');
+
+  const before = await stage.screenshot();
+
+  const still = await stage.screenshot();
+
+  expect(still).toEqual(before);
+
+  await page.locator('#range-x').press('ArrowRight');
+
+  await page.locator('#range-scale').press('ArrowRight');
+
+  await page.locator('#range-rotation').press('ArrowRight');
+
+  await page.getByRole('button', { name: 'Pink' }).click();
+
+  await expect(page.locator('#value-x')).toHaveText('161');
+
+  await expect(page.locator('#value-scale')).toHaveText('1.5');
+
+  await expect(page.locator('#value-rotation')).toHaveText('0.01');
+
+  await expect(page.locator('#value-glow')).toHaveText('Pink');
+
+  await expect(page.getByRole('button', { name: 'Pink' })).toHaveAttribute('aria-pressed', 'true');
+
+  await stage.scrollIntoViewIfNeeded();
+
+  const changed = await stage.screenshot();
+
+  expect(changed).not.toEqual(before);
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+  await expect(stage).toHaveAttribute('data-running', 'true');
+});
+
+test('copies the localized agent prompt', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+
+  await page.goto('/es/');
+
+  await page.getByRole('button', { name: 'Copiar' }).first().click();
+
+  await expect(page.getByRole('status').filter({ hasText: 'Copiado' })).toBeVisible();
+
+  const prompt = await page.locator('#prompt').textContent();
+
+  const clipboard = await page.evaluate(() => navigator.clipboard.readText());
+
+  expect(clipboard).toBe(prompt);
+});
+
+test('keeps the artwork and static signal values when WebGL is disabled', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, options?: unknown) {
+      return type.startsWith('webgl') ? null : Reflect.apply(original, this, [type, options]);
+    } as typeof original;
+  });
+
+  await page.goto('/es/');
+
+  const hero = page.locator('.hero');
+
+  await expect(hero.locator('img')).toHaveJSProperty('complete', true);
+
+  await expect(hero.locator('img')).not.toHaveJSProperty('naturalWidth', 0);
+
+  await expect(hero.locator('.hud')).toBeHidden();
+
+  await expect(hero.locator('canvas')).toHaveCount(0);
+
+  await expect(page.locator('.static-signal-values')).toBeVisible();
+});
+
+test('serves the copy, artwork, links and FAQ without JavaScript', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
+
+  try {
+    const page = await context.newPage();
+
+    await page.goto('/en/');
+
+    await expect(page.getByRole('heading', { name: locales.en.heading })).toBeVisible();
+
+    await expect(page.locator('.hero img')).not.toHaveJSProperty('naturalWidth', 0);
+
+    await expect(page.locator('.cp').first()).toBeHidden();
+
+    await expect(page.locator('.hud')).toBeHidden();
+
+    await page.getByText('Does it include physics?', { exact: true }).click();
+
+    await expect(page.getByText(/No\. Pixora organizes the game/)).toBeVisible();
+
+    await page.getByRole('link', { name: 'Español' }).click();
+
+    await expect(page).toHaveURL('/es/');
+  } finally {
+    await context.close();
+  }
+});
+
+test('redirects to English and serves localized 404 pages through the gateway', async ({ request, page }) => {
   const root = await request.get('/', { headers: { 'Accept-Language': 'es' }, maxRedirects: 0 });
 
   expect(root.status()).toBe(302);
   expect(root.headers()['location']).toBe('/en/');
-
-  await page.goto('/');
-
-  await expect(page).toHaveURL('/en/');
-});
-
-test('switches the page between English and Spanish with alternate links and no CSP violations', async ({ page }) => {
-  const violations: string[] = [];
-
-  page.on('console', (message) => {
-    if (/content security policy/i.test(message.text())) {
-      violations.push(message.text());
-    }
-  });
-
-  await page.addInitScript(() => {
-    document.addEventListener('securitypolicyviolation', (event) => {
-      document.documentElement.dataset['cspViolation'] = event.violatedDirective;
-    });
-  });
-
-  await page.goto('/en/?from=example');
-
-  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-
-  await expect(page.getByRole('heading', { name: 'Build web games with PixiJS' })).toBeVisible();
-
-  await expect(page.locator('head link[hreflang="es"]')).toHaveAttribute('href', 'https://pixora.visomi.dev/es/');
-
-  await expect(page.locator('head link[hreflang="x-default"]')).toHaveAttribute(
-    'href',
-    'https://pixora.visomi.dev/en/',
-  );
-
-  await expect(page.locator('html')).not.toHaveAttribute('data-csp-violation', /.+/);
-
-  await page.getByRole('link', { name: 'Español' }).click();
-
-  await expect(page).toHaveURL('/es/?from=example');
-
-  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
-
-  await expect(page.getByRole('heading', { name: 'Crea juegos web con PixiJS' })).toBeVisible();
-
-  await expect(page.getByText(/elige la etiqueta next\./)).toBeVisible();
-
-  await expect(page.locator('head link[hreflang="en"]')).toHaveAttribute('href', 'https://pixora.visomi.dev/en/');
-
-  await expect(page.getByRole('link', { name: 'Español' })).toHaveAttribute('aria-current', 'page');
-
-  await expect(page.locator('html')).not.toHaveAttribute('data-csp-violation', /.+/);
-
-  await page.getByRole('link', { name: 'English' }).click();
-
-  await expect(page).toHaveURL('/en/?from=example');
-
-  expect(violations).toEqual([]);
-});
-
-test('switches the language of a missing page without changing its path', async ({ page }) => {
   const missing = await page.goto('/es/missing/nested/');
 
   expect(missing?.status()).toBe(404);
@@ -104,7 +400,7 @@ test('switches the language of a missing page without changing its path', async 
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
 });
 
-test('serves the docs and the game through the gateway', async ({ page }) => {
+test('serves the docs and game through the gateway', async ({ page }) => {
   await page.goto('/docs/');
 
   await expect(page.getByRole('heading', { name: 'Build games with Pixora' })).toBeVisible();

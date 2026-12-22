@@ -2,10 +2,15 @@
   "extends": ["astro/tsconfigs/strict", "../../../tsconfig.base.json"],
   "compilerOptions": {
     "noEmit": false,
-    "lib": ["es2022", "dom"],
+    "lib": ["es2022", "dom", "dom.iterable"],
     "outDir": "../../../dist/out-tsc/web-site/app",
     "types": ["astro/client", "node"]
   },
   "include": [".astro/types.d.ts", "src/**/*"],
-  "exclude": ["dist"]
+  "exclude": ["dist"],
+  "references": [
+    {
+      "path": "../../../libs/core/tsconfig.lib.json"
+    }
+  ]
 }

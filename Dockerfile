@@ -64,6 +64,7 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/gateway/package.json ./apps/web/gateway/
 COPY apps/web/site/package.json ./apps/web/site/
+COPY libs/core/package.json ./libs/core/
 COPY apps/web/realtime/package.json ./apps/web/realtime/
 COPY apps/jobs/worker/package.json ./apps/jobs/worker/
 COPY libs/shared/protocol/package.json ./libs/shared/protocol/
