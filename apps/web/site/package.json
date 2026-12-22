@@ -1,6 +1,7 @@
 {
   "name": "@pixora/web-site",
   "private": true,
+  "type": "module",
   "dependencies": {
     "@astrojs/node": "11.2.1",
     "astro": "7.5.2"

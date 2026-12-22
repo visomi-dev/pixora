@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@opentelemetry/api": "1.10.0",
+    "@pixora/shared-observability": "workspace:*",
     "@pixora/shared-protocol": "workspace:*",
     "bullmq": "6.9.0",
     "ioredis": "6.2.0",
@@ -12,6 +14,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@opentelemetry/sdk-trace": "3.0.0",
     "socket.io-client": "4.8.4"
   }
 }

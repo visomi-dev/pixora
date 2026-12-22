@@ -19,6 +19,7 @@ const projectRoots = [
   'apps/web/realtime',
   'apps/worker',
   'libs/core',
+  'libs/shared/observability',
   'libs/shared/protocol',
 ];
 const rootInputs = new Set([

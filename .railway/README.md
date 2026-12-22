@@ -4,6 +4,8 @@ Michael manages the Railway deployment. The [Railway project configuration](rail
 
 The gateway and worker images are built from the root Dockerfile with their respective `APP_NAME` values. Redis supplies the gateway's `REALTIME_REDIS_URL` and the worker's `REDIS_URL`.
 
+Private Jaeger receives gateway and worker traces over OTLP HTTP/protobuf and stores them for 48 hours on the `jaeger-data` volume. Before applying the configuration, Michael must provision the `jaeger` service and set two matching secret variables on it. `JAEGER_HTPASSWD` contains a bcrypt htpasswd entry for the ingest account. `OTLP_AUTH_HEADER` contains `authorization=Basic%20<base64-user-colon-password>` for that account. The configuration preserves both secrets and references the header from the gateway and worker.
+
 ## Deploying configuration changes
 
 The Railway TypeScript SDK is a workspace dev dependency. From the repository root, run `pnpm install --frozen-lockfile` and `pnpm nx run web-gateway:deployment-check` to validate the configuration locally.

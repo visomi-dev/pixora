@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { Server as HttpServer } from 'node:http';
 
+import { SpanKind } from '@opentelemetry/api';
+import { type Tracing, traceSync } from '@pixora/shared-observability';
 import {
   type ClosedMatch,
   joinSchema,
@@ -12,7 +14,7 @@ import {
   tickMs,
 } from '@pixora/shared-protocol';
 import type { Logger } from 'pino';
-import { Server } from 'socket.io';
+import { Server, type Socket } from 'socket.io';
 
 import { createRedisTransport } from './redis';
 import { Room } from './room';
@@ -22,10 +24,10 @@ export type WorldTransport = {
   closeMatch: (match: ClosedMatch) => Promise<unknown>;
 };
 
-type RealtimeOptions = { logger: Logger } & ({ redisUrl?: string } | { transport: WorldTransport });
+type RealtimeOptions = { logger: Logger; tracing?: Tracing } & ({ redisUrl?: string } | { transport: WorldTransport });
 
 export function attachRealtimeServer(server: HttpServer, options: RealtimeOptions) {
-  const { logger } = options;
+  const { logger, tracing } = options;
   const redisUrl = 'redisUrl' in options ? options.redisUrl : undefined;
   const redis = redisUrl === undefined ? undefined : createRedisTransport(redisUrlSchema.parse(redisUrl), logger);
   const transport = 'transport' in options ? options.transport : redis;
@@ -41,7 +43,9 @@ export function attachRealtimeServer(server: HttpServer, options: RealtimeOption
     }
   }, tickMs);
 
-  io.on('connection', (socket) => {
+  io.on('connection', (socket) => traceSync(tracing, 'socket.io connect', SpanKind.SERVER, () => connect(socket)));
+
+  function connect(socket: Socket) {
     let room: Room | undefined;
     let budget = 30;
     let windowStart = performance.now();
@@ -83,7 +87,7 @@ export function attachRealtimeServer(server: HttpServer, options: RealtimeOption
       room = undefined;
     }
 
-    socket.on('join', (payload: unknown) => {
+    function joinRoom(payload: unknown) {
       const join = joinSchema.safeParse(payload);
 
       if (!join.success || room) {
@@ -100,7 +104,11 @@ export function attachRealtimeServer(server: HttpServer, options: RealtimeOption
       room = nextRoom;
       rooms.set(roomId, nextRoom);
       void socket.join(`world:${roomId}`);
-    });
+    }
+
+    socket.on('join', (payload: unknown) =>
+      traceSync(tracing, 'socket.io join', SpanKind.SERVER, () => joinRoom(payload)),
+    );
     socket.on('move', (payload: unknown) => {
       const move = moveSchema.safeParse(payload);
 
@@ -120,7 +128,7 @@ export function attachRealtimeServer(server: HttpServer, options: RealtimeOption
       leave();
     });
     socket.on('disconnect', leave);
-  });
+  }
 
   async function close() {
     clearInterval(timer);

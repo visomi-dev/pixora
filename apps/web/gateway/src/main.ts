@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { createTracing } from '@pixora/shared-observability';
 import pino from 'pino';
 
 import { createGatewayApp } from './app';
@@ -12,7 +13,8 @@ function directory(configured: string | undefined, name: string) {
   return configured ? resolve(configured) : fileURLToPath(new URL(`../${name}/`, import.meta.url));
 }
 
-const logger = pino();
+const tracing = createTracing('web-gateway');
+const logger = pino({ mixin: tracing.logFields });
 const host = process.env['HOST'] ?? '127.0.0.1';
 const port = Number(process.env['PORT'] ?? '3000');
 
@@ -21,6 +23,7 @@ async function start() {
   const [app, module] = await Promise.all([
     createGatewayApp({
       logger,
+      tracing,
       siteDirectory: directory(process.env['SITE_APP_PATH'], 'site'),
       docsDirectory: directory(process.env['DOCS_APP_PATH'], 'docs'),
       playDirectory: directory(process.env['PLAY_APP_PATH'], 'lantern-harbor'),
@@ -30,7 +33,11 @@ async function start() {
     ),
   ]);
   const server = createServer(app);
-  const realtime = module.attachRealtimeServer(server, { logger, redisUrl: process.env['REALTIME_REDIS_URL'] });
+  const realtime = module.attachRealtimeServer(server, {
+    logger,
+    tracing,
+    redisUrl: process.env['REALTIME_REDIS_URL'],
+  });
   let stopping = false;
 
   async function stop() {
@@ -47,7 +54,7 @@ async function start() {
     deadline.unref();
 
     try {
-      await realtime.close();
+      await realtime.close().finally(() => tracing.shutdown());
     } finally {
       clearTimeout(drain);
       clearTimeout(deadline);
@@ -87,7 +94,9 @@ async function start() {
   }
 }
 
-await start().catch(() => {
+await start().catch(async () => {
   logger.error('Gateway could not start');
   process.exitCode = 1;
+
+  await tracing.shutdown();
 });

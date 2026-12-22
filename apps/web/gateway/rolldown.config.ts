@@ -2,7 +2,8 @@ import { defineConfig } from 'rolldown';
 
 import packageJson from './package.json' with { type: 'json' };
 
-const dependencies = Object.keys(packageJson.dependencies).filter((name) => name !== '@pixora/shared-protocol');
+const bundled = new Set(['@pixora/shared-observability', '@pixora/shared-protocol']);
+const dependencies = Object.keys(packageJson.dependencies).filter((name) => !bundled.has(name));
 
 export default defineConfig({
   input: { main: 'src/main.ts' },
