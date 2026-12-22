@@ -5,6 +5,7 @@ import { DestroyRef } from '../di/destroy-ref';
 import { createInjector, type Injector, type Provider } from '../di/injector';
 import { type createInputRuntime, createInputView, Input, InputView } from '../input/input-runtime';
 import { createObject } from '../objects/game-object';
+import { runNotification } from '../objects/hook-dispatch';
 import { Scope } from '../reactive/scope';
 import { throwCollectedErrors } from '../reactive/throw-collected-errors';
 
@@ -106,7 +107,7 @@ export function disposeScene(entry: SceneEntry<string>, entered: boolean): void 
     () => entry.preparation.abort(),
     () => {
       if (entered) {
-        entry.scene.onExit?.();
+        runNotification(entry.scene, 'onExit');
       }
     },
     () => entry.scene.destroy(),

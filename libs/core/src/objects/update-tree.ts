@@ -1,6 +1,7 @@
 import { snapshotTweens } from '../animation/tween';
 import { throwCollectedErrors } from '../reactive/throw-collected-errors';
 
+import { type HookScope, registeredHooks, runRegisteredUpdates } from './hook-dispatch';
 import type { GameObject } from './game-object';
 
 type Update = { object: GameObject; tweens: ReturnType<typeof snapshotTweens> };
@@ -35,12 +36,21 @@ export function runObjectUpdates(roots: readonly GameObject[], dt: number, isClo
       tween.advance(dt);
     }
 
-    if (!object.scope.disposed && !isClosing()) {
-      try {
+    if (object.scope.disposed || isClosing()) {
+      continue;
+    }
+
+    try {
+      const scope: HookScope = object.scope;
+      const callbacks = scope[registeredHooks]?.onUpdate;
+
+      if (callbacks) {
+        runRegisteredUpdates(object, callbacks, dt);
+      } else {
         object.onUpdate?.(dt);
-      } catch (error) {
-        errors.push(error);
       }
+    } catch (error) {
+      errors.push(error);
     }
   }
 

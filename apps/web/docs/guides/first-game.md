@@ -6,7 +6,15 @@ order: 2
 
 ## Set up a small browser entry
 
-From the [installed checkout](../installation/), create `apps/web/lantern-harbor/first-game.html` with `<!doctype html><script type="module" src="/src/first-game.ts"></script>`. Save the TypeScript below as `apps/web/lantern-harbor/src/first-game.ts`. Run `pnpm nx serve web-lantern-harbor` and open `/first-game.html` on the printed local URL.
+From the [installed checkout](../installation/), create `apps/web/lantern-harbor/first-game.html` with `<!doctype html><script type="module" src="/src/first-game.ts"></script>`. Save either TypeScript example below as `apps/web/lantern-harbor/src/first-game.ts`. Run `pnpm nx serve web-lantern-harbor` and open `/first-game.html` on the printed local URL.
+
+### Function definition
+
+```ts include=first-game-functional
+
+```
+
+### Class definition
 
 ```ts include=first-game
 

@@ -11,7 +11,7 @@ import {
   worldHeight,
   worldWidth,
 } from '@pixora/shared-protocol';
-import { createApp, GraphicsObject, Scene, signal } from 'pixora';
+import { createApp, defineScene, GraphicsObject, onInit, Scene, signal } from 'pixora';
 import { io } from 'socket.io-client';
 
 const arrows = new Map<string, Move['direction']>([
@@ -21,100 +21,113 @@ const arrows = new Map<string, Move['direction']>([
   ['ArrowDown', 'down'],
 ]);
 
-export async function startSharedWorld(mount: HTMLElement, status: HTMLElement, roomId: string) {
+export async function startSharedWorld(
+  mount: HTMLElement,
+  status: HTMLElement,
+  roomId: string,
+  style: 'class' | 'function' = 'class',
+) {
   const join = joinSchema.parse({ version: protocolVersion, roomId });
 
-  class World extends Scene {
-    override onInit(): void {
-      const socket = io({ path: socketPath, transports: ['websocket'], autoConnect: false });
-      const markers = new Map<string, ReturnType<typeof addMarker>>();
-      const input = new AbortController();
-      let sequence = 0;
+  function activate(host: Scene): void {
+    const socket = io({ path: socketPath, transports: ['websocket'], autoConnect: false });
+    const markers = new Map<string, ReturnType<typeof addMarker>>();
+    const input = new AbortController();
+    let sequence = 0;
 
-      const addMarker = (player: Player) => {
-        const x = signal(player.x);
-        const y = signal(player.y);
-        const own = player.id === socket.id;
-        const marker = this.add(GraphicsObject, {
-          inputs: { x, y, draw: (g) => g.circle(0, 0, 7).fill(own ? 0xffd583 : 0x78dbdf) },
-        });
-        const label = document.createElement('li');
-
-        label.dataset['player'] = own ? 'you' : 'other';
-        status.append(label);
-
-        return { marker, label, x, y, own };
-      };
-
-      const update = (players: Player[]) => {
-        const active = new Set(players.map(({ id }) => id));
-
-        for (const [id, { marker, label }] of markers) {
-          if (!active.has(id)) {
-            marker.destroy();
-            label.remove();
-            markers.delete(id);
-          }
-        }
-
-        for (const player of players) {
-          const view = markers.get(player.id) ?? addMarker(player);
-
-          markers.set(player.id, view);
-          view.x.value = player.x;
-          view.y.value = player.y;
-          view.label.textContent = `${view.own ? 'You' : 'Other player'} at ${player.x}, ${player.y}`;
-        }
-      };
-
-      socket.on('connect', () => {
-        sequence = 0;
-        mount.dataset['connection'] = 'joining';
-        socket.emit('join', join);
+    const addMarker = (player: Player) => {
+      const x = signal(player.x);
+      const y = signal(player.y);
+      const own = player.id === socket.id;
+      const marker = host.add(GraphicsObject, {
+        inputs: { x, y, draw: (g) => g.circle(0, 0, 7).fill(own ? 0xffd583 : 0x78dbdf) },
       });
-      socket.on('snapshot', (payload: unknown) => {
-        const snapshot = snapshotSchema.safeParse(payload);
+      const label = document.createElement('li');
 
-        if (!snapshot.success || snapshot.data.roomId !== roomId) {
+      label.dataset['player'] = own ? 'you' : 'other';
+      status.append(label);
+
+      return { marker, label, x, y, own };
+    };
+
+    const update = (players: Player[]) => {
+      const active = new Set(players.map(({ id }) => id));
+
+      for (const [id, { marker, label }] of markers) {
+        if (!active.has(id)) {
+          marker.destroy();
+          label.remove();
+          markers.delete(id);
+        }
+      }
+
+      for (const player of players) {
+        const view = markers.get(player.id) ?? addMarker(player);
+
+        markers.set(player.id, view);
+        view.x.value = player.x;
+        view.y.value = player.y;
+        view.label.textContent = `${view.own ? 'You' : 'Other player'} at ${player.x}, ${player.y}`;
+      }
+    };
+
+    socket.on('connect', () => {
+      sequence = 0;
+      mount.dataset['connection'] = 'joining';
+      socket.emit('join', join);
+    });
+    socket.on('snapshot', (payload: unknown) => {
+      const snapshot = snapshotSchema.safeParse(payload);
+
+      if (!snapshot.success || snapshot.data.roomId !== roomId) {
+        return;
+      }
+
+      if (mount.dataset['connection'] !== 'connected') {
+        mount.dataset['connection'] = 'connected';
+      }
+
+      update(snapshot.data.players);
+    });
+    socket.on('disconnect', () => {
+      mount.dataset['connection'] = 'disconnected';
+      update([]);
+    });
+    mount.addEventListener(
+      'keydown',
+      (event) => {
+        const direction = arrows.get(event.key);
+
+        if (!direction || !socket.connected) {
           return;
         }
 
-        if (mount.dataset['connection'] !== 'connected') {
-          mount.dataset['connection'] = 'connected';
-        }
+        event.preventDefault();
 
-        update(snapshot.data.players);
-      });
-      socket.on('disconnect', () => {
-        mount.dataset['connection'] = 'disconnected';
-        update([]);
-      });
-      mount.addEventListener(
-        'keydown',
-        (event) => {
-          const direction = arrows.get(event.key);
+        const move = moveSchema.parse({ ...join, sequence: sequence++, direction });
 
-          if (!direction || !socket.connected) {
-            return;
-          }
+        socket.emit('move', move);
+      },
+      { signal: input.signal },
+    );
+    host.scope.onDestroy(() => {
+      input.abort();
+      socket.removeAllListeners();
+      socket.disconnect();
+      status.replaceChildren();
+    });
+    socket.connect();
+  }
 
-          event.preventDefault();
-
-          const move = moveSchema.parse({ ...join, sequence: sequence++, direction });
-
-          socket.emit('move', move);
-        },
-        { signal: input.signal },
-      );
-      this.scope.onDestroy(() => {
-        input.abort();
-        socket.removeAllListeners();
-        socket.disconnect();
-        status.replaceChildren();
-      });
-      socket.connect();
+  class World extends Scene {
+    override onInit(): void {
+      activate(this);
     }
   }
+
+  const WorldFn = defineScene((host) => {
+    onInit(() => activate(host));
+  });
 
   const app = await createApp<{ world: undefined }>({
     mount,
@@ -123,7 +136,7 @@ export async function startSharedWorld(mount: HTMLElement, status: HTMLElement, 
   });
 
   try {
-    app.scenes.register('world', World);
+    app.scenes.register('world', style === 'class' ? World : WorldFn);
 
     await app.scenes.goTo('world');
 

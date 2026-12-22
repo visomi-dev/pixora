@@ -97,3 +97,31 @@ These defaults were set when the ADR was accepted on 2026-12-20, and Michael can
 - Text can wrap to a constrained width. Measure content as an explicit zero-size placeholder until it loads.
 - Integer renderer-pixel snapping is opt-in per root. Run visual acceptance at 1× and 2×.
 - Keep adapter selection internal until there is a second engine.
+
+## Function example
+
+The same layout can use a function scene. Both forms register with the same scene key.
+
+```ts
+import { Button, defineScene, inject, Label, Layout, onInit, Panel } from 'pixora';
+
+const Hud = defineScene((host) => {
+  const layout = inject(Layout);
+
+  onInit(() => {
+    const root = layout.root(host);
+    const toolbar = host.add(Panel, { inputs: { padding: 8 } });
+    const bar = root.add(toolbar, {
+      anchor: { x: 'end', y: 'start' },
+      offset: { x: -16, y: 16 },
+      width: '50%',
+      height: 'intrinsic',
+      direction: 'row',
+      gap: 8,
+    });
+
+    bar.add(toolbar.add(Label, { inputs: { text: 'Score 0' } }));
+    bar.add(toolbar.add(Button, { inputs: { label: 'Pause', onTap: () => console.log('Pause tapped') } }));
+  });
+});
+```

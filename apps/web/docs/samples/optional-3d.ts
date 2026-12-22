@@ -1,37 +1,73 @@
-import { asset, AssetRegistry, Button, createApp, inject, Scene, signal, TextObject } from 'pixora';
+import {
+  asset,
+  AssetRegistry,
+  Button,
+  createApp,
+  defineObject,
+  defineScene,
+  inject,
+  onInit,
+  onPrepare,
+  onUpdate,
+  Scene,
+  signal,
+  TextObject,
+} from 'pixora';
 import { Camera3DObject, type GltfSource, Model3DObject, View3D } from 'pixora/3d';
 
-export async function startBeacon(mount: HTMLElement, modelUrl: string, report: (message: string) => void) {
+export async function startBeacon(
+  mount: HTMLElement,
+  modelUrl: string,
+  report: (message: string) => void,
+  style: 'class' | 'function' = 'class',
+) {
   const assets = { assets: { beacon: asset<GltfSource>(modelUrl) } };
 
-  class Beacon extends Scene {
-    private readonly registry = inject<AssetRegistry<typeof assets>>(AssetRegistry);
-    private readonly beaconRotation = signal({ x: 0.16, y: 0, z: -0.12 });
-    private readonly paused = signal(false);
-    private readonly controlLabel = signal('Pause rotation');
+  function setupBeacon(host: Scene) {
+    const registry = inject<AssetRegistry<typeof assets>>(AssetRegistry);
+    const beaconRotation = signal({ x: 0.16, y: 0, z: -0.12 });
+    const paused = signal(false);
+    const controlLabel = signal('Pause rotation');
 
-    private picks = 0;
+    let picks = 0;
+    const pick = () => {
+      picks++;
+      report(`Beacon picked ${picks} ${picks === 1 ? 'time' : 'times'}`);
+    };
 
-    override async onPrepare(abort: AbortSignal): Promise<void> {
-      const source = await this.registry.load('beacon', abort);
-      const view = this.add(View3D, { inputs: { width: 720, height: 440 } });
-      const camera = view.add(Camera3DObject, { inputs: { position: { x: 0, y: 0.1, z: 5 }, fov: 42 } });
+    class InteractiveBeacon extends Model3DObject {
+      override onInit(): void {
+        super.onInit();
+        enablePicking(this);
+      }
+    }
 
-      view.useCamera(camera);
+    const InteractiveBeaconFn = defineObject(Model3DObject, (model) => {
+      onInit(() => enablePicking(model));
 
-      const beacon = view.add(Model3DObject, { inputs: { source, rotation: this.beaconRotation } });
-      const pick = () => {
-        this.picks++;
-        report(`Beacon picked ${this.picks} ${this.picks === 1 ? 'time' : 'times'}`);
-      };
+      return {};
+    });
 
+    function enablePicking(beacon: Model3DObject): void {
       beacon.model.traverse((node) => {
         node.eventMode = 'static';
       });
       beacon.model.on('pointertap', pick);
       beacon.scope.onDestroy(() => beacon.model.off('pointertap', pick));
+    }
 
-      const label = this.add(TextObject, {
+    async function prepare(abort: AbortSignal): Promise<void> {
+      const source = await registry.load('beacon', abort);
+      const view = host.add(View3D, { inputs: { width: 720, height: 440 } });
+      const camera = view.add(Camera3DObject, { inputs: { position: { x: 0, y: 0.1, z: 5 }, fov: 42 } });
+
+      view.useCamera(camera);
+
+      const beacon = view.add(style === 'class' ? InteractiveBeacon : InteractiveBeaconFn, {
+        inputs: { source, rotation: beaconRotation },
+      });
+
+      const label = host.add(TextObject, {
         inputs: {
           text: 'SIGNAL BEACON',
           style: { fill: 0xfaf5e8, fontSize: 15, fontWeight: 'bold', letterSpacing: 3 },
@@ -41,33 +77,54 @@ export async function startBeacon(mount: HTMLElement, modelUrl: string, report: 
       label.display.anchor.set(0.5, 1);
       view.anchor(label, () => beacon.display.toGlobal({ x: 0.75, y: 1.23, z: 0 }));
 
-      this.add(Button, {
+      host.add(Button, {
         inputs: {
           x: 24,
           y: 372,
           width: 174,
           height: 44,
-          label: this.controlLabel,
+          label: controlLabel,
           fill: 0x193545,
           onTap: () => {
-            this.paused.value = !this.paused.value;
-            this.controlLabel.value = this.paused.value ? 'Resume rotation' : 'Pause rotation';
-            report(this.paused.value ? 'Rotation paused' : 'Rotation resumed');
+            paused.value = !paused.value;
+            controlLabel.value = paused.value ? 'Resume rotation' : 'Pause rotation';
+            report(paused.value ? 'Rotation paused' : 'Rotation resumed');
           },
         },
       });
     }
 
-    override onUpdate(dt: number): void {
-      if (this.paused.value) {
+    function update(dt: number): void {
+      if (paused.value) {
         return;
       }
 
-      const rotation = this.beaconRotation.value;
+      const rotation = beaconRotation.value;
 
-      this.beaconRotation.value = { ...rotation, y: rotation.y + dt * 0.001 };
+      beaconRotation.value = { ...rotation, y: rotation.y + dt * 0.001 };
+    }
+
+    return { prepare, update };
+  }
+
+  class Beacon extends Scene {
+    private readonly behavior = setupBeacon(this);
+
+    override onPrepare(abort: AbortSignal): Promise<void> {
+      return this.behavior.prepare(abort);
+    }
+
+    override onUpdate(dt: number): void {
+      this.behavior.update(dt);
     }
   }
+
+  const BeaconFn = defineScene((host) => {
+    const { prepare, update } = setupBeacon(host);
+
+    onPrepare(prepare);
+    onUpdate(update);
+  });
 
   const app = await createApp<{ beacon: undefined }>({
     mount,
@@ -77,7 +134,7 @@ export async function startBeacon(mount: HTMLElement, modelUrl: string, report: 
   });
 
   try {
-    app.scenes.register('beacon', Beacon);
+    app.scenes.register('beacon', style === 'class' ? Beacon : BeaconFn);
 
     await app.scenes.goTo('beacon');
 

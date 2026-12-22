@@ -10,6 +10,8 @@ import {
   computed,
   createApp,
   createEventBus,
+  defineObject,
+  defineScene,
   DestroyRef,
   EventBus,
   GameObject,
@@ -17,6 +19,8 @@ import {
   injectPointer,
   Input,
   input,
+  onInit,
+  onUpdate,
   Scene,
   signal,
 } from 'pixora';
@@ -28,7 +32,13 @@ type Scenes = {
 
 type PlayEvents = { playerTapped: { x: number } };
 
-class Player extends GameObject<Graphics> {
+class PlayerDisplay extends GameObject<Graphics> {
+  constructor() {
+    super(new Graphics().moveTo(0, -12).lineTo(10, 10).lineTo(-10, 10).closePath().fill(0x55bbff));
+  }
+}
+
+class Player extends PlayerDisplay {
   readonly keyboard = inject(Input).keyboard;
   readonly right = this.keyboard.isHeld('ArrowRight');
   readonly events = inject<EventBus<PlayEvents>>(EventBus);
@@ -46,10 +56,6 @@ class Player extends GameObject<Graphics> {
   readonly y = signal(100);
   readonly hp = signal(3);
   readonly visible = computed(() => this.hp.value > 0);
-
-  constructor() {
-    super(new Graphics().moveTo(0, -12).lineTo(10, 10).lineTo(-10, 10).closePath().fill(0x55bbff));
-  }
 
   override onInit(): void {
     this.x.value = this.startX.value;
@@ -71,15 +77,59 @@ class Play extends Scene<Scenes['play']> {
   }
 }
 
+const PlayerFn = defineObject(PlayerDisplay, () => {
+  const right = inject(Input).keyboard.isHeld('ArrowRight');
+  const events = inject<EventBus<PlayEvents>>(EventBus);
+  const pointer = injectPointer();
+  const startX = input.required<number>();
+  const speed = input.required<number>();
+  const x = signal(0);
+  const y = signal(100);
+  const hp = signal(3);
+  const visible = computed(() => hp.value > 0);
+
+  pointer.onTap(() => events.emit('playerTapped', { x: x.value }));
+  pointer.onDrag(({ phase, viewport }) => {
+    if (phase === 'move') {
+      x.value = viewport.x;
+      y.value = viewport.y;
+    }
+  });
+
+  onInit(() => {
+    x.value = startX.value;
+  });
+  onUpdate((dt) => {
+    if (visible.value && right.value) {
+      x.value += (speed.value * dt) / 1000;
+    }
+  });
+
+  return { startX, speed, x, y, hp, visible };
+});
+
+const PlayFn = defineScene<Scenes['play']>((host) => {
+  const events = inject<EventBus<PlayEvents>>(EventBus);
+
+  events.on('playerTapped', ({ x }) => console.log('Player tapped at', x));
+  onInit(() => {
+    host.add(PlayerFn, { inputs: { startX: host.payload.startX, speed: 180 } });
+  });
+});
+
 const mount = document.createElement('div');
 mount.style.height = '360px';
 document.body.append(mount);
 
 const app = await createApp<Scenes>({ mount, viewport: { mode: 'fit', width: 640, height: 360 } });
-app.scenes.register('play', Play, {
+// Use Play here for the class version.
+app.scenes.register('play', PlayFn, {
   providers: [{ provide: EventBus, useFactory: createEventBus<PlayEvents>, deps: [DestroyRef] }],
 });
-app.scenes.register('pause', Scene);
+app.scenes.register(
+  'pause',
+  defineScene(() => undefined),
+);
 await app.scenes.goTo('play', { startX: 40 });
 app.pixi.canvas.focus();
 
@@ -88,7 +138,7 @@ const pause = () => app.scenes.push('pause', undefined, { modal: true });
 const resume = () => app.scenes.pop();
 ```
 
-Scene classes read their typed payload through `this.payload`. Pass `{ providers: [...] }` when registering a scene that needs its own services. `scene.add` constructs children under the scene's injector. Declare dependencies, inputs, and named effect fields during construction. Read connected inputs in `onInit` or later. Effects declared in fields start after `onInit`, and the owning scope disposes the effects and bindings on exit. See [ADR 0002](architecture/adr/0002-game-objects.md) and [ADR 0003](architecture/adr/0003-app-scenes-lifecycle.md).
+Scene classes read their typed payload through `this.payload`. A function scene reads `host.payload` during setup or in a registered callback. Use a class for custom display construction, JavaScript private fields, or protected extension. The player in both examples uses a class to construct the same custom display. Pass `{ providers: [...] }` when registering a scene that needs its own services. `scene.add` constructs children under the scene's injector. Declare dependencies, inputs, and named effect fields during construction. Read connected inputs in `onInit` or later. Effects declared in fields or setup start after `onInit`, and the owning scope disposes the effects and bindings on exit. See [ADR 0002](architecture/adr/0002-game-objects.md) and [ADR 0003](architecture/adr/0003-app-scenes-lifecycle.md).
 
 The player moves while the canvas has focus and Arrow Right is held. A tap emits through the scene-provided bus. Pressing and releasing a key in the same frame still delivers both transitions to subscribers. The next update reads the released state. During pause, the overlay takes input and the player’s held state clears.
 
@@ -97,7 +147,19 @@ The drag handler uses `viewport` to move the player because its parent scene ali
 ## Assets and tweens
 
 ```ts
-import { AssetRegistry, createApp, inject, Scene, signal, SpriteObject, tween, type AssetManifest } from 'pixora';
+import {
+  type AssetManifest,
+  AssetRegistry,
+  createApp,
+  defineScene,
+  inject,
+  onEnter,
+  onPrepare,
+  Scene,
+  signal,
+  SpriteObject,
+  tween,
+} from 'pixora';
 
 const manifest = {
   textures: { ship: '/art/ship.png' },
@@ -126,11 +188,33 @@ class Play extends Scene {
   }
 }
 
+const PlayFn = defineScene((host) => {
+  const assets = inject<AssetRegistry<typeof manifest>>(AssetRegistry);
+  const shipX = signal(40);
+
+  onPrepare(async (abort) => {
+    await assets.loadBundle('play', abort);
+    host.add(SpriteObject, { inputs: { texture: assets.get('ship'), x: shipX, y: 100 } });
+  });
+
+  onEnter(() => {
+    tween(
+      shipX,
+      [
+        { to: 180, durationMs: 400, easing: 'ease-out' },
+        { to: 240, delayMs: 100, durationMs: 200 },
+      ],
+      host.scope,
+    );
+  });
+});
+
 const mount = document.createElement('div');
 mount.style.height = '360px';
 document.body.append(mount);
 const app = await createApp<{ play: undefined }>({ mount, assets: manifest });
-app.scenes.register('play', Play);
+// Use Play here for the class version.
+app.scenes.register('play', PlayFn);
 await app.scenes.goTo('play');
 ```
 
@@ -141,7 +225,7 @@ An already active loading screen can read `assets.progress.value` and `assets.st
 Inject `Layout` to place existing children. For example, a scene can anchor a button inside the logical viewport.
 
 ```ts
-import { Button, inject, Layout, Scene } from 'pixora';
+import { Button, defineScene, inject, Layout, onInit, Scene } from 'pixora';
 
 class PlayHud extends Scene {
   private readonly layout = inject(Layout);
@@ -155,6 +239,19 @@ class PlayHud extends Scene {
     root.add(pause, { anchor: { x: 'end' }, offset: { x: -12, y: 12 } });
   }
 }
+
+const PlayHudFn = defineScene((host) => {
+  const layout = inject(Layout);
+
+  onInit(() => {
+    const root = layout.root(host, { snap: true });
+    const pause = host.add(Button, {
+      inputs: { label: 'Pause', onTap: () => console.log('Pause tapped') },
+    });
+
+    root.add(pause, { anchor: { x: 'end' }, offset: { x: -12, y: 12 } });
+  });
+});
 ```
 
 Register an item's children through its handle and set `direction: 'row'` or `'column'` to stack them. Options can follow signals. `Panel` can supply padding and draw the allocated box, and `Label` wraps to a constrained width. See the [layout guide](../apps/web/docs/guides/layout.md).

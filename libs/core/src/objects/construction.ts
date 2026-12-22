@@ -13,6 +13,7 @@ type Construction = {
   scope: Scope;
   inputs: Map<unknown, InputDeclaration>;
   bindings: ((queue: FrameWriteQueue) => void)[];
+  replaceableInputs?: object;
   object?: { instance: GameObject; initialize: () => void; destroy: () => void };
 };
 
@@ -37,14 +38,14 @@ export function construct<T>(construction: Construction, create: () => T): T {
   }
 }
 
-export function getConstruction(): Construction {
+export function getConstruction(
+  message = 'Pixora GameObject and input() require an active object construction. Use add() to create children.',
+): Construction {
   const scope = getActiveScope();
   const construction = scope && constructions.get(scope);
 
   if (!scope || scope.disposed || !construction) {
-    throw new Error(
-      'Pixora GameObject and input() require an active object construction. Use add() to create children.',
-    );
+    throw new Error(message);
   }
 
   return construction;

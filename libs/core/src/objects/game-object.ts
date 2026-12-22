@@ -11,6 +11,7 @@ import { throwCollectedErrors } from '../reactive/throw-collected-errors';
 
 import { construct, createConstruction, getConstruction, ObjectInjector, ObjectWriteQueue } from './construction';
 import { bindDisplayProperties } from './display-bindings';
+import { clearRegisteredHooks, runNotification } from './hook-dispatch';
 import { connectInputs } from './input';
 import type { InputOptions, ObjectInputs } from './input-options';
 
@@ -123,9 +124,10 @@ export abstract class GameObject<Display extends GameObjectDisplay = GameObjectD
     }
 
     if (initialized) {
-      attempt(() => this.onDestroy?.());
+      attempt(() => runNotification(this, 'onDestroy'));
     }
 
+    attempt(() => clearRegisteredHooks(this.scope));
     attempt(() => this.scope.dispose());
     attempt(() => parent?.childDisplay.removeChild(this.display));
     attempt(() => this.destroyDisplay());
@@ -166,7 +168,7 @@ export abstract class GameObject<Display extends GameObjectDisplay = GameObjectD
     }
 
     this.#state = 'initializing';
-    this.onInit?.();
+    runNotification(this, 'onInit');
 
     if (this.#state === 'initializing') {
       this.#state = 'initialized';

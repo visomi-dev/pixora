@@ -6,9 +6,9 @@ import type { Scope } from '../reactive/scope';
 import { getConstruction } from './construction';
 import { isSignal } from './is-signal';
 
-const properties = ['x', 'y', 'rotation', 'scale', 'alpha', 'visible', 'tint'] as const;
+export const boundProperties = ['x', 'y', 'rotation', 'scale', 'alpha', 'visible', 'tint'] as const;
 
-type BindableProperties = Partial<Record<(typeof properties)[number], unknown>>;
+type BindableProperties = Partial<Record<(typeof boundProperties)[number], unknown>>;
 
 export function declareDisplayBinding<T extends object, Key extends keyof T>(
   source: ReadonlySignal<T[Key]>,
@@ -24,7 +24,7 @@ export function bindDisplayProperties(object: object, display: object, scope: Sc
   const fields = object as BindableProperties;
   const target = display as BindableProperties;
 
-  for (const property of properties) {
+  for (const property of boundProperties) {
     const source = fields[property];
 
     if (!isSignal(source)) {

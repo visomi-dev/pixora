@@ -3,6 +3,7 @@ import type { Container } from 'pixi.js';
 
 import { runFrameStep } from '../app/report-frame-error';
 import { InjectionToken, type Injector, type Provider } from '../di/injector';
+import { runNotification, runPreparation } from '../objects/hook-dispatch';
 import { runObjectUpdates } from '../objects/update-tree';
 import { throwCollectedErrors } from '../reactive/throw-collected-errors';
 
@@ -143,7 +144,7 @@ export function createSceneManager<Scenes extends object>(
         return;
       }
 
-      const preparation = entry.scene.onPrepare?.(entry.preparation.signal);
+      const preparation = runPreparation(entry.scene, entry.preparation.signal);
 
       if (preparation) {
         void preparation.then(
@@ -180,7 +181,7 @@ export function createSceneManager<Scenes extends object>(
     for (const entry of [...entries].reverse()) {
       if (entry.paused !== blocked) {
         entry.paused = blocked;
-        runFrameStep(() => (blocked ? entry.scene.onPause?.() : entry.scene.onResume?.()));
+        runFrameStep(() => runNotification(entry.scene, blocked ? 'onPause' : 'onResume'));
       }
 
       blocked ||= entry.modal;
@@ -227,7 +228,10 @@ export function createSceneManager<Scenes extends object>(
 
     runFrameStep(publishStack);
     refreshPauseState();
-    runFrameStep(() => entry?.scene.onEnter?.());
+
+    if (entry) {
+      runFrameStep(() => runNotification(entry.scene, 'onEnter'));
+    }
   }
 
   function failTransition(job: Pending<Key>, error: unknown): void {
