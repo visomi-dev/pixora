@@ -12,6 +12,7 @@ import {
 
 import { effect } from '../reactive/effect';
 
+import { getConstruction } from './construction';
 import { declareDisplayBinding } from './display-bindings';
 import { GameObject } from './game-object';
 import { input } from './input';
@@ -31,6 +32,22 @@ export abstract class PixiObject<Display extends Container> extends GameObject<D
   readonly visible = input(true);
   /** Color multiplied into the rendered object. */
   readonly tint = input<ColorSource>(0xffffff);
+
+  protected constructor(display: Display) {
+    super(display);
+
+    // These bindings read the final fields after setup. Capture the declarations so
+    // an override in a derived base does not silently inherit replacement permission.
+    getConstruction().replaceableInputs = {
+      x: this.x,
+      y: this.y,
+      rotation: this.rotation,
+      scale: this.scale,
+      alpha: this.alpha,
+      visible: this.visible,
+      tint: this.tint,
+    };
+  }
 }
 
 /** A game object backed by a PixiJS Container. */

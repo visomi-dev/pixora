@@ -8,6 +8,16 @@ order: 9
 
 Inject `Layout` in your scene or game object. Create a root on a scene or another container, then register existing direct children with `root.add(object, options)`. Use the returned item handle to register its children. A root defaults to the logical viewport. Supply `bounds: { x, y, width, height }` to use a logical rectangle in the host's local space.
 
+Call `layout.root(host)` in a function definition or `layout.root(this)` in a class. Add each item through the object that owns it.
+
+### Function definition
+
+```ts include=layout-functional
+
+```
+
+### Class definition
+
 ```ts include=layout
 
 ```

@@ -13,8 +13,10 @@
 | Scope                 | Owns cleanup work for listeners, bindings, tweens, and child scopes. An object can register work with `scope.onDestroy()`.         |
 | DestroyRef            | An injectable handle for registering cleanup with an app, scene service, or game object scope.                                     |
 | Game object           | A wrapper around a PixiJS display object or 3D node. It owns children and a scope and may update each frame.                       |
+| Function definition   | A game object or scene constructor returned by `defineObject` or `defineScene`.                                                    |
+| Setup                 | Synchronous per-instance code that captures state and registers lifecycle callbacks. Object setup also returns its public members. |
 | Binding               | A connection from a game object's signal field to a display property. Pixora applies writes during the frame's binding flush.      |
-| Lifecycle hooks       | Optional object methods that Pixora calls after input setup, during active frames, or before disposal.                             |
+| Lifecycle hooks       | Optional class methods or registered callbacks that Pixora calls after input setup, during active frames, or before disposal.      |
 | Scene                 | A root game object for a screen or game mode. Each entry owns a fresh object tree and service scope.                               |
 | Overlay               | A scene above the base scene. A modal pauses updates below it and gives the top scene exclusive input while preserving visibility. |
 | Example shooter       | Lantern Harbor, the playable fixed-shooter reference game.                                                                         |

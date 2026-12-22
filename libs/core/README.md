@@ -4,7 +4,7 @@ Pixora is a TypeScript library for building web games with PixiJS 8.24.0 or a co
 
 ## Migrating from 0.7
 
-There is no automatic migration path from 0.7. Replace declarative component definitions with game object classes and compose them in scenes. Use signals for mutable and derived state, and signal inputs to pass reactive values to objects. Start with the [first game guide](https://github.com/visomi-dev/pixora/blob/main/apps/web/docs/guides/first-game.md), then see the [game objects](https://github.com/visomi-dev/pixora/blob/main/apps/web/docs/guides/objects.md) and [signals](https://github.com/visomi-dev/pixora/blob/main/apps/web/docs/guides/signals.md) guides.
+There is no automatic migration path from 0.7. Replace declarative component definitions with game object definitions and compose them in scenes. Use signals for mutable and derived state, and signal inputs to pass reactive values to objects. Start with the [first game guide](https://github.com/visomi-dev/pixora/blob/main/apps/web/docs/guides/first-game.md), then see the [game objects](https://github.com/visomi-dev/pixora/blob/main/apps/web/docs/guides/objects.md) and [signals](https://github.com/visomi-dev/pixora/blob/main/apps/web/docs/guides/signals.md) guides.
 
 ## Reactive core
 
@@ -25,14 +25,14 @@ score.value += 10;
 scope.dispose();
 ```
 
-Effects created in `scope.run()` start immediately. Effects declared in game object fields start after initialization. The owning scope disposes both. An effect may return a cleanup for its current run. Use `scope.createChild()` for a nested lifetime and `scope.onDestroy()` for other resources.
+Effects created in `scope.run()` start immediately. Effects declared in game object fields or setup start after initialization. The owning scope disposes both. An effect may return a cleanup for its current run. Use `scope.createChild()` for a nested lifetime and `scope.onDestroy()` for other resources.
 
 ## App and scenes
 
 Size the mount in CSS or JavaScript. `createApp` mounts a PixiJS canvas and starts the ticker. Register scenes by key using a payload map, then navigate with `goTo`.
 
 ```ts
-import { createApp, GraphicsObject, Scene } from 'pixora';
+import { createApp, defineScene, GraphicsObject, onInit, Scene } from 'pixora';
 
 type Scenes = { play: { startX: number }; pause: undefined };
 
@@ -48,6 +48,18 @@ class Play extends Scene<Scenes['play']> {
   }
 }
 
+const PlayFn = defineScene<Scenes['play']>((host) => {
+  onInit(() => {
+    host.add(GraphicsObject, {
+      inputs: {
+        x: host.payload.startX,
+        y: 90,
+        draw: (graphics) => graphics.circle(0, 0, 12).fill(0x55bbff),
+      },
+    });
+  });
+});
+
 const mount = document.createElement('div');
 mount.style.width = 'min(100%, 640px)';
 mount.style.height = '360px';
@@ -59,8 +71,12 @@ const app = await createApp<Scenes>({
   renderer: { background: 0x142133, antialias: true },
 });
 
-app.scenes.register('play', Play);
-app.scenes.register('pause', Scene);
+// Use Play here for the class version.
+app.scenes.register('play', PlayFn);
+app.scenes.register(
+  'pause',
+  defineScene(() => undefined),
+);
 await app.scenes.goTo('play', { startX: 80 });
 await app.scenes.push('pause', undefined, { modal: true });
 await app.scenes.pop();
@@ -78,13 +94,15 @@ Pass `providers` to `createApp` for shared services or to `register` for service
 
 Extend `GameObject<Display>` to own a PixiJS display object. `ContainerObject`, `SpriteObject`, `TextObject`, and `GraphicsObject` use an `Object` suffix so they can be imported alongside their corresponding PixiJS classes.
 
-Declare inputs as public readonly fields with `input(defaultValue)` or `input.required<T>()`. Pass constants or Preact signals in `add(Type, { inputs })`. Read input values in `onInit` or later. A plain object with a `.value` property is a constant.
+Use `defineObject(setup)` for a container or `defineObject(Base, setup)` with a concrete zero-argument base. Setup runs synchronously once with the actual object as `host`. Return public members as a record and use closures for local state. Declare inputs with `input(defaultValue)` or `input.required<T>()` and return each under one key. A class declares inputs as public readonly fields. Pass constants or Preact signals in `add(Type, { inputs })`. Read input values in `onInit` or later. A plain object with a `.value` property is a constant.
+
+Use a class for a custom display constructor, JavaScript private fields, protected extension, or inheritance. The two styles can add children of either kind.
 
 This browser example connects an object's position to a signal and sets its radius with a plain value.
 
 ```ts
 import { Graphics } from 'pixi.js';
-import { createApp, GameObject, input, Scene, signal } from 'pixora';
+import { createApp, defineObject, defineScene, GameObject, GraphicsObject, input, onInit, Scene, signal } from 'pixora';
 
 class Marker extends GameObject<Graphics> {
   readonly x = input(0);
@@ -107,15 +125,34 @@ class Play extends Scene {
   }
 }
 
+const MarkerFn = defineObject((host) => {
+  const radius = input.required<number>();
+
+  onInit(() => {
+    host.add(GraphicsObject, { inputs: { draw: (g) => g.circle(0, 40, radius.value).fill(0x55bbff) } });
+  });
+
+  return { radius };
+});
+
+const PlayFn = defineScene((host) => {
+  onInit(() => {
+    host.add(MarkerFn, { inputs: { x: playerX, radius: 6 } });
+  });
+});
+
 const mount = document.createElement('div');
 mount.style.height = '180px';
 document.body.append(mount);
 
 const app = await createApp<{ play: undefined }>({ mount });
-app.scenes.register('play', Play);
+// Use Play here for the class version.
+app.scenes.register('play', PlayFn);
 await app.scenes.goTo('play');
 playerX.value = 64;
 ```
+
+Register lifecycle callbacks during setup or class construction. Class methods run first, followed by registrations in order. Destruction runs registrations in reverse order, then the class method. Use `scope.onDestroy` or `DestroyRef` for cleanup that must also run if setup or initialization fails. Only scene preparation can return a promise.
 
 Signal fields named `x`, `y`, `rotation`, `scale`, `alpha`, `visible`, and `tint` queue writes to the corresponding display properties. The built-in sprite and text objects also queue their own property writes. `GraphicsObject` redraws in a scoped effect using its `draw` callback.
 
@@ -125,7 +162,7 @@ See the [Pixora repository](https://github.com/visomi-dev/pixora) for developmen
 
 ## Layout and UI
 
-Inject `Layout` and call `layout.root(this)` on a scene or container object. The root uses the logical viewport by default and accepts explicit `bounds`. Register existing direct children through `root.add(object, options)` and nest their children through the returned handles.
+Inject `Layout` and call `layout.root(host)` in setup or `layout.root(this)` in a scene or container class. The root uses the logical viewport by default and accepts explicit `bounds`. Register existing direct children through `root.add(object, options)` and nest their children through the returned handles.
 
 Use `anchor` and `offset` for overlays, or `direction: 'row'` or `'column'` with padding, gap, and alignment. A size can be a number of logical pixels, `'intrinsic'`, or a percentage of the immediate parent's padded content area. Each option accepts a signal. Handles provide `update`, `invalidate`, `detach`, and the last applied `rect`.
 
@@ -135,7 +172,7 @@ Use `anchor` and `offset` for overlays, or `direction: 'row'` or `'column'` with
 
 Use `inject<EventBus<PlayEvents>>(EventBus)` in a field to access the app bus. To give a scene its own bus, register `{ provide: EventBus, useFactory: createEventBus<PlayEvents>, deps: [DestroyRef] }` in its providers. Declare each event name and payload in `PlayEvents`, then call `bus.emit(name, payload)`. Subscribers receive transient messages synchronously. A throwing handler is reported and the remaining handlers still run.
 
-`bus.on` and `bus.once` return unsubscribe functions and use the active scope during construction. Pass `this.scope` as the last argument when subscribing in a lifecycle method.
+`bus.on` and `bus.once` return unsubscribe functions and use the active scope during construction. Pass `host.scope` or `this.scope` as the last argument when subscribing in a lifecycle callback.
 
 ## Input
 
@@ -143,9 +180,9 @@ Declare `readonly keyboard = inject(Input).keyboard` and read `keyboard.isHeld('
 
 `inject(Input).gestures` exposes `isTouching`, `lastGesture`, and `onGesture` in logical viewport coordinates. `inject(Input).motion` exposes sensor readings and permission state. Call `requestPermission()` from a native click or tap handler, then call `start()` after access is granted.
 
-Declare `readonly pointer = injectPointer()` in a game object to read `hovered.value` and `pressed.value` and subscribe with `onTap` or `onDrag`. Pointer samples provide object-local `x` and `y` plus a `viewport` point in logical game units. Use `viewport` to follow a drag when the object's parent aligns with the viewport. Tap tolerance is four logical viewport units.
+Call `injectPointer()` in setup or a class field to read `hovered.value` and `pressed.value` and subscribe with `onTap` or `onDrag`. Pointer samples provide object-local `x` and `y` plus a `viewport` point in logical game units. Use `viewport` to follow a drag when the object's parent aligns with the viewport. Tap tolerance is four logical viewport units.
 
-Add `VirtualGamepad` to a scene or HUD with `this.add(VirtualGamepad, { inputs: { x: 20, y: 200 } })` and read its `direction` and `buttonsPressed` signals.
+Add `VirtualGamepad` to a scene or HUD with `host.add(VirtualGamepad, { inputs: { x: 20, y: 200 } })` in a function definition or `this.add(...)` in a class and read its `direction` and `buttonsPressed` signals.
 
 When the stack contains a modal, only the top scene receives keyboard, gesture, and pointer input. Otherwise scene views share keyboard and gestures, and Pixi hit-tests in display order. See the [input design](../../docs/architecture/adr/0006-events-input-assets.md) for details.
 
@@ -154,7 +191,19 @@ When the stack contains a modal, only the top scene receives keyboard, gesture, 
 Declare the manifest in `createApp` and inject the registry in a scene or game object.
 
 ```ts
-import { AssetRegistry, createApp, inject, Scene, signal, SpriteObject, tween, type AssetManifest } from 'pixora';
+import {
+  type AssetManifest,
+  AssetRegistry,
+  createApp,
+  defineScene,
+  inject,
+  onEnter,
+  onPrepare,
+  Scene,
+  signal,
+  SpriteObject,
+  tween,
+} from 'pixora';
 
 const manifest = {
   textures: { hero: '/art/hero.png' },
@@ -175,11 +224,26 @@ class Play extends Scene {
   }
 }
 
+const PlayFn = defineScene((host) => {
+  const assets = inject<AssetRegistry<typeof manifest>>(AssetRegistry);
+  const heroX = signal(40);
+
+  onPrepare(async (abort) => {
+    await assets.loadBundle('play', abort);
+    host.add(SpriteObject, { inputs: { texture: assets.get('hero'), x: heroX, y: 80 } });
+  });
+
+  onEnter(() => {
+    tween(heroX, { to: 160, durationMs: 300, easing: 'ease-out' }, host.scope);
+  });
+});
+
 const mount = document.createElement('div');
 mount.style.height = '180px';
 document.body.append(mount);
 const app = await createApp<{ play: undefined }>({ mount, assets: manifest });
-app.scenes.register('play', Play);
+// Use Play here for the class version.
+app.scenes.register('play', PlayFn);
 await app.scenes.goTo('play');
 ```
 
@@ -195,7 +259,7 @@ Abort rejects the request promptly. PixiJS may finish loading in the background,
 
 Pass one step or an array of steps to `tween`. A writable signal can hold a number or a plain object of numbers such as `{ x, y, z }`. Each step starts from the current value when its delay expires and publishes new values. `delayMs` and `durationMs` are finite, non-negative milliseconds. Easing supports `linear`, `ease-in`, `ease-out`, `ease-in-out`, or a function from normalized time to interpolation progress. A frame spends any leftover time on subsequent steps.
 
-A field initializer or constructor uses the active object scope. Pass `this.scope` in lifecycle methods. Tweens in the update snapshot advance before their owner's `onUpdate` using the same PixiJS delta. A paused or offstage scene waits for active frames. Awaiting its tween in `onPrepare` keeps the scene offstage and the tween pending until cancellation.
+Setup, field initializers, and constructors use the active object scope. Pass `host.scope` or `this.scope` in lifecycle callbacks. Tweens in the update snapshot advance before their owner's `onUpdate` using the same PixiJS delta. A paused or offstage scene waits for active frames. Awaiting its tween in `onPrepare` keeps the scene offstage and the tween pending until cancellation.
 
 Read `finished` for `'completed'` or `'cancelled'` for the entire sequence. `cancel()`, owner disposal, a replacement tween on the same signal, and interpolation or signal-write failures cancel pending steps. The optional `onComplete` callback runs after a step publishes its final value. Its errors are reported, and async callbacks can finish independently of the sequence.
 

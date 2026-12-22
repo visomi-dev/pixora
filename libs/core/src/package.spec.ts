@@ -77,6 +77,11 @@ test('ships an independent core JS and declaration graph', () => {
     });
     const core = await import(${JSON.stringify(new URL('index.js', dist).href)});
     assert.equal(core.signal(42).value, 42);
+    assert.ok(core.defineObject(() => ({})).prototype instanceof core.ContainerObject);
+    assert.ok(core.defineScene(() => undefined).prototype instanceof core.Scene);
+    for (const hook of ['onInit', 'onUpdate', 'onDestroy', 'onPrepare', 'onEnter', 'onExit', 'onPause', 'onResume']) {
+      assert.equal(typeof core[hook], 'function');
+    }
     loadingCore = false;
     const entry = await import(${JSON.stringify(new URL('3d.js', dist).href)});
     assert.ok(entry.View3D.prototype instanceof core.GameObject);

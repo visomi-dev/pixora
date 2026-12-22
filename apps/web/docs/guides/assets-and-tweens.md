@@ -8,6 +8,14 @@ order: 8
 
 Declare keys and bundles in a manifest. Put the image at a URL your game serves, pass the manifest as `assets` to `createApp`, then register the scene below. Use `load` or `loadBundle` with the preparation signal before reading a result with `get`.
 
+### Function definition
+
+```ts include=assets-and-tweens-functional
+
+```
+
+### Class definition
+
 ```ts include=assets-and-tweens
 
 ```

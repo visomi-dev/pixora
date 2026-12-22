@@ -12,6 +12,8 @@ Install `@pixi/3d@^0.2.0` with `pixi.js@^8.24.0`. Import `pixora/3d` before crea
 
 ```
 
+The sample can register a class or a function scene. It uses `defineObject(Model3DObject, setup)` to add scoped picking behavior to the 3D model while keeping its inherited inputs and typed display.
+
 ## Build the 3D scene
 
 `View3D` sits in the 2D display tree. Its `display.root` holds the separate 3D tree. Add `Container3DObject` to group nodes. `Mesh3DObject` takes PixiJS 3D mesh options and shares caller-owned geometry and material. `Model3DObject` uses a glTF source retained by the asset registry and instantiates a fresh model during initialization. Mesh options and the glTF source are read when the object initializes.

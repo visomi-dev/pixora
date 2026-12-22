@@ -11,8 +11,11 @@ import {
   computed,
   ContainerObject,
   createApp,
+  defineObject,
   inject,
   Layout,
+  onInit,
+  onUpdate,
   Scene,
   signal,
   tween,
@@ -46,7 +49,7 @@ async function enter<S extends Scene>(type: new () => S, assets?: Parameters<typ
 
 const meshOptions = () => ({ geometry: new CubeGeometry(), material: new FlatMaterial({ baseColor: 0xffffff }) });
 
-test('binds 3D transforms and camera inputs through the shared update and tween phases', async () => {
+test.each(['class', 'function'] as const)('binds %s 3D objects through updates and tweens', async (style) => {
   const position = signal({ x: 0, y: 0, z: -4 });
   const rotation = signal({ x: 0, y: 0, z: 0 });
   const scale = signal(2);
@@ -62,13 +65,24 @@ test('binds 3D transforms and camera inputs through the shared update and tween 
     }
   }
 
+  const FunctionalMoving = defineObject(Container3DObject, (host) => {
+    onInit(() => {
+      tween(position, { to: { x: 8, y: 4, z: -8 }, durationMs: 32 }, host.scope);
+    });
+    onUpdate(() => {
+      rotation.value = { x: 0, y: position.value.x, z: 0 };
+    });
+
+    return {};
+  });
+
   class Play extends Scene {
     override onInit(): void {
       const view = this.add(View3D);
       const camera = view.add(Camera3DObject, { inputs: { fov, mode: 'orthographic', orthographicSize: 3 } });
 
       view.useCamera(camera);
-      view.add(Moving, { inputs: { position, rotation, scale } });
+      view.add(style === 'class' ? Moving : FunctionalMoving, { inputs: { position, rotation, scale } });
     }
   }
 

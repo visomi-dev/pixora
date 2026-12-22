@@ -1,4 +1,16 @@
-import { computed, ContainerObject, GraphicsObject, inject, Input, Layout, Panel, Scene, signal, tween } from 'pixora';
+import {
+  computed,
+  ContainerObject,
+  defineScene,
+  GraphicsObject,
+  inject,
+  Input,
+  Layout,
+  onInit,
+  Panel,
+  signal,
+  tween,
+} from 'pixora';
 
 import { drawBody, drawShip } from '../flight-art';
 import { Navigation, type Results } from '../navigation';
@@ -185,18 +197,18 @@ export class InstructionsScene extends HarborScene {
   }
 }
 
-export class PauseScene extends Scene {
-  private readonly layout = inject(Layout);
-  private readonly nav = inject(Navigation);
-  private readonly keyboard = inject(Input).keyboard;
+export const PauseScene = defineScene((host) => {
+  const layout = inject(Layout);
+  const nav = inject(Navigation);
+  const keyboard = inject(Input).keyboard;
 
-  override onInit(): void {
-    this.add(GraphicsObject, {
+  onInit(() => {
+    host.add(GraphicsObject, {
       inputs: { draw: (g) => g.rect(0, 0, WIDTH, HEIGHT).fill({ color: 0x060e17, alpha: 0.76 }) },
     });
 
-    const root = this.layout.root(this, { snap: true });
-    const panel = this.add(Panel, {
+    const root = layout.root(host, { snap: true });
+    const panel = host.add(Panel, {
       inputs: { fill: PANEL, stroke: outline, radius: 18, padding: { top: 42, bottom: 18 } },
     });
     const card = root.add(panel, { width: 356, height: 282, anchor: center });
@@ -222,17 +234,17 @@ export class PauseScene extends Scene {
       width: 286,
       primary: true,
       label: 'Resume patrol',
-      onTap: () => void this.nav.resume(),
+      onTap: () => void nav.resume(),
     });
-    addButton(actions, buttons, { width: 286, label: 'Return to menu', onTap: () => void this.nav.go('menu') });
+    addButton(actions, buttons, { width: 286, label: 'Return to menu', onTap: () => void nav.go('menu') });
 
-    this.keyboard.onDown((code) => {
+    keyboard.onDown((code) => {
       if (code === 'Escape' || code === 'KeyP' || code === 'Enter') {
-        void this.nav.resume();
+        void nav.resume();
       }
-    }, this.scope);
-  }
-}
+    }, host.scope);
+  });
+});
 
 abstract class DebriefScene extends HarborScene<Results> {
   private readonly layout = inject(Layout);

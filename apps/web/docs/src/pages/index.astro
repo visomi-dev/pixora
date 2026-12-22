@@ -3,6 +3,7 @@ import { Code } from 'astro:components';
 
 import harbor from '../../../lantern-harbor/src/art/harbor.png?url';
 import preview from '../../samples/preview.ts?raw';
+import previewFunctional from '../../samples/preview-functional.ts?raw';
 import Site from '../layouts/site.astro';
 import { sitePath } from '../navigation';
 
@@ -55,12 +56,25 @@ const description =
 
         <div class="[&_.astro-code]:rounded-none [&_.astro-code]:border-0">
           <Code
-            code={preview.trimEnd()}
+            code={previewFunctional.trimEnd()}
             lang="ts"
             themes={{ light: 'github-light', dark: 'github-dark' }}
             defaultColor={false}
           />
         </div>
+
+        <details class="border-t border-line">
+          <summary class="cursor-pointer px-4 py-3 text-sm text-muted">Class version</summary>
+
+          <div class="[&_.astro-code]:rounded-none [&_.astro-code]:border-0">
+            <Code
+              code={preview.trimEnd()}
+              lang="ts"
+              themes={{ light: 'github-light', dark: 'github-dark' }}
+              defaultColor={false}
+            />
+          </div>
+        </details>
       </figure>
     </div>
   </section>

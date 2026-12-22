@@ -8,6 +8,8 @@ export const version = '0.7.0';
 export { DestroyRef } from './di/destroy-ref';
 export { createInjector, inject, InjectionToken, Injector, runInInjectionContext } from './di/injector';
 export type { Provider, Type } from './di/injector';
+export { defineObject, type FunctionalObject } from './objects/define-object';
+export { onDestroy, onEnter, onExit, onInit, onPause, onPrepare, onResume, onUpdate } from './objects/lifecycle';
 export { GameObject, type GameObjectDisplay } from './objects/game-object';
 export { input, type InputSignal } from './objects/input';
 export { ContainerObject, GraphicsObject, SpriteObject, TextObject } from './objects/pixi-objects';
@@ -15,6 +17,7 @@ export { ContainerObject, GraphicsObject, SpriteObject, TextObject } from './obj
 export { AppTicker, createApp, type App, type AppOptions } from './app/create-app';
 export type { AppRendererOptions } from './app/pixi-application';
 export { Viewport, type ViewportOptions, type ViewportSize } from './app/viewport';
+export { defineScene } from './scenes/define-scene';
 export { SceneManager } from './scenes/scene-manager';
 export { Scene } from './scenes/scene';
 
