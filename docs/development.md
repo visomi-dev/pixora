@@ -27,6 +27,18 @@ pnpm nx run-many -t e2e
 
 The Playwright projects build their dependencies first. Docs and Lantern Harbor run standalone previews on loopback ports 14321 and 15173. The site and gateway suites boot the compiled gateway on separate loopback ports, 14322 and 13000 by default. They use `/usr/bin/chromium` locally. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use another Chromium binary.
 
+## Production images
+
+Run the container check with rootless Podman.
+
+```sh
+CONTAINER_ENGINE=podman pnpm nx run web-gateway:container-check
+```
+
+The check builds one image per app from the root Dockerfile. Set the `APP_NAME` build argument to `web-gateway` (the default), `web-realtime`, or `worker` to build a particular image. Both HTTP images use port 8080 and expose `/healthz`.
+
+The check uses a fresh Compose project and a dynamically allocated loopback port. It verifies the gateway routes, realtime health, Socket.IO polling through the gateway, and service shutdown. It also checks dependency resolution and confirms the worker exits with its configuration error when `REDIS_URL` is empty. It removes the Compose resources on exit and leaves the built images tagged for inspection.
+
 ## Redis
 
 For the optional queue and Pub/Sub, start only Redis with rootless Podman Compose. Set `DEV_PORT_BASE` to an unused range for each checkout that runs concurrently. Use a unique Compose project name per checkout so each gets a separate network and volume.

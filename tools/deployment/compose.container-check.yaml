@@ -1,0 +1,27 @@
+services:
+  gateway:
+    image: ${CONTAINER_CHECK_GATEWAY_IMAGE}
+    pull_policy: never
+    read_only: true
+    tmpfs:
+      - /tmp
+    ports:
+      - '127.0.0.1::8080'
+    environment:
+      REALTIME_ORIGIN: http://realtime:8080
+
+  realtime:
+    image: ${CONTAINER_CHECK_REALTIME_IMAGE}
+    pull_policy: never
+    read_only: true
+    tmpfs:
+      - /tmp
+
+  worker:
+    image: ${CONTAINER_CHECK_WORKER_IMAGE}
+    pull_policy: never
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      REDIS_URL: ''

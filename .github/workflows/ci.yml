@@ -24,6 +24,8 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      has-container: ${{ steps.selection.outputs.has-container }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,6 +38,16 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Select container checks
+        id: selection
+        run: |
+          selection=()
+          if [ "$NX_TASK_COMMAND" = affected ]; then
+            selection+=(--affected)
+          fi
+          projects=$(pnpm nx show projects "${selection[@]}" -t container-check --json)
+          has_container=$(jq 'length > 0' <<< "$projects")
+          echo "has-container=$has_container" >> "$GITHUB_OUTPUT"
       - name: Check TypeScript project references
         run: pnpm nx sync:check
       - name: Check formatting
@@ -54,3 +66,40 @@ jobs:
           PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH="$(command -v google-chrome || command -v chromium)"
           export PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
           pnpm nx "$NX_TASK_COMMAND" -t e2e
+
+  container:
+    needs: verify
+    if: needs.verify.outputs.has-container == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build and verify the production images
+        run: pnpm nx run web-gateway:container-check
+
+  required:
+    if: always()
+    needs: [verify, container]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every selected verification job
+        env:
+          VERIFY_RESULT: ${{ needs.verify.result }}
+          CONTAINER_RESULT: ${{ needs.container.result }}
+          HAS_CONTAINER: ${{ needs.verify.outputs.has-container }}
+        run: |
+          test "$VERIFY_RESULT" = success
+          if [ "$HAS_CONTAINER" = true ]; then
+            test "$CONTAINER_RESULT" = success
+          else
+            test "$HAS_CONTAINER" = false
+            test "$CONTAINER_RESULT" = skipped
+          fi

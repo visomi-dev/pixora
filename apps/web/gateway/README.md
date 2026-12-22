@@ -13,7 +13,7 @@ Run the built gateway directly with `node dist/apps/web/gateway/main.js`. It ser
 
 | Variable        | Default                                     |
 | --------------- | ------------------------------------------- |
-| `PORT`          | `3000`                                      |
+| `PORT`          | `3000` locally, `8080` in the image         |
 | `HOST`          | `127.0.0.1` locally, `0.0.0.0` in the image |
 | `SITE_APP_PATH` | `dist/apps/web/site`                        |
 | `DOCS_APP_PATH` | `dist/apps/web/docs`                        |

@@ -66,7 +66,7 @@ One Express gateway serves each static Nx build under its own mount at [pixora.v
 
 The docs build includes a relative-base copy of Lantern Harbor so the standalone docs preview still supports embedded gameplay. The gateway's dedicated `/play/` build uses the `/play/` base. Set `LANTERN_HARBOR_BASE_PATH` to change the standalone base and `DOCS_BASE_PATH` to change the docs base. The embedded build always uses a relative base and keeps its own Nx output.
 
-The [root Dockerfile](../Dockerfile) builds the gateway, realtime, and worker ESM entry points and installs each service's production dependencies. The [Railway configuration](../.railway/README.md) gives the gateway the public domain and routes Socket.IO to realtime over the private network. Realtime and worker share a private Redis service.
+The [root Dockerfile](../Dockerfile) selects one service with `APP_NAME` and installs production dependencies from the workspace lockfile. The gateway image includes the three static builds, and both HTTP images listen on port 8080 by default. The [Railway configuration](../.railway/README.md) gives the gateway the public domain and routes Socket.IO to realtime over the private network. Realtime and worker share a private Redis service.
 
 ## Server-backed games
 

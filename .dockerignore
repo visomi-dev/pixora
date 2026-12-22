@@ -1,5 +1,6 @@
 .git
 .github
+.husky
 .agents
 .claude
 .codex
@@ -15,7 +16,9 @@
 **/out-tsc
 **/.astro
 **/.generated
-coverage
+**/coverage
+**/playwright-report
+**/test-results
 tmp
 docs/legacy
 *.log

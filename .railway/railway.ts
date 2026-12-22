@@ -9,7 +9,9 @@ const watchPatterns = [
   '/pnpm-lock.yaml',
   '/pnpm-workspace.yaml',
   '/nx.json',
-  '/tsconfig.base.json',
+  '/tsconfig*.json',
+  '/styles.base.css',
+  '/.postcssrc.json',
   '/tools/development/**',
   '/.node-version',
   '/Dockerfile',
@@ -35,20 +37,21 @@ export default defineRailway(() => {
   const gateway = service('web-gateway', {
     source,
     root: '/',
-    domains: [{ domain: 'pixora.visomi.dev', port: 3000 }],
+    domains: [{ domain: 'pixora.visomi.dev', port: 8080 }],
     build,
     deploy: {
-      startCommand: 'node dist/apps/web/gateway/main.js',
+      startCommand: null,
       healthcheckPath: '/healthz',
       healthcheckTimeout: 60,
       restartPolicyType: 'ON_FAILURE',
       restartPolicyMaxRetries: 3,
     },
     env: {
+      APP_NAME: 'web-gateway',
       NODE_ENV: 'production',
       HOST: '0.0.0.0',
-      PORT: '3000',
-      REALTIME_ORIGIN: 'http://${{web-realtime.RAILWAY_PRIVATE_DOMAIN}}:3001',
+      PORT: '8080',
+      REALTIME_ORIGIN: 'http://${{web-realtime.RAILWAY_PRIVATE_DOMAIN}}:8080',
     },
   });
 
@@ -57,21 +60,21 @@ export default defineRailway(() => {
     root: '/',
     build,
     deploy: {
-      startCommand: 'node dist/apps/web/realtime/main.js',
+      startCommand: null,
       healthcheckPath: '/healthz',
       healthcheckTimeout: 60,
       restartPolicyType: 'ON_FAILURE',
       restartPolicyMaxRetries: 3,
       drainingSeconds: 12,
     },
-    env: { NODE_ENV: 'production', HOST: '::', PORT: '3001', REDIS_URL: redis.env.REDIS_URL },
+    env: { APP_NAME: 'web-realtime', NODE_ENV: 'production', HOST: '::', PORT: '8080', REDIS_URL: redis.env.REDIS_URL },
   });
   const worker = service('worker', {
     source,
     root: '/',
     build,
     deploy: {
-      startCommand: 'node dist/apps/worker/main.js',
+      startCommand: null,
       restartPolicyType: 'ON_FAILURE',
       restartPolicyMaxRetries: 3,
       drainingSeconds: 12,

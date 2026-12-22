@@ -80,6 +80,24 @@
     "test-ci": {
       "executor": "nx:noop",
       "dependsOn": ["test"]
+    },
+    "container-check": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "inputs": [
+        "production",
+        "^production",
+        "webStyles",
+        "{workspaceRoot}/Dockerfile",
+        "{workspaceRoot}/.dockerignore",
+        "{workspaceRoot}/tools/deployment/**/*",
+        "{workspaceRoot}/.railway/**/*",
+        "{workspaceRoot}/apps/web/realtime/**/*",
+        "{workspaceRoot}/apps/worker/**/*"
+      ],
+      "options": {
+        "command": "bash tools/deployment/container.sh"
+      }
     }
   },
   "implicitDependencies": ["web-site", "web-docs", "web-lantern-harbor"],
