@@ -88,7 +88,11 @@ export async function createGatewayApp({
   }
 
   const requestError: ErrorRequestHandler = (_error: unknown, _request, response, _next) => {
-    logger.error('Page response failed');
+    if (response.destroyed || response.writableEnded) {
+      return;
+    }
+
+    logger.error('site_request_failed');
 
     if (response.headersSent) {
       response.destroy();

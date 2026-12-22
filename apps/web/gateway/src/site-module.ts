@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { Router, static as serveStatic } from 'express';
+import { Router, static as serveStatic, type NextFunction } from 'express';
 
 import { notFound } from './page-errors';
 
@@ -15,12 +15,18 @@ export async function loadSite(directory: string): Promise<Router> {
     throw new Error('Invalid Astro site entry');
   }
 
-  // With no next callback, Astro renders its own 404 for unmatched site routes.
-  const render = site.handler as (request: IncomingMessage, response: ServerResponse) => void | Promise<void>;
+  const render = site.handler as (
+    request: IncomingMessage,
+    response: ServerResponse,
+    next: NextFunction,
+    locals: undefined,
+    options: { renderNotFound: true },
+  ) => void | Promise<void>;
   const router = Router();
 
   router.use(staticFiles(join(directory, 'client'), { index: false, redirect: false }));
-  router.use((request, response) => render(request, response));
+  // Keep Astro's localized 404 while delegating failures to the gateway.
+  router.use((request, response, next) => render(request, response, next, undefined, { renderNotFound: true }));
 
   return router;
 }

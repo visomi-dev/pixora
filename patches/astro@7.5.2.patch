@@ -1,0 +1,81 @@
+diff --git a/dist/core/app/base.d.ts b/dist/core/app/base.d.ts
+index fc53f092674f20a38038fd02d63f860c43ca39a9..dc950889f8d0c8267ed7603bcc1c467dc92ca7a4 100644
+--- a/dist/core/app/base.d.ts
++++ b/dist/core/app/base.d.ts
+@@ -57,6 +57,8 @@ export interface RenderOptions {
+      * Default: `app.match(request)`
+      */
+     routeData?: RouteData;
++    /** Let the Node adapter handle render errors before writing the response. */
++    throwOnError?: boolean;
+ }
+ type RequiredRenderOptions = Required<RenderOptions>;
+ export interface ResolvedRenderOptions {
+diff --git a/dist/core/app/base.js b/dist/core/app/base.js
+index 484c71e38c50dab8d96783a521df8b6b713fbec7..a9c809789c1effd1b32c8887f38adf480c1351bf 100644
+--- a/dist/core/app/base.js
++++ b/dist/core/app/base.js
+@@ -189,7 +189,7 @@ export class BaseApp {
+ 	computePathnameFromDomain(request) {
+ 		return computePathnameFromDomain(request, new URL(request.url), this.manifest.i18n, this.manifest.base, this.manifest.trailingSlash, this.manifest.allowedDomains, this.logger);
+ 	}
+-	async render(request, { addCookieHeader = false, clientAddress = Reflect.get(request, clientAddressSymbol), locals, prerenderedErrorPageFetch = fetch, routeData, waitUntil } = {}) {
++	async render(request, { addCookieHeader = false, clientAddress = Reflect.get(request, clientAddressSymbol), locals, prerenderedErrorPageFetch = fetch, routeData, waitUntil, throwOnError = false } = {}) {
+ 		// Lazily resolve the logger destination from the manifest on the first request.
+ 		// This swaps the user-configured logger destination (if any) into the shared
+ 		// AstroLogger instance before any logging occurs.
+@@ -243,7 +243,10 @@ export class BaseApp {
+ 			// request.
+ 			response = await handleRequest(new FetchState(this.manifest, request, resolvedOptions, {
+ 				streaming: this.resolveStreaming(),
+-				renderError: (req, opts) => this.renderError(req, opts),
++				renderError: (req, opts) => {
++					if (throwOnError && opts.status === 500 && opts.error != null) throw opts.error;
++					return this.renderError(req, opts);
++				},
+ 				logRequest: (payload) => this.logThisRequest(payload)
+ 			}));
+ 		} else {
+diff --git a/dist/core/app/node.d.ts b/dist/core/app/node.d.ts
+index e7981fd9c82d2107fa05414efb54bd01332a1431..eef6c29bef5703f9a3486d782a08da8bc1c179af 100644
+--- a/dist/core/app/node.d.ts
++++ b/dist/core/app/node.d.ts
+@@ -65,7 +65,7 @@ export declare function createRequest(req: NodeRequest, { skipBody, allowedDomai
+  * @param source WhatWG Response
+  * @param destination NodeJS ServerResponse
+  */
+-export declare function writeResponse(source: Response, destination: ServerResponse): Promise<ServerResponse<IncomingMessage> | undefined>;
++export declare function writeResponse(source: Response, destination: ServerResponse, throwOnError?: boolean): Promise<ServerResponse<IncomingMessage> | undefined>;
+ /**
+  * @deprecated Use `App` or `createApp()` instead, and use in conjunction with `convertRequest()`
+  * and `writeResponse()` helpers. This will be removed in a future major version.
+diff --git a/dist/core/app/node.js b/dist/core/app/node.js
+index c241469f39729ca4e53ae1db24359e964e382aa6..6169d43f9998f3e9461e017bf29a743b68588293 100644
+--- a/dist/core/app/node.js
++++ b/dist/core/app/node.js
+@@ -176,7 +176,7 @@ function wireAbortController(req, controller) {
+ * @param source WhatWG Response
+ * @param destination NodeJS ServerResponse
+ */
+-export async function writeResponse(source, destination) {
++export async function writeResponse(source, destination, throwOnError = false) {
+ 	const { status, headers, body, statusText } = source;
+ 	// HTTP/2 doesn't support statusMessage
+ 	if (!(destination instanceof Http2ServerResponse)) {
+@@ -208,7 +208,7 @@ export async function writeResponse(source, destination) {
+ 			reader.cancel().catch((err) => {
+ 				// The page renderer has already logged its own errors through the configured logger.
+ 				if (err?.[Symbol.for("astro.streamErrorLogged")]) return;
+-				console.error("There was an uncaught error in the middle of the stream while rendering %s.", destination.req.url, err);
++				console.error("site_response_cancel_failed");
+ 			});
+ 		});
+ 		let result = await reader.read();
+@@ -218,6 +218,7 @@ export async function writeResponse(source, destination) {
+ 		}
+ 		destination.end();
+ 	} catch (err) {
++		if (throwOnError) throw err;
+ 		destination.write("Internal server error", () => {
+ 			err instanceof Error ? destination.destroy(err) : destination.destroy();
+ 		});

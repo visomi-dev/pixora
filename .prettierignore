@@ -4,6 +4,7 @@
 /.nx/workspace-data
 /tmp
 pnpm-lock.yaml
+/patches/
 
 # Preserve the historical docs byte for byte while formatting the archive notice.
 /docs/legacy/*
