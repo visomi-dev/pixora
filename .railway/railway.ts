@@ -21,7 +21,7 @@ export const watchPatterns = [
 
 export default defineRailway(() => {
   const source = github('visomi-dev/pixora', { branch: 'main', commitSha: null, checkSuites: true });
-  const redisData = volume('redis-volume', { sizeMB: 1000, region: 'us-east4-eqdc4a' });
+  const redisData = volume('redis-volume', { sizeMB: 50000, region: 'us-east4-eqdc4a' });
   const redis = database('Redis', 'redis', {
     image: 'redis:7-alpine',
     output: 'REDIS_URL',
