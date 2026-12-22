@@ -33,6 +33,11 @@ FROM deps AS workspace
 
 COPY . .
 
+FROM workspace AS development
+
+ENV NODE_ENV=development
+CMD ["node", "tools/development/live-reload.mjs"]
+
 FROM workspace AS build
 
 ARG APP_NAME
