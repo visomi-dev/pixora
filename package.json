@@ -42,7 +42,6 @@
     "@nx/workspace": "24.1.1",
     "@opentelemetry/api": "1.10.0",
     "@pixi/3d": "0.2.0",
-    "@pixora/shared-observability": "workspace:*",
     "@playwright/test": "^1.66.1",
     "@stylistic/eslint-plugin": "^6.1.0",
     "@tailwindcss/postcss": "4.3.5",

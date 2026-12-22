@@ -2,12 +2,14 @@ import { defineConfig } from 'rolldown';
 
 import packageJson from './package.json' with { type: 'json' };
 
+const bundled = new Set(['@pixora/shared-observability', '@pixora/shared-protocol']);
+
 export default defineConfig({
   input: { main: 'src/main.ts' },
   platform: 'node',
   tsconfig: 'tsconfig.app.json',
   resolve: { conditionNames: ['@pixora/source'] },
-  external: Object.keys(packageJson.dependencies).filter((name) => name !== '@pixora/shared-protocol'),
+  external: Object.keys(packageJson.dependencies).filter((name) => !bundled.has(name)),
   plugins: [
     {
       name: 'runtime-manifest',

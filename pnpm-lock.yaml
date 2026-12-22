@@ -226,9 +226,6 @@ importers:
       '@pixi/3d':
         specifier: 0.2.0
         version: 0.2.0(pixi.js@8.24.0)
-      '@pixora/shared-observability':
-        specifier: workspace:*
-        version: link:libs/shared/observability
       '@playwright/test':
         specifier: ^1.66.1
         version: 1.66.1

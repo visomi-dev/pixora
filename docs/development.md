@@ -69,16 +69,18 @@ For integration tests, use a separate project and port. The subshell below tears
 
 ## Tracing with Jaeger
 
-Start Jaeger with rootless Podman Compose and a checkout-specific project name. Compose allocates loopback ports automatically. Set `JAEGER_OTLP_HOST_PORT` or `JAEGER_QUERY_HOST_PORT` to choose unused ports explicitly.
+For host development, start Jaeger in a separate rootless Podman Compose project. Compose allocates loopback ports automatically. Set `JAEGER_OTLP_HOST_PORT` or `JAEGER_QUERY_HOST_PORT` to choose unused ports explicitly. The live-reload launcher passes the shell's OpenTelemetry environment to the gateway and worker.
 
 ```sh
-podman compose -p pixora-my-checkout-dev up -d jaeger
-export OTEL_EXPORTER_OTLP_ENDPOINT="http://$(podman compose -p pixora-my-checkout-dev --profile observability port jaeger 4318)"
-podman compose -p pixora-my-checkout-dev --profile observability port jaeger 16686
-pnpm dev
+jaeger_compose() {
+  podman compose -p pixora-my-checkout-jaeger --profile observability "$@"
+}
+jaeger_compose up -d jaeger
+jaeger_compose port jaeger 16686
+OTEL_EXPORTER_OTLP_ENDPOINT="http://$(jaeger_compose port jaeger 4318)" pnpm dev
 ```
 
-Open the reported query address in a browser. Visit `/healthz` or join a Socket.IO room to see `web-gateway` traces. With Redis configured, leave the last occupied seat in a room to enqueue a match summary and see a `worker` trace. The local Jaeger instance accepts unauthenticated OTLP on loopback and keeps traces on the Compose project's volume. Stop it with `podman compose -p pixora-my-checkout-dev --profile observability stop jaeger`.
+Open the reported query address in a browser. Visit `/healthz` or join a Socket.IO room to see `web-gateway` traces. When the last player leaves a room, the gateway enqueues a match summary and the worker records a span while processing it. After stopping `pnpm dev`, run `jaeger_compose stop jaeger`. Use `jaeger_compose down -v` to remove the Jaeger project and its stored traces.
 
 Run `pnpm nx run web-gateway:jaeger-check` to verify that gateway and worker spans reach Jaeger. It builds both apps, starts isolated Jaeger and Redis services with loopback ports, joins and leaves a room, queries Jaeger, and removes its Compose project and volumes. Run this check locally for observability changes. The regular CI tasks cover tracing with in-memory spans.
 

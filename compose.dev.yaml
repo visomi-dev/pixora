@@ -35,6 +35,8 @@ services:
       - /workspace/apps/web/site/.astro
       - /workspace/apps/worker/node_modules
       - /workspace/libs/core/node_modules
+      - /workspace/libs/shared/observability/node_modules
+      - /workspace/libs/shared/observability/dist
       - /workspace/libs/shared/protocol/node_modules
       - /workspace/libs/shared/protocol/dist
     healthcheck:

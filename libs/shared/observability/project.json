@@ -22,7 +22,7 @@
           "externalDependencies": ["tsdown", "typescript"]
         }
       ],
-      "outputs": ["{projectRoot}/dist"]
+      "outputs": ["{projectRoot}/dist/**/*"]
     }
   }
 }
