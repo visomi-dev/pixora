@@ -2,19 +2,27 @@
 
 Install the workspace dependencies with `pnpm install --frozen-lockfile`. Node and pnpm versions are defined in `.node-version` and the root package's `devEngines`.
 
-Run `pnpm dev` from the workspace root to start these servers.
+Run `pnpm dev` from the workspace root and open <http://127.0.0.1:3000/>. The gateway redirects `/` to `/en/` and also serves `/es/`, `/docs/`, `/play/`, and Socket.IO at `/socket.io/`. Open [Shared world](http://127.0.0.1:3000/docs/shared-world/) in two browser windows to play through the gateway.
 
-| Project              | Default URL                   | Local mode                                     |
-| -------------------- | ----------------------------- | ---------------------------------------------- |
-| `web-gateway`        | <http://127.0.0.1:3000/>      | Built apps and Socket.IO, watched gateway      |
-| `web-site`           | <http://127.0.0.1:4322/>      | Astro development                              |
-| `web-docs`           | <http://127.0.0.1:4321/docs/> | Built docs and embedded game                   |
-| `web-lantern-harbor` | <http://127.0.0.1:5173/play/> | Vite development                               |
-| `worker`             | `REDIS_URL`                   | Built BullMQ consumer when Redis is configured |
+The proxy shows a loading page while Nx builds the apps and the gateway starts. Edits to the gateway, site, docs, game, realtime, worker, shared libraries, and root build inputs trigger a rebuild and restart. Open pages refresh when `/healthz` reports that the new gateway is ready. Build errors appear in the terminal, and the next source edit retries the build. Press Ctrl+C to stop the proxy, child processes, and its Redis Compose project.
 
-Use `pnpm nx serve web-gateway` to preview the deployment routes on one port. The marketing site redirects `/` to `/en/` and offers Spanish at `/es/`. Rebuild the site, docs, or game to refresh its output in that preview and restart the gateway after rebuilding the site's server entry or realtime. Open [Shared world](http://127.0.0.1:3000/docs/shared-world/) in two windows to play through the gateway. Use `pnpm nx serve <project>` to run a single app. The standalone marketing site's links to docs and gameplay resolve through the gateway. For standalone Socket.IO development, run `pnpm nx serve web-realtime` on port 3001.
+Use `pnpm nx serve <project>` to serve an individual app. The default ports are 4322 for the Astro site, 4321 for the docs, 5173 for Lantern Harbor, and 3001 for standalone Socket.IO. The standalone marketing site's links to docs and gameplay resolve through the gateway. `pnpm nx serve web-gateway` also uses port 3000 and serves the compiled apps. Rebuild changed dependencies and restart that preview to pick up their output.
 
 Use `pnpm ports` to list development, Redis, and gateway-based Playwright ports. Pass a name such as `pnpm ports gateway` to print one port. Set `DEV_PORT_BASE` to allocate a separate consecutive range in the order printed by `pnpm ports`. The VS Code browser launch configurations use the default ports.
+
+## Container development
+
+Use rootless Podman Compose to run the gateway, worker, and Redis in an isolated project.
+
+```sh
+pnpm dev:compose up -d
+pnpm dev:compose logs -f app
+pnpm dev:compose down -v
+```
+
+The development container bind-mounts the checkout to watch source edits. Dependencies, build output, and Nx data use Compose volumes. The app and Redis publish on loopback using the `gateway` and `redis` ports from `pnpm ports`. Use a different `DEV_PORT_BASE` for another checkout or when running the host and container workflows together. Use the same value for all Compose commands for a given project. After dependency changes, run `pnpm dev:compose down -v` followed by `pnpm dev:compose up -d --build` to refresh the dependency volumes. The first command also removes the project's local Redis data.
+
+## Workspace checks
 
 Use Nx to run the same project checks as CI.
 
@@ -42,17 +50,9 @@ The check uses a fresh Compose project and a dynamically allocated loopback port
 
 ## Redis
 
-For the optional queue and Pub/Sub, start only Redis with rootless Podman Compose. Set `DEV_PORT_BASE` to an unused range for each checkout that runs concurrently. Use a unique Compose project name per checkout so each gets a separate network and volume.
+`pnpm dev` starts Redis through rootless `podman compose` in a project with its own network and volume. The pinned image is `docker.io/library/redis:7-alpine` and must be available locally. The launcher removes the project and its Redis data on exit. Set `REDIS_URL` before starting to reuse an existing Redis service. The gateway uses that same URL by default and accepts an explicit `REALTIME_REDIS_URL` override. The standalone realtime and worker targets read `REDIS_URL` directly.
 
-```sh
-export REDIS_HOST_PORT="$(pnpm --silent ports redis)"
-podman compose -p pixora-my-checkout-dev -f compose.yaml -f compose.dev.yaml up -d --wait
-export REALTIME_REDIS_URL="redis://127.0.0.1:${REDIS_HOST_PORT}"
-export REDIS_URL="$REALTIME_REDIS_URL"
-pnpm dev
-```
-
-The gateway reads `REALTIME_REDIS_URL`. The worker and standalone realtime entry read `REDIS_URL`. Stop the development stack with `podman compose -p pixora-my-checkout-dev -f compose.yaml -f compose.dev.yaml down`. The pinned Redis image is `docker.io/library/redis:7-alpine` and must be available locally. For integration tests, use a separate project and port. The subshell below tears down the test stack and its volume even if a test fails.
+For integration tests, use a separate project and port. The subshell below tears down the test stack and its volume even if a test fails.
 
 ```sh
 (

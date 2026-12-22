@@ -4,7 +4,8 @@
   "license": "MIT",
   "private": true,
   "scripts": {
-    "dev": "nx run-many -t serve --projects=web-gateway,web-site,web-docs,web-lantern-harbor,worker --parallel=5",
+    "dev": "node tools/development/live-reload.mjs",
+    "dev:compose": "node tools/development/compose.mjs",
     "ports": "node tools/development/ports.mjs",
     "prepare": "husky"
   },

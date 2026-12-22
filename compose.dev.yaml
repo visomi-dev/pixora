@@ -1,4 +1,60 @@
 services:
+  app:
+    image: localhost/${COMPOSE_PROJECT_NAME:-pixora}-live-reload:local
+    pull_policy: build
+    build:
+      context: .
+      target: development
+    init: true
+    environment:
+      HOST: 0.0.0.0
+      PORT: '8080'
+      REDIS_URL: redis://redis:6379
+    ports:
+      - '127.0.0.1:${DEV_HOST_PORT:-3000}:8080'
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - .:/workspace:Z
+      - development-node-modules:/workspace/node_modules
+      - development-dist:/workspace/dist
+      - development-nx:/workspace/.nx
+      - development-tmp:/workspace/tmp
+      # Keep workspace package links and generated files in container volumes too.
+      - /workspace/apps/web/docs/node_modules
+      - /workspace/apps/web/docs/.astro
+      - /workspace/apps/web/docs/.generated
+      - /workspace/apps/web/docs-e2e/node_modules
+      - /workspace/apps/web/gateway/node_modules
+      - /workspace/apps/web/gateway-e2e/node_modules
+      - /workspace/apps/web/lantern-harbor/node_modules
+      - /workspace/apps/web/lantern-harbor-e2e/node_modules
+      - /workspace/apps/web/realtime/node_modules
+      - /workspace/apps/web/site/node_modules
+      - /workspace/apps/web/site/.astro
+      - /workspace/apps/worker/node_modules
+      - /workspace/libs/core/node_modules
+      - /workspace/libs/shared/protocol/node_modules
+      - /workspace/libs/shared/protocol/dist
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 5s
+      timeout: 5s
+      start_period: 30s
+      retries: 30
+    stop_grace_period: 15s
+
   redis:
     ports:
       - '127.0.0.1:${REDIS_HOST_PORT:?Set REDIS_HOST_PORT}:6379'
+
+volumes:
+  development-node-modules:
+  development-dist:
+  development-nx:
+  development-tmp:

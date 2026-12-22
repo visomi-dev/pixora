@@ -1,4 +1,4 @@
-export function resolvePorts() {
+export function resolvePorts({ DEV_PORT_BASE: base } = process.env) {
   const defaults = {
     docs: 4321,
     'lantern-harbor': 5173,
@@ -10,7 +10,6 @@ export function resolvePorts() {
     redis: 16379,
     'redis-test': 26379,
   };
-  const base = process.env.DEV_PORT_BASE;
 
   if (base === undefined) {
     return defaults;
@@ -25,6 +24,16 @@ export function resolvePorts() {
   }
 
   return Object.fromEntries(names.map((name, offset) => [name, firstPort + offset]));
+}
+
+export function validPort(value, name = 'PORT') {
+  const port = Number(value);
+
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(`${name} must be an integer between 1 and 65535.`);
+  }
+
+  return port;
 }
 
 if (import.meta.main) {
