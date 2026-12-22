@@ -1,0 +1,209 @@
+diff --git a/dist/middleware.js b/dist/middleware.js
+index fb4ecb2f4848b34a70cc9090084f7254975f40d5..8326dc95107b81cdcf365f4c317af9ad5c1a2b3d 100644
+--- a/dist/middleware.js
++++ b/dist/middleware.js
+@@ -14,7 +14,7 @@ export default function createMiddleware(app, options) {
+ 	// stringified body includes req, res, next, locals directly
+ 	return async (...args) => {
+ 		// assume normal invocation at first
+-		const [req, res, next, locals] = args;
++		const [req, res, next, locals, renderOptions] = args;
+ 		// short circuit if it is an error invocation
+ 		if (req instanceof Error) {
+ 			const error = req;
+@@ -25,13 +25,16 @@ export default function createMiddleware(app, options) {
+ 			}
+ 		}
+ 		try {
+-			await handler(req, res, next, locals);
++			await handler(req, res, next, locals, renderOptions);
+ 		} catch (err) {
+-			logger.error(`Could not render ${req.url}`);
+-			console.error(err);
++			if (res.destroyed) return;
++			if (next) return next(err instanceof Error ? err : new Error("site_request_failed"));
++			logger.error("site_request_failed");
+ 			if (!res.headersSent) {
+ 				res.writeHead(500, `Server error`);
+ 				res.end();
++			} else {
++				res.destroy();
+ 			}
+ 		}
+ 	};
+diff --git a/dist/serve-app.js b/dist/serve-app.js
+index c7615409dbf3fc16283144b65e92df750d2a3d19..c794e26100d750b8609ae5c4f0527f51c7722547 100644
+--- a/dist/serve-app.js
++++ b/dist/serve-app.js
+@@ -1,4 +1,3 @@
+-import { AsyncLocalStorage } from "node:async_hooks";
+ import { createReadStream } from "node:fs";
+ import path from "node:path";
+ import { Readable } from "node:stream";
+@@ -6,34 +5,6 @@ import { createRequestFromNodeRequest, writeResponse, getAbortControllerCleanup
+ import { resolveClientDir } from "./shared.js";
+ const PRERENDERED_ROUTE_TYPES = ["page", "endpoint"];
+ /**
+-* Shared across every `createAppHandler` call so standalone mode (which builds
+-* the handler twice) does not register duplicate `unhandledRejection` listeners
+-* with separate AsyncLocalStorage stores. (#18624)
+-*/
+-const requestContext = new AsyncLocalStorage();
+-const abortedRequestErrors = new WeakSet();
+-let unhandledRejectionListenerInstalled = false;
+-/**
+-* `fallbackLogger` is the adapter logger of the first handler, used for rejections
+-* that happen outside any request.
+-*/
+-function installUnhandledRejectionListener(fallbackLogger) {
+-	if (unhandledRejectionListenerInstalled) return;
+-	unhandledRejectionListenerInstalled = true;
+-	process.on("unhandledRejection", (reason) => {
+-		const store = requestContext.getStore();
+-		if (!store) {
+-			const error = reason instanceof Error ? reason.stack || reason.message : String(reason);
+-			fallbackLogger.error(`Unhandled rejection outside request context\n${error}`);
+-			process.exitCode = 1;
+-			return;
+-		}
+-		if (reason instanceof Error && abortedRequestErrors.has(reason)) return;
+-		const error = reason instanceof Error ? reason.stack || reason.message : String(reason);
+-		store.logger.error(`Unhandled rejection while rendering ${store.url}\n${error}`);
+-	});
+-}
+-/**
+ * Read a prerendered error page from disk and return it as a Response.
+ * Returns undefined if the file doesn't exist or can't be read.
+ */
+@@ -69,7 +40,6 @@ async function readErrorPageFromDisk(client, status) {
+ */
+ export function createAppHandler(app, options) {
+ 	const logger = app.adapterLogger;
+-	installUnhandledRejectionListener(logger);
+ 	const client = resolveClientDir(options);
+ 	// Read prerendered error pages directly from disk instead of fetching over HTTP.
+ 	// This avoids SSRF risks and is more efficient.
+@@ -88,29 +58,18 @@ export function createAppHandler(app, options) {
+ 	};
+ 	// Use the configured body size limit. A value of 0 or Infinity disables the limit.
+ 	const effectiveBodySizeLimit = options.bodySizeLimit === 0 || options.bodySizeLimit === Number.POSITIVE_INFINITY ? undefined : options.bodySizeLimit;
+-	return async (req, res, next, locals) => {
+-		// Tag the exact error object emitted when this request's socket dies so
+-		// the unhandledRejection listener can tell client disconnects apart from
+-		// genuine errors that happen to carry the same code (e.g. ECONNRESET
+-		// from an outbound fetch in user code).
++	return async (req, res, next, locals, { renderNotFound = false } = {}) => {
++		// Distinguish an aborted upload from unrelated errors with the same code.
++		let disconnectError;
+ 		req.once("error", (error) => {
+-			if (error.code === "ECONNRESET") abortedRequestErrors.add(error);
++			if (error.code === "ECONNRESET") disconnectError = error;
+ 		});
+-		let request;
+ 		try {
+-			request = createRequestFromNodeRequest(req, {
++			const request = createRequestFromNodeRequest(req, {
+ 				allowedDomains: app.getAllowedDomains?.() ?? [],
+ 				bodySizeLimit: effectiveBodySizeLimit,
+ 				port: options.port
+ 			});
+-		} catch (err) {
+-			logger.error(`Could not render ${req.url}`);
+-			console.error(err);
+-			res.statusCode = 500;
+-			res.end("Internal Server Error");
+-			return;
+-		}
+-		try {
+ 			// Include prerendered routes so static-mode redirects remain dynamic.
+ 			let routeData = app.match(request, true);
+ 			// Normal matching can select a lower-priority on-demand route when a prerendered route
+@@ -118,47 +77,23 @@ export function createAppHandler(app, options) {
+ 			if (routeData?.prerender && PRERENDERED_ROUTE_TYPES.includes(routeData.type)) {
+ 				routeData = app.match(request);
+ 			}
+-			if (routeData) {
+-				await requestContext.run({
+-					url: request.url,
+-					logger
+-				}, async () => {
+-					const response = await app.render(request, {
+-						addCookieHeader: true,
+-						locals,
+-						routeData,
+-						prerenderedErrorPageFetch
+-					});
+-					await writeResponse(response, res);
+-				});
+-			} else if (next) {
+-				// Since we're not calling `writeResponse()`, clean up the AbortController and socket listeners
+-				const cleanup = getAbortControllerCleanup(req);
+-				if (cleanup) cleanup();
++			if (!routeData && next && !renderNotFound) {
++				getAbortControllerCleanup(req)?.();
+ 				return next();
+-			} else {
+-				await requestContext.run({
+-					url: request.url,
+-					logger
+-				}, async () => {
+-					const response = await app.render(request, {
+-						addCookieHeader: true,
+-						locals,
+-						prerenderedErrorPageFetch
+-					});
+-					await writeResponse(response, res);
+-				});
+ 			}
++			const response = await app.render(request, {
++				addCookieHeader: true,
++				locals,
++				routeData,
++				prerenderedErrorPageFetch,
++				throwOnError: Boolean(next)
++			});
++			await writeResponse(response, res, Boolean(next));
+ 		} catch (err) {
+-			// Client disconnected mid-request: the exact error object is tagged
+-			// in `abortedRequestErrors`, and there is nobody left to respond to.
+-			if (err instanceof Error && abortedRequestErrors.has(err)) return;
+-			// Any other failure is a genuine request error. Log it with the
+-			// request URL, then finish the response: a 500 while the headers are
+-			// still pending, or terminate the connection once a response has
+-			// already started.
+-			const error = err instanceof Error ? err.stack || err.message : String(err);
+-			logger.error(`Could not render ${request.url}\n${error}`);
++			if (res.destroyed || (disconnectError && err === disconnectError)) return;
++			getAbortControllerCleanup(req)?.();
++			if (next) return next(err instanceof Error ? err : new Error("site_request_failed"));
++			logger.error("site_request_failed");
+ 			if (!res.headersSent) {
+ 				res.statusCode = 500;
+ 				res.end("Internal Server Error");
+diff --git a/dist/server.js b/dist/server.js
+index f818b334fc5d679678b747bd1bc536249d0bb37a..c026628b37361f34697d19bafb923f508d0d7175 100644
+--- a/dist/server.js
++++ b/dist/server.js
+@@ -6,6 +6,8 @@ import { readHeadersJson } from "./shared.js";
+ import _startServer, { createStandaloneHandler } from "./standalone.js";
+ setGetEnv((key) => process.env[key]);
+ const app = createApp({ streaming: !options.experimentalDisableStreaming });
++// Route diagnostics emitted before rendering through the configured destination too.
++await app.getLogger();
+ const headersMap = options.staticHeaders ? readHeadersJson(app.manifest.outDir) : undefined;
+ export { options };
+ export const handler = options.mode === "middleware" ? createMiddleware(app, options) : createStandaloneHandler(app, options, headersMap);
+diff --git a/dist/types.d.ts b/dist/types.d.ts
+index 36604ba4ec5db32a5df79ec2f8737ccecd8765ef..758cdaa0556432e0b43de1948bfadb99dca8ca7b 100644
+--- a/dist/types.d.ts
++++ b/dist/types.d.ts
+@@ -43,7 +43,8 @@ type RequestHandlerParams = [
+     req: IncomingMessage,
+     res: ServerResponse,
+     next?: (err?: unknown) => void,
+-    locals?: object
++    locals?: object,
++    options?: { renderNotFound?: boolean }
+ ];
+ export type NodeAppHeadersJson = {
+     pathname: string;

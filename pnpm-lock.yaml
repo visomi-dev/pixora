@@ -162,6 +162,10 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  '@astrojs/node@11.2.1': 73483301d8155a9d3597c9a6af6c0b5df40aec06a17a8840d2143479c515e498
+  astro@7.5.2: 6bfa716886371b07ec5eb7ad7f1f9c82be8bbf5da5ba916d1c2bc8da7c03cebb
+
 importers:
 
   .:
@@ -249,7 +253,7 @@ importers:
         version: 8.76.0(eslint@10.17.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
       astro:
         specifier: 7.5.2
-        version: 7.5.2(@types/node@24.19.5)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(ioredis@6.2.0(supports-color@7.2.0))(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
+        version: 7.5.2(patch_hash=6bfa716886371b07ec5eb7ad7f1f9c82be8bbf5da5ba916d1c2bc8da7c03cebb)(@types/node@24.19.5)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(ioredis@6.2.0(supports-color@7.2.0))(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
       astro-eslint-parser:
         specifier: ^3.2.0
         version: 3.2.0(supports-color@7.2.0)
@@ -466,10 +470,10 @@ importers:
     dependencies:
       '@astrojs/node':
         specifier: 11.2.1
-        version: 11.2.1(astro@7.5.2(@types/node@24.19.5)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(ioredis@6.2.0(supports-color@7.2.0))(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))(supports-color@8.1.1)
+        version: 11.2.1(patch_hash=73483301d8155a9d3597c9a6af6c0b5df40aec06a17a8840d2143479c515e498)(astro@7.5.2(patch_hash=6bfa716886371b07ec5eb7ad7f1f9c82be8bbf5da5ba916d1c2bc8da7c03cebb)(@types/node@24.19.5)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(ioredis@6.2.0(supports-color@7.2.0))(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))(supports-color@8.1.1)
       astro:
         specifier: 7.5.2
-        version: 7.5.2(@types/node@24.19.5)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(ioredis@6.2.0(supports-color@7.2.0))(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
+        version: 7.5.2(patch_hash=6bfa716886371b07ec5eb7ad7f1f9c82be8bbf5da5ba916d1c2bc8da7c03cebb)(@types/node@24.19.5)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(ioredis@6.2.0(supports-color@7.2.0))(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
 
   apps/worker:
     dependencies:
@@ -6840,10 +6844,10 @@ snapshots:
       github-slugger: 2.0.0
       satteri: 0.11.7
 
-  '@astrojs/node@11.2.1(astro@7.5.2(@types/node@24.19.5)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(ioredis@6.2.0(supports-color@7.2.0))(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))(supports-color@8.1.1)':
+  '@astrojs/node@11.2.1(patch_hash=73483301d8155a9d3597c9a6af6c0b5df40aec06a17a8840d2143479c515e498)(astro@7.5.2(patch_hash=6bfa716886371b07ec5eb7ad7f1f9c82be8bbf5da5ba916d1c2bc8da7c03cebb)(@types/node@24.19.5)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(ioredis@6.2.0(supports-color@7.2.0))(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))(supports-color@8.1.1)':
     dependencies:
       '@astrojs/internal-helpers': 0.14.0
-      astro: 7.5.2(@types/node@24.19.5)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(ioredis@6.2.0(supports-color@7.2.0))(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
+      astro: 7.5.2(patch_hash=6bfa716886371b07ec5eb7ad7f1f9c82be8bbf5da5ba916d1c2bc8da7c03cebb)(@types/node@24.19.5)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(ioredis@6.2.0(supports-color@7.2.0))(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
       send: 1.2.1(supports-color@8.1.1)
     transitivePeerDependencies:
       - supports-color
@@ -9712,7 +9716,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  astro@7.5.2(@types/node@24.19.5)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(ioredis@6.2.0(supports-color@7.2.0))(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1):
+  astro@7.5.2(patch_hash=6bfa716886371b07ec5eb7ad7f1f9c82be8bbf5da5ba916d1c2bc8da7c03cebb)(@types/node@24.19.5)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(ioredis@6.2.0(supports-color@7.2.0))(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1):
     dependencies:
       '@astrojs/compiler-rs': 0.6.0(@typescript-eslint/types@8.76.0)
       '@astrojs/internal-helpers': 0.14.0

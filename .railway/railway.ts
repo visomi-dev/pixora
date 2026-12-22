@@ -21,6 +21,7 @@ export const watchPatterns = [
   '/.node-version',
   '/Dockerfile',
   '/.dockerignore',
+  '/patches/**',
   '/.railway/**',
 ];
 

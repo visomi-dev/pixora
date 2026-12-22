@@ -38,7 +38,8 @@
       "{workspaceRoot}/package.json",
       "{workspaceRoot}/pnpm-lock.yaml",
       "{workspaceRoot}/pnpm-workspace.yaml",
-      "{workspaceRoot}/.node-version"
+      "{workspaceRoot}/.node-version",
+      "{workspaceRoot}/patches/**/*"
     ],
     "webStyles": ["{workspaceRoot}/styles.base.css", "{workspaceRoot}/.postcssrc.json"]
   },

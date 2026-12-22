@@ -7,3 +7,5 @@ From the workspace root, use `pnpm nx serve web-site` for Astro development or `
 The root redirects to `/en/`. English and Spanish pages share the templates under `src/pages/[locale]/` and take their copy from `src/i18n.ts`. The language links keep visitors on the corresponding page. The site uses external stylesheets and plain links for the gateway's Content Security Policy.
 
 Run `pnpm nx test web-site` to check the Astro output and `pnpm nx e2e web-site` to test both locales through the compiled gateway.
+
+The pnpm patches for Astro and its Node adapter keep request URLs and exception details out of production logs and hand failures to the gateway. Re-evaluate both patches whenever Astro or the adapter is upgraded.

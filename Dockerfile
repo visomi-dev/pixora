@@ -27,6 +27,7 @@ COPY apps/web/site/package.json ./apps/web/site/
 COPY apps/web/docs-e2e/package.json ./apps/web/docs-e2e/
 COPY apps/web/gateway-e2e/package.json ./apps/web/gateway-e2e/
 COPY apps/web/lantern-harbor-e2e/package.json ./apps/web/lantern-harbor-e2e/
+COPY patches ./patches
 RUN HUSKY=0 pnpm install --frozen-lockfile
 
 FROM deps AS workspace
@@ -66,6 +67,7 @@ COPY apps/web/realtime/package.json ./apps/web/realtime/
 COPY apps/worker/package.json ./apps/worker/
 COPY libs/shared/protocol/package.json ./libs/shared/protocol/
 COPY libs/shared/observability/package.json ./libs/shared/observability/
+COPY patches ./patches
 RUN pnpm install --frozen-lockfile --prod --ignore-scripts
 
 FROM ${NODE_IMAGE} AS runtime
