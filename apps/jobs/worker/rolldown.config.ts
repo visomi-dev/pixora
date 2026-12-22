@@ -23,7 +23,7 @@ export default defineConfig({
     },
   ],
   output: {
-    dir: '../../dist/apps/worker',
+    dir: '../../../dist/apps/jobs/worker',
     cleanDir: true,
     format: 'es',
     sourcemap: true,

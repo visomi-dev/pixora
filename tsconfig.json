@@ -34,7 +34,7 @@
       "path": "./apps/web/realtime"
     },
     {
-      "path": "./apps/worker"
+      "path": "./apps/jobs/worker"
     },
     {
       "path": "./libs/shared/observability"

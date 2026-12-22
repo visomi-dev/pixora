@@ -138,6 +138,10 @@ runtime_check='
 '
 
 compose exec -T gateway sh -ec "$runtime_check"
+compose run --rm --no-deps -T worker sh -ec '
+  test "$(cat app-entrypoint)" = dist/apps/jobs/worker/main.js
+  test -f dist/apps/jobs/worker/main.js
+'
 compose run --rm --no-deps -T worker sh -ec "$runtime_check"
 
 worker_status=0

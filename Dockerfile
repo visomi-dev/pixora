@@ -21,7 +21,7 @@ COPY libs/shared/observability/package.json ./libs/shared/observability/
 COPY apps/web/gateway/package.json ./apps/web/gateway/
 COPY apps/web/docs/package.json ./apps/web/docs/
 COPY apps/web/realtime/package.json ./apps/web/realtime/
-COPY apps/worker/package.json ./apps/worker/
+COPY apps/jobs/worker/package.json ./apps/jobs/worker/
 COPY apps/web/lantern-harbor/package.json ./apps/web/lantern-harbor/
 COPY apps/web/site/package.json ./apps/web/site/
 COPY apps/web/docs-e2e/package.json ./apps/web/docs-e2e/
@@ -43,12 +43,13 @@ FROM workspace AS build
 
 ARG APP_NAME
 
-RUN case "$APP_NAME" in \
+RUN build_project="$APP_NAME" \
+    && case "$APP_NAME" in \
       web-gateway) app_dir=apps/web/gateway ;; \
-      worker) app_dir=apps/worker ;; \
+      worker) build_project=jobs-worker; app_dir=apps/jobs/worker ;; \
       *) echo "Unknown APP_NAME: $APP_NAME" >&2; exit 1 ;; \
     esac \
-    && pnpm nx build "$APP_NAME" \
+    && pnpm nx build "$build_project" \
     && printf '%s\n' "dist/$app_dir/main.js" > app-entrypoint \
     && ln -s "/app/$app_dir/node_modules" "dist/$app_dir/node_modules" \
     && if [ "$APP_NAME" = web-gateway ]; then \
@@ -64,7 +65,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/gateway/package.json ./apps/web/gateway/
 COPY apps/web/site/package.json ./apps/web/site/
 COPY apps/web/realtime/package.json ./apps/web/realtime/
-COPY apps/worker/package.json ./apps/worker/
+COPY apps/jobs/worker/package.json ./apps/jobs/worker/
 COPY libs/shared/protocol/package.json ./libs/shared/protocol/
 COPY libs/shared/observability/package.json ./libs/shared/observability/
 COPY patches ./patches

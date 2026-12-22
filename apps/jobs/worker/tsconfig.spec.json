@@ -1,7 +1,7 @@
 {
-  "extends": "../../tsconfig.base.json",
+  "extends": "../../../tsconfig.base.json",
   "compilerOptions": {
-    "outDir": "../../dist/out-tsc/worker/spec",
+    "outDir": "../../../dist/out-tsc/jobs-worker/spec",
     "types": ["vitest/globals", "vitest/importMeta", "vite/client", "node", "vitest"],
     "esModuleInterop": true
   },

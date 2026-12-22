@@ -103,7 +103,7 @@
     },
     "jaeger-check": {
       "command": "node tools/deployment/jaeger-check.mjs",
-      "dependsOn": ["build", "worker:build"],
+      "dependsOn": ["build", "jobs-worker:build"],
       "cache": false
     },
     "container-check": {
@@ -117,7 +117,7 @@
         "{workspaceRoot}/.dockerignore",
         "{workspaceRoot}/tools/deployment/**/*",
         "{workspaceRoot}/.railway/**/*",
-        "{workspaceRoot}/apps/worker/**/*"
+        "{workspaceRoot}/apps/jobs/worker/**/*"
       ],
       "options": {
         "command": "bash tools/deployment/container.sh"

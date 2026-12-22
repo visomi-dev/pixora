@@ -4,7 +4,7 @@ PixiJS owns rendering, GPU resources, the display tree, and hit testing. Pixora 
 
 ## Workspace layout
 
-Apps live in `apps/<platform>/<name>` with Nx project names `<platform>-<name>`. The site, docs, Lantern Harbor, gateway, and realtime service use the `web` platform. Background jobs live in `apps/worker`. Future Electron apps can use `desktop`. Libraries live in `libs/<name>` or `libs/<scope>/<name>`. The Pixora package lives in `libs/core` as one Nx project.
+Apps live in `apps/<platform>/<name>` with Nx project names `<platform>-<name>`. The site, docs, Lantern Harbor, gateway, and realtime service use the `web` platform. Queue workers use the `jobs` platform. The `jobs-worker` project lives in `apps/jobs/worker`. Future Electron apps can use `desktop`. Libraries live in `libs/<name>` or `libs/<scope>/<name>`. The Pixora package lives in `libs/core` as one Nx project.
 
 The workspace uses native Nx web, Node, JavaScript library, and Playwright scaffolds. Vite, Rolldown, Vitest, ESLint, TypeScript, and Playwright plugins infer targets from their configuration files. The Astro site and docs use explicit build and serve commands and run `astro check` as part of `typecheck`. Core uses a tsdown build and publishes from its build output. Each web app has a sibling Playwright project. See the [generator commands](development.md#project-generators).
 
