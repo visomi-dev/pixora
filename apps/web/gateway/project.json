@@ -5,6 +5,25 @@
   "projectType": "application",
   "tags": ["scope:web-backend", "type:app"],
   "targets": {
+    "deployment-check": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "tsc --noEmit --ignoreConfig --module esnext --moduleResolution bundler --allowImportingTsExtensions --target es2022 --types node --skipLibCheck .railway/railway.ts",
+          "eslint .railway"
+        ],
+        "parallel": false
+      },
+      "inputs": [
+        "default",
+        "{workspaceRoot}/.railway/**/*",
+        "{workspaceRoot}/eslint.config.mjs",
+        "{workspaceRoot}/tools/lint-rules/**/*",
+        {
+          "externalDependencies": ["typescript", "eslint", "railway"]
+        }
+      ]
+    },
     "prune-lockfile": {
       "dependsOn": ["build"],
       "cache": true,

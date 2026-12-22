@@ -46,7 +46,7 @@ jobs:
             pnpm nx format:check --base="$NX_BASE" --head="$NX_HEAD"
           fi
       - name: Lint and check types
-        run: pnpm nx "$NX_TASK_COMMAND" -t lint typecheck
+        run: pnpm nx "$NX_TASK_COMMAND" -t lint typecheck deployment-check
       - name: Build and test
         run: pnpm nx "$NX_TASK_COMMAND" -t build test-ci
       - name: Run end-to-end tests
