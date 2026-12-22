@@ -1,6 +1,6 @@
 import node from '@astrojs/node';
-import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'astro/config';
+import { defaultClientConditions } from 'vite';
 
 export default defineConfig({
   site: 'https://pixora.visomi.dev',
@@ -18,7 +18,7 @@ export default defineConfig({
   devToolbar: { enabled: false },
   vite: {
     build: { assetsInlineLimit: 0, sourcemap: 'hidden' },
-    plugins: [tailwindcss()],
+    resolve: { conditions: ['@pixora/source', ...defaultClientConditions], dedupe: ['pixi.js'] },
     css: { postcss: { plugins: [] } },
   },
 });

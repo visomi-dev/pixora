@@ -502,6 +502,16 @@ importers:
       astro:
         specifier: 7.5.2
         version: 7.5.2(patch_hash=6bfa716886371b07ec5eb7ad7f1f9c82be8bbf5da5ba916d1c2bc8da7c03cebb)(@types/node@24.19.5)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(ioredis@6.2.0(supports-color@7.2.0))(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
+    devDependencies:
+      '@fontsource/unbounded':
+        specifier: ^5.3.1
+        version: 5.3.1
+      pixi.js:
+        specifier: ^8.24.0
+        version: 8.24.0
+      pixora:
+        specifier: workspace:*
+        version: link:../../../libs/core
 
   libs/core:
     dependencies:
@@ -1800,6 +1810,9 @@ packages:
 
   '@fontsource/manrope@5.3.2':
     resolution: {integrity: sha512-XoKwTV3pk08nYlKOwqAIbKeqVUvAy5pmnZU2QzV4L7Jg1V9oyhGeXK23/+OeW80BEdmssChwp+uw1Tl2FGtJDQ==}
+
+  '@fontsource/unbounded@5.3.1':
+    resolution: {integrity: sha512-X1xvgcIEPHZ3CdsDlp/s7F8LNNg6IzuIuGKqd8QU6MHcrD9J2+AL3kcb/KO8M+4mS4aS9fEnKrEGWDt4sSK0Ew==}
 
   '@gerrit0/mini-shiki@3.23.0':
     resolution: {integrity: sha512-bEMORlG0cqdjVyCEuU0cDQbORWX+kYCeo0kV1lbxF5bt4r7SID2l9bqsxJEM0zndaxpOUT7riCyIVEuqq/Ynxg==}
@@ -8082,6 +8095,8 @@ snapshots:
   '@fontsource/jetbrains-mono@5.3.1': {}
 
   '@fontsource/manrope@5.3.2': {}
+
+  '@fontsource/unbounded@5.3.1': {}
 
   '@gerrit0/mini-shiki@3.23.0':
     dependencies:

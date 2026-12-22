@@ -1,0 +1,16 @@
+---
+import type { LandingCopy } from '../landing-copy';
+
+type Props = { copy: LandingCopy };
+const { copy } = Astro.props;
+---
+
+<div class="row">
+  <a class="btn" href="/docs/guides/first-game/">
+    {copy.cta1}
+  </a>
+
+  <a class="btn alt" href="/play/">
+    {copy.cta2}
+  </a>
+</div>

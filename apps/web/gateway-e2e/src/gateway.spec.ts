@@ -31,7 +31,7 @@ test('serves the site, docs and playable game without browser errors', async ({ 
 
   await page.goto('/');
 
-  await expect(page.getByRole('heading', { name: 'Build web games with PixiJS' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Draw with PixiJS. Build the game with Pixora.' })).toBeVisible();
 
   await expect(page.locator('html')).not.toHaveAttribute('data-csp-violation', /.+/);
 

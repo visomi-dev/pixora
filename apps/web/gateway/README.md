@@ -5,7 +5,7 @@ Run `pnpm nx serve web-gateway` from the workspace root. Nx builds the applicati
 | Route          | Content                                          |
 | -------------- | ------------------------------------------------ |
 | `/`            | Redirect to `/en/`                               |
-| `/en/`, `/es/` | Pixora marketing site                            |
+| `/en/`, `/es/` | Pixora Puerto landing page                       |
 | `/docs/`       | Documentation, demos, and the agent text indexes |
 | `/play/`       | Lantern Harbor                                   |
 | `/socket.io/`  | Socket.IO polling and WebSocket upgrades         |

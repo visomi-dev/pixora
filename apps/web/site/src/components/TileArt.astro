@@ -1,0 +1,305 @@
+---
+type Props = { index: number };
+const { index } = Astro.props;
+---
+
+<svg viewBox="0 0 330 200" aria-hidden="true" focusable="false">
+  {index === 0 && (
+    <g>
+      <rect
+        x="60"
+        y="34"
+        width="150"
+        height="112"
+        rx="8"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="3"
+        stroke-linejoin="round"
+        stroke-linecap="round"
+        opacity=".55"
+      />
+
+      <g
+        transform="translate(100 72) scale(0.9)"
+        fill="currentColor"
+        fill-opacity=".25"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linejoin="round"
+      >
+        <path d="M0-20 15-9V8L0 19-15 8V-9Z" />
+
+        <path d="M0-20 6.5-9V8L0 19-6.5 8V-9Z" fill="none" />
+
+        <circle r="4" fill="currentColor" fill-opacity="1" />
+      </g>
+
+      <g
+        transform="translate(150 92) scale(0.7)"
+        fill="currentColor"
+        fill-opacity=".25"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linejoin="round"
+      >
+        <path d="M0-20 15-9V8L0 19-15 8V-9Z" />
+
+        <path d="M0-20 6.5-9V8L0 19-6.5 8V-9Z" fill="none" />
+
+        <circle r="4" fill="currentColor" fill-opacity="1" />
+      </g>
+
+      <rect x="122" y="64" width="150" height="112" rx="8" fill="currentColor" />
+
+      <g fill="var(--tile-background)">
+        <rect x="176" y="98" width="13" height="44" rx="3" />
+
+        <rect x="204" y="98" width="13" height="44" rx="3" />
+      </g>
+    </g>
+  )}
+
+  {index === 1 && (
+    <g>
+      <g transform="translate(82 40)">
+        <rect width="46" height="46" rx="9" fill="none" stroke="currentColor" stroke-width="3" />
+
+        <path
+          d="M15 27l8-9 8 9"
+          transform="rotate(0 23 23)"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </g>
+
+      <g transform="translate(30 92)">
+        <rect width="46" height="46" rx="9" fill="none" stroke="currentColor" stroke-width="3" />
+
+        <path
+          d="M15 27l8-9 8 9"
+          transform="rotate(-90 23 23)"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </g>
+
+      <g transform="translate(82 92)">
+        <rect width="46" height="46" rx="9" fill="none" stroke="currentColor" stroke-width="3" />
+
+        <path
+          d="M15 27l8-9 8 9"
+          transform="rotate(180 23 23)"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </g>
+
+      <g transform="translate(134 92)">
+        <rect width="46" height="46" rx="9" fill="none" stroke="currentColor" stroke-width="3" />
+
+        <path
+          d="M15 27l8-9 8 9"
+          transform="rotate(90 23 23)"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </g>
+
+      <circle
+        cx="252"
+        cy="96"
+        r="50"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="3"
+        stroke-linejoin="round"
+        stroke-linecap="round"
+      />
+
+      <circle cx="268" cy="82" r="24" fill="currentColor" />
+    </g>
+  )}
+
+  {index === 2 && (
+    <g>
+      <rect
+        x="40"
+        y="30"
+        width="250"
+        height="150"
+        rx="8"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="3"
+        stroke-linejoin="round"
+        stroke-linecap="round"
+      />
+
+      <path
+        d="M56 56h64M230 56h44M165 30v26M165 180v-20"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="3"
+        stroke-linejoin="round"
+        stroke-linecap="round"
+        stroke-dasharray="2 8"
+      />
+
+      <rect x="54" y="44" width="70" height="22" rx="5" fill="currentColor" />
+
+      <g fill="currentColor">
+        <circle cx="230" cy="55" r="8" />
+
+        <circle cx="251" cy="55" r="8" />
+
+        <circle cx="272" cy="55" r="8" fill="none" stroke="currentColor" stroke-width="3" />
+      </g>
+
+      <rect x="110" y="136" width="110" height="28" rx="14" fill="currentColor" />
+
+      <g
+        transform="translate(165 98) scale(1)"
+        fill="currentColor"
+        fill-opacity=".25"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linejoin="round"
+      >
+        <path d="M0-20 15-9V8L0 19-15 8V-9Z" />
+
+        <path d="M0-20 6.5-9V8L0 19-6.5 8V-9Z" fill="none" />
+
+        <circle r="4" fill="currentColor" fill-opacity="1" />
+      </g>
+    </g>
+  )}
+
+  {index === 3 && (
+    <g>
+      <path
+        d="M40 166C150 166 130 60 262 56"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="3"
+        stroke-linejoin="round"
+        stroke-linecap="round"
+        stroke-dasharray="1 11"
+        stroke-width="5"
+      />
+
+      <g opacity=".3">
+        <path
+          transform="translate(74 162) scale(0.9)"
+          d="M-23 12-18 0-9-4 0-22 9-4 18 0 23 12 8 9 0 14-8 9Z"
+          fill="currentColor"
+        />
+      </g>
+
+      <g opacity=".55">
+        <path
+          transform="translate(150 116) scale(1.2)"
+          d="M-23 12-18 0-9-4 0-22 9-4 18 0 23 12 8 9 0 14-8 9Z"
+          fill="currentColor"
+        />
+      </g>
+
+      <path
+        transform="translate(262 60) scale(1.7)"
+        d="M-23 12-18 0-9-4 0-22 9-4 18 0 23 12 8 9 0 14-8 9Z"
+        fill="currentColor"
+      />
+    </g>
+  )}
+
+  {index === 4 && (
+    <g>
+      <rect
+        x="26"
+        y="40"
+        width="128"
+        height="128"
+        rx="8"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="3"
+        stroke-linejoin="round"
+        stroke-linecap="round"
+      />
+
+      <rect
+        x="178"
+        y="40"
+        width="128"
+        height="128"
+        rx="8"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="3"
+        stroke-linejoin="round"
+        stroke-linecap="round"
+      />
+
+      <path
+        d="M154 104h24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="3"
+        stroke-linejoin="round"
+        stroke-linecap="round"
+      />
+
+      <g transform="translate(26 40)">
+        <circle cx="40" cy="44" r="13" fill="currentColor" />
+
+        <circle cx="88" cy="82" r="13" fill="none" stroke="currentColor" stroke-width="4" />
+      </g>
+
+      <g transform="translate(178 40)">
+        <circle cx="40" cy="44" r="13" fill="none" stroke="currentColor" stroke-width="4" />
+
+        <circle cx="88" cy="82" r="13" fill="currentColor" />
+      </g>
+    </g>
+  )}
+
+  {index === 5 && (
+    <g>
+      <path
+        d="M124 166l-26-14 22-86 34-18 34 18 22 86-26 14-30 12zM154 48v130M120 66l34 16 34-16M98 152l56-18 56 18M154 82v52"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="3"
+        stroke-linejoin="round"
+        stroke-linecap="round"
+      />
+
+      <circle cx="154" cy="82" r="9" fill="currentColor" />
+
+      <path
+        d="M164 78l50-28"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="3"
+        stroke-linejoin="round"
+        stroke-linecap="round"
+      />
+
+      <rect x="212" y="30" width="86" height="32" rx="6" fill="currentColor" />
+
+      <rect x="224" y="42" width="50" height="7" rx="3" fill="var(--tile-background)" />
+    </g>
+  )}
+</svg>

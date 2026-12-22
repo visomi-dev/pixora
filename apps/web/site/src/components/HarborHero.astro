@@ -1,0 +1,47 @@
+---
+import type { Locale } from '../i18n';
+import type { LandingCopy } from '../landing-copy';
+import LandingActions from './LandingActions.astro';
+
+type Props = { copy: LandingCopy; locale: Locale };
+const { copy, locale } = Astro.props;
+const phoneArt = locale === 'en' ? '-en' : '';
+---
+
+<section class="hero" aria-labelledby="headline">
+  <div class="art" data-scene="harbor" role="img" aria-label={copy.seaA}>
+    <picture class="poster">
+      <source media="(min-width: 1600px)" srcset="/art/harbor-large.webp" width="1920" height="900" />
+
+      <source media="(min-width: 901px)" srcset="/art/harbor-wide.webp" width="1440" height="846" />
+
+      <source media="(min-width: 561px)" srcset="/art/harbor-tablet.webp" width="768" height="1024" />
+
+      <source media="(min-width: 376px)" srcset={`/art/harbor-phone${phoneArt}.webp`} width="780" height="1688" />
+
+      <img fetchpriority="high" src={`/art/harbor-small${phoneArt}.webp`} width="720" height="1480" alt="" />
+    </picture>
+
+    <div class="scene-mount"></div>
+  </div>
+
+  <div class="wrap">
+    <div class="copy">
+      <h1 id="headline">{copy.h1}</h1>
+
+      <p>{copy.sub}</p>
+
+      <LandingActions copy={copy} />
+
+      <small>{copy.note}</small>
+    </div>
+
+    <div class="lane" aria-hidden="true"></div>
+
+    <div class="hud">
+      <code id="score">score.value = 0</code>
+
+      <span>{copy.hint}</span>
+    </div>
+  </div>
+</section>

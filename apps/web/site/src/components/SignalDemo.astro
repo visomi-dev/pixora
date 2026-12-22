@@ -1,0 +1,106 @@
+---
+import type { LandingCopy } from '../landing-copy';
+
+type Props = { copy: LandingCopy; spanish: boolean };
+const { copy, spanish } = Astro.props;
+const controls = [
+  { name: 'x', min: 20, max: 300, value: 160, initial: '160' },
+  { name: 'scale', min: 6, max: 22, value: 14, initial: '1.4' },
+  { name: 'rotation', min: -157, max: 157, value: 0, initial: '0.00' },
+];
+const swatches = [
+  { name: 'glass', label: spanish ? 'Azul' : 'Blue' },
+  { name: 'pink', label: spanish ? 'Rosa' : 'Pink' },
+  { name: 'amber', label: spanish ? 'Ámbar' : 'Amber' },
+];
+---
+
+<section class="band sig">
+  <div class="wrap">
+    <h2>{copy.sigH}</h2>
+
+    <p>{copy.sigP}</p>
+
+    <div class="play">
+      <div class="ctl signal-controls" hidden>
+        {controls.map(({ name, min, max, value, initial }) => (
+          <label for={`range-${name}`}>
+            <code>{name}</code>
+
+            <output id={`value-${name}`} for={`range-${name}`}>
+              {initial}
+            </output>
+
+            <input
+              id={`range-${name}`}
+              name={name}
+              type="range"
+              min={min}
+              max={max}
+              value={value}
+              aria-valuetext={initial}
+            />
+          </label>
+        ))}
+
+        <fieldset>
+          <legend>
+            <code>glow</code>
+          </legend>
+
+          <span class="sw">
+            {swatches.map(({ name, label }, index) => (
+              <button
+                type="button"
+                class={`swatch-${name}`}
+                data-glow={name}
+                aria-label={label}
+                aria-pressed={index === 0}
+              ></button>
+            ))}
+          </span>
+
+          <output id="value-glow" class="visually-hidden">
+            {swatches[0].label}
+          </output>
+        </fieldset>
+      </div>
+
+      <dl class="static-signal-values">
+        {controls.map(({ name, initial }) => (
+          <div>
+            <dt>
+              <code>{name}</code>
+            </dt>
+
+            <dd>
+              <code>{initial}</code>
+            </dd>
+          </div>
+        ))}
+
+        <div>
+          <dt>
+            <code>glow</code>
+          </dt>
+
+          <dd>
+            <code>0x91dafa</code>
+          </dd>
+        </div>
+      </dl>
+
+      <div class="stage" data-scene="signals" role="img" aria-label={copy.stageA}>
+        <picture class="poster">
+          <source media="(min-width: 901px)" srcset="/art/lantern-wide.webp" width="643" height="381" />
+
+          <source media="(min-width: 561px)" srcset="/art/lantern-tablet.webp" width="708" height="381" />
+
+          <img src="/art/lantern.webp" loading="lazy" width="708" height="762" alt="" />
+        </picture>
+
+        <div class="scene-mount"></div>
+      </div>
+    </div>
+  </div>
+</section>

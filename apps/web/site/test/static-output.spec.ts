@@ -9,6 +9,6 @@ it('emits assets in the client directory and a middleware entry in the server di
   const entry: unknown = await import(new URL('server/entry.mjs', output).href);
 
   expect(assets.some((path) => path.endsWith('.css'))).toBe(true);
-  expect(assets.some((path) => path.endsWith('.png'))).toBe(true);
+  expect(assets.some((path) => path.endsWith('.js'))).toBe(true);
   expect(entry).toHaveProperty('handler', expect.any(Function));
 });

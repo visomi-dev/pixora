@@ -1,0 +1,59 @@
+---
+import type { LandingCopy } from '../landing-copy';
+import CopyButton from './CopyButton.astro';
+import LandingActions from './LandingActions.astro';
+
+type Props = { copy: LandingCopy; spanish: boolean };
+const { copy, spanish } = Astro.props;
+const fallback = spanish ? 'Texto seleccionado. Cópialo manualmente.' : 'Text selected. Copy it manually.';
+const commands = `git clone https://github.com/visomi-dev/pixora
+cd pixora
+pnpm install --frozen-lockfile
+pnpm nx serve web-lantern-harbor`;
+---
+
+<section class="band ag">
+  <div class="wrap">
+    <div>
+      <h2>{copy.agH}</h2>
+
+      <p>{copy.agP}</p>
+    </div>
+
+    <div class="say">
+      <q id="prompt">{copy.prompt}</q>
+
+      <CopyButton copy={copy} target="prompt" fallback={fallback} />
+    </div>
+  </div>
+</section>
+
+<section class="band st">
+  <div class="wrap">
+    <div class="cols">
+      <div>
+        <h2>{copy.stH}</h2>
+
+        <p>{copy.stP}</p>
+
+        <LandingActions copy={copy} />
+      </div>
+
+      <figure>
+        <pre tabindex="0" aria-label={copy.stH}><code id="commands">{commands}</code></pre>
+
+        <CopyButton copy={copy} target="commands" fallback={fallback} />
+      </figure>
+    </div>
+
+    <div class="faq">
+      {copy.faq.map(([question, answer]) => (
+        <details>
+          <summary>{question}</summary>
+
+          <p>{answer}</p>
+        </details>
+      ))}
+    </div>
+  </div>
+</section>
