@@ -26,6 +26,8 @@ pnpm nx run-many -t e2e
 
 The Playwright suites build their dependencies first. Docs and Lantern Harbor run standalone previews on loopback ports 14321 and 15173. Run `pnpm nx e2e web-site` for the localized site suite. It boots the compiled gateway on port 14322, and the gateway suite uses port 13000. They use `/usr/bin/chromium` locally. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use another Chromium binary.
 
+In CI, the `verify` job selects affected projects with an `e2e` target. On manual `workflow_dispatch` runs, it selects every project with that target. A separate `e2e` matrix job runs `pnpm nx run <project>:e2e` for each selected project. The `required` job accepts a skipped `e2e` job only when `verify` selected no suites.
+
 ## Production images
 
 Run the container check with rootless Podman.
