@@ -47,6 +47,10 @@
 
 - Use synthetic fixtures for tests and examples. Inspect logs and reports for secrets and private data before sharing them.
 - Keep documentation lookup queries free of credentials, private data, and proprietary code.
+- Use only allowlisted fields and controlled values in traces and logs.
+- Never record bodies, credentials, cookies, tokens, IP addresses, user agents, user or player identifiers (including hashes), raw URLs or query strings, room names, job payloads, Redis keys, or raw exception messages or stacks in telemetry.
+- Generate random correlation IDs scoped to a single operation. Treat client-supplied IDs as untrusted and do not use them for correlation.
+- Require an explicit capture policy for new instrumentation or exporters.
 
 ## Skill selection
 

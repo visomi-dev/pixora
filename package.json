@@ -9,6 +9,7 @@
     "ports": "node tools/development/ports.mjs",
     "prepare": "husky"
   },
+  "packageManager": "pnpm@12.15.0",
   "devEngines": {
     "runtime": {
       "name": "node",
