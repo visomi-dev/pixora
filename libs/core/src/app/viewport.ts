@@ -73,6 +73,7 @@ export function createViewport(
   let desired = readMount(mount);
   const size = signal<ViewportSize>(design ?? Object.freeze(desired));
   const scale = signal(1);
+  const textResolution = design ? signal<number>() : undefined;
   const orientation = signal<'landscape' | 'portrait'>('landscape');
   const viewport: Viewport = {
     size: computed(() => size.value),
@@ -118,13 +119,9 @@ export function createViewport(
     canvas.hidden = width === 0 || height === 0;
     canvas.style.display = canvas.hidden ? 'none' : 'block';
 
-    if (!sizeChanged) {
-      return true;
-    }
-
     const factor = design ? Math.min(width / design.width, height / design.height) : 1;
 
-    if (design && mask) {
+    if (sizeChanged && design && mask) {
       const contentWidth = design.width * factor;
       const contentHeight = design.height * factor;
       const x = (width - contentWidth) / 2;
@@ -136,10 +133,19 @@ export function createViewport(
     }
 
     batch(() => {
+      if (textResolution && factor > 0) {
+        // Keep downscaled glyphs at least 1x and cap the cost of magnifying them.
+        // Include the native DPR in the range so a unit fit scale uses native density.
+        const min = Math.min(1, nextResolution);
+        const max = Math.max(4, nextResolution);
+
+        textResolution.value = Math.min(max, Math.max(min, nextResolution * factor));
+      }
+
       orientation.value = width >= height ? 'landscape' : 'portrait';
       scale.value = factor;
 
-      if (!design) {
+      if (!design && sizeChanged) {
         size.value = Object.freeze(desired);
       }
     });
@@ -149,5 +155,5 @@ export function createViewport(
 
   apply();
 
-  return { viewport, apply };
+  return { viewport, textResolution, apply };
 }

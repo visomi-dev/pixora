@@ -21,6 +21,17 @@ afterEach(() => {
 async function openGame() {
   stubTextCanvas();
   // Only the renderer and browser asset decoding need substitutes in Node.
+  vi.spyOn(DOMAdapter.get(), 'createCanvas').mockImplementation(
+    (width, height) =>
+      ({
+        width,
+        height,
+        getContext: () => ({
+          createLinearGradient: () => ({ addColorStop: vi.fn() }),
+          fillRect: vi.fn(),
+        }),
+      }) as unknown as HTMLCanvasElement,
+  );
   vi.spyOn(DOMAdapter.get(), 'getBaseUrl').mockReturnValue('http://example.test/');
   vi.spyOn(Assets.loader, 'load').mockImplementation(async (sources) =>
     Object.fromEntries(sources.map((source) => [typeof source === 'string' ? source : source.src, Texture.EMPTY])),

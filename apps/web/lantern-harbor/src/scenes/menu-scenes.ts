@@ -11,6 +11,7 @@ import {
   signal,
   tween,
 } from 'pixora';
+import { FillGradient } from 'pixi.js';
 
 import { drawBody, drawShip } from '../flight-art';
 import { Navigation, type Results } from '../navigation';
@@ -39,10 +40,26 @@ export class MenuScene extends HarborScene {
   }
 
   protected override compose(): void {
+    const shadeHeight = 255;
+    const shade = new FillGradient({
+      textureSpace: 'local',
+      start: { x: 0, y: 0 },
+      end: { x: 0, y: 1 },
+      colorStops: [
+        { offset: 0, color: 'rgba(8, 19, 32, 0.38)' },
+        { offset: 0.6, color: 'rgba(8, 19, 32, 0.38)' },
+        { offset: 0.69, color: 'rgba(8, 19, 32, 0.33)' },
+        { offset: 0.8, color: 'rgba(8, 19, 32, 0.19)' },
+        { offset: 0.91, color: 'rgba(8, 19, 32, 0.04)' },
+        { offset: 0.98, color: 'rgba(8, 19, 32, 0)' },
+      ],
+    });
+
+    this.scope.onDestroy(() => shade.destroy());
     this.add(GraphicsObject, {
       inputs: {
         draw: (g) => {
-          g.rect(0, 0, WIDTH, 205).fill({ color: 0x081320, alpha: 0.38 });
+          g.rect(0, 0, WIDTH, shadeHeight).fill(shade);
           g.moveTo(42, 91).lineTo(126, 91).moveTo(294, 91).lineTo(378, 91).stroke(outline);
           g.circle(210, 335, 52).stroke({ color: MINT, width: 1, alpha: 0.38 });
           g.circle(210, 335, 72).stroke({ color: MINT, width: 1, alpha: 0.16 });

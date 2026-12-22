@@ -122,6 +122,7 @@ export function createDisplayMeasurement(display: Container, scope: Scope, inval
     measuringText.style = measuredStyle ?? style;
     measuringText.text = displayText.text;
     measuringText.anchor.copyFrom(displayText.anchor);
+    // Pixi measures these bounds in logical units, independently of the texture's pixel density.
     const { minX, minY, width, height } = measuringText.bounds;
 
     return { x: minX - displayText.pivot.x, y: minY - displayText.pivot.y, width, height };

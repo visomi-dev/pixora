@@ -1,7 +1,24 @@
+import { Text } from 'pixi.js';
 import { expect, test, vi } from 'vitest';
 
-import { disconnect, mountFixture, nextFrame, pixiCalls, resize, rootOf } from '../../test/app-fixture';
-import { AppTicker, ContainerObject, createApp, Scene, SceneManager, signal, Viewport } from '../index';
+import { disconnect, mountFixture, nextFrame, pixiCalls, resize, rootOf, stubTextCanvas } from '../../test/app-fixture';
+import {
+  AppTicker,
+  Button,
+  ContainerObject,
+  createApp,
+  defineScene,
+  inject,
+  Label,
+  Layout,
+  type LayoutItem,
+  onInit,
+  Scene,
+  SceneManager,
+  signal,
+  TextObject,
+  Viewport,
+} from '../index';
 
 test('prefers WebGPU, retries with WebGL2 preferred, and owns the canvas and ticker', async () => {
   const { mount, canvases, mounted } = mountFixture();
@@ -133,6 +150,129 @@ test('handles a collapsed mount in resize mode and recovers on the next frame', 
   expect(pixiCalls.render).toHaveBeenCalledOnce();
   app.destroy();
 });
+
+test('fits owned text and button captions at viewport pixel density without changing logical layout', async () => {
+  stubTextCanvas();
+
+  const { mount, view } = mountFixture(480, 300);
+  const app = await createApp<{ play: undefined }>({ mount, viewport: { mode: 'fit', width: 320, height: 200 } });
+
+  let title!: Text;
+  let display!: Text;
+  let caption: Text | undefined;
+  let item!: LayoutItem;
+
+  app.scenes.register(
+    'play',
+    defineScene((host) => {
+      const layout = inject(Layout);
+
+      onInit(() => {
+        const label = host.add(Label, { inputs: { text: 'First second third', style: { fontSize: 12 } } });
+        const button = host.add(Button, { inputs: { label: 'Play', onTap: () => undefined } });
+
+        title = host.add(TextObject, { inputs: { text: 'Title' } }).display;
+        display = label.display;
+        caption = button.display.children.find((child): child is Text => child instanceof Text);
+        item = layout.root(host).add(label, { width: 35, anchor: { x: 'center' } });
+      });
+    }),
+  );
+
+  const transition = app.scenes.goTo('play');
+
+  nextFrame(app);
+
+  await transition;
+
+  expect(caption?.text).toBe('Play');
+
+  const { width, height } = display.bounds;
+  const rect = item.rect;
+  const resolutions = () => [title.resolution, display.resolution, caption?.resolution];
+
+  expect(display.style.wordWrapWidth).toBe(35);
+  expect(rect).toMatchObject({ x: 142.5, width: 35, height });
+  expect(resolutions()).toEqual([1.5, 1.5, 1.5]);
+
+  const setResolution = vi.spyOn(display, 'resolution', 'set');
+
+  resize(560, 350);
+  resize(568, 355);
+  nextFrame(app);
+  expect(resolutions()).toEqual([1.775, 1.775, 1.775]);
+  expect(setResolution).toHaveBeenCalledTimes(1);
+
+  resize(600, 355);
+  nextFrame(app);
+  expect(setResolution).toHaveBeenCalledTimes(1);
+
+  view.devicePixelRatio = 2;
+  nextFrame(app);
+  expect(resolutions()).toEqual([3.55, 3.55, 3.55]);
+
+  resize(320, 200);
+  nextFrame(app);
+  expect(resolutions()).toEqual([2, 2, 2]);
+  expect(display.bounds).toMatchObject({ width, height });
+  expect(display.style.wordWrapWidth).toBe(35);
+  expect(item.rect).toEqual(rect);
+
+  resize(240, 150);
+  nextFrame(app);
+  expect(resolutions()).toEqual([1.5, 1.5, 1.5]);
+
+  resize(160, 80);
+  nextFrame(app);
+  expect(resolutions()).toEqual([1, 1, 1]);
+
+  resize(960, 600);
+  nextFrame(app);
+  expect(resolutions()).toEqual([4, 4, 4]);
+  app.destroy();
+});
+
+test.each(['fit', 'resize'] as const)(
+  'keeps %s text safe in a collapsed mount and restores rendering',
+  async (mode) => {
+    const { mount, view } = mountFixture(0, 0);
+    const viewport = mode === 'fit' ? { mode, width: 320, height: 200 } : { mode };
+    const app = await createApp<{ play: undefined }>({ mount, viewport });
+
+    let display!: Text;
+
+    app.scenes.register(
+      'play',
+      defineScene((host) => {
+        onInit(() => {
+          display = host.add(TextObject, { inputs: { text: 'Title' } }).display;
+        });
+      }),
+    );
+
+    const transition = app.scenes.goTo('play');
+
+    nextFrame(app);
+
+    await transition;
+
+    expect(display.resolution).toBeNull();
+    expect(pixiCalls.render).not.toHaveBeenCalled();
+
+    view.devicePixelRatio = 2;
+    resize(480, 300);
+    nextFrame(app);
+    expect(display.resolution).toBe(mode === 'fit' ? 3 : null);
+    expect(pixiCalls.resize).toHaveBeenLastCalledWith(480, 300, 2);
+    expect(pixiCalls.render).toHaveBeenCalledOnce();
+
+    resize(0, 300);
+    nextFrame(app);
+    expect(display.resolution).toBe(mode === 'fit' ? 3 : null);
+    expect(pixiCalls.render).toHaveBeenCalledOnce();
+    app.destroy();
+  },
+);
 
 test('rejects invalid fit dimensions before initializing PixiJS', async () => {
   const { mount } = mountFixture();

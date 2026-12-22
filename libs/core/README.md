@@ -94,6 +94,8 @@ Pass `providers` to `createApp` for shared services or to `register` for service
 
 Extend `GameObject<Display>` to own a PixiJS display object. `ContainerObject`, `SpriteObject`, `TextObject`, and `GraphicsObject` use an `Object` suffix so they can be imported alongside their corresponding PixiJS classes.
 
+For a raw PixiJS `Text` inside a custom display, the game sets its own `resolution` to account for fit scaling.
+
 Use `defineObject(setup)` for a container or `defineObject(Base, setup)` with a concrete zero-argument base. Setup runs synchronously once with the actual object as `host`. Return public members as a record and use closures for local state. Declare inputs with `input(defaultValue)` or `input.required<T>()` and return each under one key. A class declares inputs as public readonly fields. Pass constants or Preact signals in `add(Type, { inputs })`. Read input values in `onInit` or later. A plain object with a `.value` property is a constant.
 
 Use a class for a custom display constructor, JavaScript private fields, protected extension, or inheritance. The two styles can add children of either kind.
