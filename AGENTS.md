@@ -18,7 +18,7 @@
 ## Web deployment
 
 - Serve all Pixora web apps through `web-gateway` at `pixora.visomi.dev`. The marketing site uses `/`, docs use `/docs/`, and Lantern Harbor uses `/play/`.
-- Route Socket.IO through the gateway at `/socket.io/` to `web-realtime`. Run `pnpm dev` for the combined local stack and use `pnpm ports` to list its ports. Michael manages Railway deployments. See [the deployment architecture](docs/architecture.md#web-deployment).
+- Serve Socket.IO in the gateway process at `/socket.io/`. Run `pnpm dev` for the combined local stack and use `pnpm ports` to list its ports. Michael manages Railway deployments. See [the deployment architecture](docs/architecture.md#web-deployment).
 - Run local Redis on viserver only via rootless `podman compose` with a unique project name, isolated volumes and network, and loopback-only host ports. See [local Redis development](docs/development.md#redis).
 
 ## Releases
