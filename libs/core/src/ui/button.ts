@@ -1,6 +1,7 @@
 import { computed } from '@preact/signals-core';
 import { type FillInput, Rectangle, Text, type TextStyle, type TextStyleOptions } from 'pixi.js';
 
+import { bindTextResolution } from '../app/text-resolution';
 import { injectPointer } from '../input/inject-pointer';
 import { input } from '../objects/input';
 import { effect } from '../reactive/effect';
@@ -45,6 +46,7 @@ export class Button extends Panel {
     this.display.hitArea = this.hit;
     this.display.interactiveChildren = false;
     this.scope.onDestroy(() => this.caption.destroy());
+    bindTextResolution(this.caption);
   }
 
   override onInit(): void {

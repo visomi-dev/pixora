@@ -14,6 +14,7 @@ import { createSceneManager, SceneManager } from '../scenes/scene-manager';
 import { BeforeRender, type BeforeRenderCallback } from './before-render';
 import { initPixiApplication, type AppRendererOptions } from './pixi-application';
 import { runFrameStep } from './report-frame-error';
+import { TextResolution } from './text-resolution';
 import {
   createViewport,
   getDesignSize,
@@ -111,7 +112,7 @@ function mountApp<Scenes extends object>(
   scope.onDestroy(() => services.dispose());
 
   const root = pixi.stage.addChild(new Container());
-  const { viewport, apply } = createViewport(mount, pixi, root, scope, design);
+  const { viewport, textResolution, apply } = createViewport(mount, pixi, root, scope, design);
   const queue = new FrameWriteQueue();
   const beforeRender = new Set<BeforeRenderCallback>();
   const layout = createLayoutRuntime(pixi.stage, viewport, mount.ownerDocument, services, () => readResolution(mount));
@@ -157,6 +158,7 @@ function mountApp<Scenes extends object>(
     { provide: Input, useValue: appInput.input },
     { provide: DestroyRef, useValue: services },
     { provide: Viewport, useValue: viewport },
+    { provide: TextResolution, useValue: textResolution ?? null },
     { provide: Layout, useValue: layout.layout },
     { provide: AppTicker, useValue: pixi.ticker },
     { provide: BeforeRender, useValue: beforeRender },

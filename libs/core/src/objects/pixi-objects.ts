@@ -10,6 +10,7 @@ import {
   type TextStyleOptions,
 } from 'pixi.js';
 
+import { bindTextResolution } from '../app/text-resolution';
 import { effect } from '../reactive/effect';
 
 import { getConstruction } from './construction';
@@ -83,6 +84,7 @@ export class TextObject extends PixiObject<Text> {
 
   constructor() {
     super(new Text());
+    bindTextResolution(this.display);
 
     const display: { text: string; style: TextStyle | TextStyleOptions } = this.display;
 
