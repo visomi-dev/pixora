@@ -25,6 +25,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
+      e2e-projects: ${{ steps.e2e-selection.outputs.e2e-projects }}
+      has-e2e: ${{ steps.e2e-selection.outputs.has-e2e }}
       has-container: ${{ steps.selection.outputs.has-container }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -48,6 +50,18 @@ jobs:
           projects=$(pnpm nx show projects "${selection[@]}" -t container-check --json)
           has_container=$(jq 'length > 0' <<< "$projects")
           echo "has-container=$has_container" >> "$GITHUB_OUTPUT"
+      - name: Select end-to-end checks
+        id: e2e-selection
+        run: |
+          selection=()
+          if [ "$NX_TASK_COMMAND" = affected ]; then
+            selection+=(--affected)
+          fi
+          projects=$(pnpm nx show projects "${selection[@]}" -t e2e --json)
+          e2e_projects=$(jq -c 'map({project: .})' <<< "$projects")
+          has_e2e=$(jq 'length > 0' <<< "$projects")
+          echo "e2e-projects=$e2e_projects" >> "$GITHUB_OUTPUT"
+          echo "has-e2e=$has_e2e" >> "$GITHUB_OUTPUT"
       - name: Check TypeScript project references
         run: pnpm nx sync:check
       - name: Check formatting
@@ -61,12 +75,34 @@ jobs:
         run: pnpm nx "$NX_TASK_COMMAND" -t lint typecheck deployment-check
       - name: Build and test
         run: pnpm nx "$NX_TASK_COMMAND" -t build test-ci
+
+  e2e:
+    name: E2E (${{ matrix.project }})
+    needs: verify
+    if: needs.verify.outputs.has-e2e == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.verify.outputs.e2e-projects) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - name: Run end-to-end tests
+        env:
+          PROJECT: ${{ matrix.project }}
         run: |
           PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH="$(command -v google-chrome || command -v chromium)"
           export PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
-          # Nx discovers the marketing suite as web-site:e2e and follows its gateway build dependency.
-          pnpm nx "$NX_TASK_COMMAND" -t e2e
+          pnpm nx run "${PROJECT}:e2e"
 
   container:
     needs: verify
@@ -88,16 +124,24 @@ jobs:
 
   required:
     if: always()
-    needs: [verify, container]
+    needs: [verify, e2e, container]
     runs-on: ubuntu-latest
     steps:
       - name: Require every selected verification job
         env:
           VERIFY_RESULT: ${{ needs.verify.result }}
+          E2E_RESULT: ${{ needs.e2e.result }}
           CONTAINER_RESULT: ${{ needs.container.result }}
+          HAS_E2E: ${{ needs.verify.outputs.has-e2e }}
           HAS_CONTAINER: ${{ needs.verify.outputs.has-container }}
         run: |
           test "$VERIFY_RESULT" = success
+          if [ "$HAS_E2E" = true ]; then
+            test "$E2E_RESULT" = success
+          else
+            test "$HAS_E2E" = false
+            test "$E2E_RESULT" = skipped
+          fi
           if [ "$HAS_CONTAINER" = true ]; then
             test "$CONTAINER_RESULT" = success
           else
