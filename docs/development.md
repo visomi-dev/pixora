@@ -4,16 +4,15 @@ Install the workspace dependencies with `pnpm install --frozen-lockfile`. Node a
 
 Run `pnpm dev` from the workspace root to start these servers.
 
-| Project              | Default URL                     | Local mode                                     |
-| -------------------- | ------------------------------- | ---------------------------------------------- |
-| `web-gateway`        | <http://127.0.0.1:3000/>        | Built apps, watched gateway                    |
-| `web-site`           | <http://127.0.0.1:4322/>        | Astro development                              |
-| `web-docs`           | <http://127.0.0.1:4321/docs/>   | Built docs and embedded game                   |
-| `web-lantern-harbor` | <http://127.0.0.1:5173/play/>   | Vite development                               |
-| `web-realtime`       | <http://127.0.0.1:3001/healthz> | Built Socket.IO service                        |
-| `worker`             | `REDIS_URL`                     | Built BullMQ consumer when Redis is configured |
+| Project              | Default URL                   | Local mode                                     |
+| -------------------- | ----------------------------- | ---------------------------------------------- |
+| `web-gateway`        | <http://127.0.0.1:3000/>      | Built apps and Socket.IO, watched gateway      |
+| `web-site`           | <http://127.0.0.1:4322/>      | Astro development                              |
+| `web-docs`           | <http://127.0.0.1:4321/docs/> | Built docs and embedded game                   |
+| `web-lantern-harbor` | <http://127.0.0.1:5173/play/> | Vite development                               |
+| `worker`             | `REDIS_URL`                   | Built BullMQ consumer when Redis is configured |
 
-Use `pnpm nx serve web-gateway` to preview the deployment routes on one port. The marketing site redirects `/` to `/en/` and offers Spanish at `/es/`. Rebuild the site, docs, or game to refresh its output in that preview and restart the gateway after rebuilding the site's server entry. Use `pnpm nx serve <project>` to run a single app. The standalone marketing site's links to docs and gameplay resolve through the gateway.
+Use `pnpm nx serve web-gateway` to preview the deployment routes on one port. The marketing site redirects `/` to `/en/` and offers Spanish at `/es/`. Rebuild the site, docs, or game to refresh its output in that preview and restart the gateway after rebuilding the site's server entry or realtime. Open [Shared world](http://127.0.0.1:3000/docs/shared-world/) in two windows to play through the gateway. Use `pnpm nx serve <project>` to run a single app. The standalone marketing site's links to docs and gameplay resolve through the gateway. For standalone Socket.IO development, run `pnpm nx serve web-realtime` on port 3001.
 
 Use `pnpm ports` to list development, Redis, and gateway-based Playwright ports. Pass a name such as `pnpm ports gateway` to print one port. Set `DEV_PORT_BASE` to allocate a separate consecutive range in the order printed by `pnpm ports`. The VS Code browser launch configurations use the default ports.
 
@@ -35,9 +34,9 @@ Run the container check with rootless Podman.
 CONTAINER_ENGINE=podman pnpm nx run web-gateway:container-check
 ```
 
-The check builds one image per app from the root Dockerfile. Set the `APP_NAME` build argument to `web-gateway` (the default), `web-realtime`, or `worker` to build a particular image. Both HTTP images use port 8080 and expose `/healthz`.
+The root Dockerfile builds either `web-gateway` (the default) or `worker` through the `APP_NAME` build argument. The gateway includes realtime, listens on port 8080, and exposes `/healthz`.
 
-The check uses a fresh Compose project and a dynamically allocated loopback port. It verifies the gateway routes, realtime health, Socket.IO polling through the gateway, and service shutdown. It also checks dependency resolution and confirms the worker exits with its configuration error when `REDIS_URL` is empty. It removes the Compose resources on exit and leaves the built images tagged for inspection.
+The check uses a fresh Compose project and a dynamically allocated loopback port. It verifies the gateway routes, dependency resolution, and clean shutdown. It exercises Socket.IO polling and a WebSocket room join with and without Redis and checks that Redis receives a match-summary job. The worker must exit with a configuration error when `REDIS_URL` is empty. The check removes the Compose resources on exit and leaves the built images tagged for inspection.
 
 ## Redis
 
@@ -46,11 +45,12 @@ For the optional queue and Pub/Sub, start only Redis with rootless Podman Compos
 ```sh
 export REDIS_HOST_PORT="$(pnpm --silent ports redis)"
 podman compose -p pixora-my-checkout-dev -f compose.yaml -f compose.dev.yaml up -d --wait
-export REDIS_URL="redis://127.0.0.1:${REDIS_HOST_PORT}"
+export REALTIME_REDIS_URL="redis://127.0.0.1:${REDIS_HOST_PORT}"
+export REDIS_URL="$REALTIME_REDIS_URL"
 pnpm dev
 ```
 
-Stop the development stack with `podman compose -p pixora-my-checkout-dev -f compose.yaml -f compose.dev.yaml down`. The pinned Redis image is `docker.io/library/redis:7-alpine` and must be available locally. For integration tests, use a separate project and port. The subshell below tears down the test stack and its volume even if a test fails.
+The gateway reads `REALTIME_REDIS_URL`. The worker and standalone realtime entry read `REDIS_URL`. Stop the development stack with `podman compose -p pixora-my-checkout-dev -f compose.yaml -f compose.dev.yaml down`. The pinned Redis image is `docker.io/library/redis:7-alpine` and must be available locally. For integration tests, use a separate project and port. The subshell below tears down the test stack and its volume even if a test fails.
 
 ```sh
 (

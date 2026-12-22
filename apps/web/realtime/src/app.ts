@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { createServer } from 'node:http';
+import type { Server as HttpServer } from 'node:http';
 
 import {
   type ClosedMatch,
   joinSchema,
   leaveSchema,
   moveSchema,
+  redisUrlSchema,
   type Snapshot,
   socketPath,
   tickMs,
@@ -13,6 +14,7 @@ import {
 import type { Logger } from 'pino';
 import { Server } from 'socket.io';
 
+import { createRedisTransport } from './redis';
 import { Room } from './room';
 
 export type WorldTransport = {
@@ -20,18 +22,14 @@ export type WorldTransport = {
   closeMatch: (match: ClosedMatch) => Promise<unknown>;
 };
 
-export function createRealtime(logger: Logger, transport?: WorldTransport) {
-  const server = createServer((request, response) => {
-    if (request.method === 'GET' && request.url === '/healthz') {
-      response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-      response.end('{"status":"ok"}');
+type RealtimeOptions = { logger: Logger } & ({ redisUrl?: string } | { transport: WorldTransport });
 
-      return;
-    }
-
-    response.writeHead(404).end();
-  });
-  const io = new Server(server, { path: socketPath, maxHttpBufferSize: 2048 });
+export function attachRealtimeServer(server: HttpServer, options: RealtimeOptions) {
+  const { logger } = options;
+  const redisUrl = 'redisUrl' in options ? options.redisUrl : undefined;
+  const redis = redisUrl === undefined ? undefined : createRedisTransport(redisUrlSchema.parse(redisUrl), logger);
+  const transport = 'transport' in options ? options.transport : redis;
+  const io = new Server(server, { path: socketPath, maxHttpBufferSize: 2048, serveClient: false });
   const rooms = new Map<string, Room>();
   const jobs = new Set<Promise<unknown>>();
   const timer = setInterval(() => {
@@ -124,14 +122,20 @@ export function createRealtime(logger: Logger, transport?: WorldTransport) {
     socket.on('disconnect', leave);
   });
 
-  return {
-    server,
-    async close() {
-      clearInterval(timer);
+  async function close() {
+    clearInterval(timer);
 
+    try {
+      // Socket.IO closes its clients and drains the attached HTTP listener.
       await io.close();
 
       await Promise.all(jobs);
-    },
-  };
+    } finally {
+      await redis?.close();
+    }
+  }
+
+  let closing: Promise<void> | undefined;
+
+  return { close: () => (closing ??= close()) };
 }

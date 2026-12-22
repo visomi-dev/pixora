@@ -1,4 +1,5 @@
 import { once } from 'node:events';
+import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import { type ClosedMatch, protocolVersion, type Snapshot, snapshotSchema, socketPath } from '@pixora/shared-protocol';
@@ -6,22 +7,23 @@ import pino from 'pino';
 import { io } from 'socket.io-client';
 import { expect, it, vi } from 'vitest';
 
-import { createRealtime } from './app';
+import { attachRealtimeServer } from './app';
 
 it('validates and limits messages, broadcasts positions, and submits the closing snapshot', async () => {
   const enqueueError = new Error('redis://fixture:synthetic-password@example.test');
   const logger = pino({ enabled: false });
   const error = vi.spyOn(logger, 'error');
   const closeMatch = vi.fn<(_match: ClosedMatch) => Promise<unknown>>().mockRejectedValue(enqueueError);
-  const app = createRealtime(logger, { closeMatch, broadcast: vi.fn() });
+  const server = createServer((_request, response) => response.writeHead(200).end('Gateway response'));
+  const realtime = attachRealtimeServer(server, { logger, transport: { closeMatch, broadcast: vi.fn() } });
 
   enqueueError.name = enqueueError.message;
 
-  app.server.listen(0, '127.0.0.1');
+  server.listen(0, '127.0.0.1');
 
-  await once(app.server, 'listening');
+  await once(server, 'listening');
 
-  const origin = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const a = io(origin, { path: socketPath, transports: ['websocket'] });
   const b = io(origin, { path: socketPath, transports: ['websocket'] });
   const c = io(origin, { path: socketPath, transports: ['websocket'] });
@@ -33,9 +35,13 @@ it('validates and limits messages, broadcasts positions, and submits the closing
   c.on('snapshot', (value: unknown) => (otherRoom = snapshotSchema.parse(value)));
 
   try {
-    const health = await fetch(`${origin}/healthz`);
+    const response = await fetch(`${origin}/healthz`);
 
-    expect(health.status).toBe(200);
+    expect(response.status).toBe(200);
+
+    const body = await response.text();
+
+    expect(body).toBe('Gateway response');
 
     await expect.poll(() => [a.connected, b.connected, c.connected]).toEqual([true, true, true]);
 
@@ -90,6 +96,6 @@ it('validates and limits messages, broadcasts positions, and submits the closing
     b.disconnect();
     c.disconnect();
 
-    await app.close();
+    await realtime.close();
   }
 });

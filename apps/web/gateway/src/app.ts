@@ -2,7 +2,6 @@ import express, { type ErrorRequestHandler, type Express } from 'express';
 import helmet from 'helmet';
 import type { Logger } from 'pino';
 
-import { realtimePolling } from './realtime-module';
 import { loadSite, loadStaticApp } from './site-module';
 
 export type GatewayOptions = {
@@ -10,7 +9,6 @@ export type GatewayOptions = {
   siteDirectory: string;
   docsDirectory: string;
   playDirectory: string;
-  realtimeOrigin?: URL;
 };
 
 export async function createGatewayApp({
@@ -18,7 +16,6 @@ export async function createGatewayApp({
   siteDirectory,
   docsDirectory,
   playDirectory,
-  realtimeOrigin,
 }: GatewayOptions): Promise<Express> {
   const [site, docs, play] = await Promise.all([
     loadSite(siteDirectory),
@@ -67,10 +64,6 @@ export async function createGatewayApp({
   app.get('/healthz', (_request, response) => {
     response.set('Cache-Control', 'no-store').json({ status: 'ok' });
   });
-
-  if (realtimeOrigin) {
-    app.use(realtimePolling(realtimeOrigin));
-  }
 
   for (const [mount, router] of [
     ['/docs', docs],

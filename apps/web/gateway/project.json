@@ -56,7 +56,8 @@
         "env": {
           "SITE_APP_PATH": "../../../dist/apps/web/site",
           "DOCS_APP_PATH": "../../../dist/apps/web/docs",
-          "PLAY_APP_PATH": "../../../dist/apps/web/lantern-harbor"
+          "PLAY_APP_PATH": "../../../dist/apps/web/lantern-harbor",
+          "REALTIME_APP_PATH": "../../../dist/apps/web/realtime/app.js"
         }
       }
     },
@@ -92,7 +93,6 @@
         "{workspaceRoot}/.dockerignore",
         "{workspaceRoot}/tools/deployment/**/*",
         "{workspaceRoot}/.railway/**/*",
-        "{workspaceRoot}/apps/web/realtime/**/*",
         "{workspaceRoot}/apps/worker/**/*"
       ],
       "options": {
@@ -100,7 +100,7 @@
       }
     }
   },
-  "implicitDependencies": ["web-site", "web-docs", "web-lantern-harbor"],
+  "implicitDependencies": ["web-site", "web-docs", "web-lantern-harbor", "web-realtime"],
   "namedInputs": {
     "default": [
       "{projectRoot}/**/*",

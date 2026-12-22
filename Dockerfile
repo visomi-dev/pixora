@@ -38,7 +38,6 @@ ARG APP_NAME
 
 RUN case "$APP_NAME" in \
       web-gateway) app_dir=apps/web/gateway ;; \
-      web-realtime) app_dir=apps/web/realtime ;; \
       worker) app_dir=apps/worker ;; \
       *) echo "Unknown APP_NAME: $APP_NAME" >&2; exit 1 ;; \
     esac \
@@ -46,6 +45,7 @@ RUN case "$APP_NAME" in \
     && printf '%s\n' "dist/$app_dir/main.js" > app-entrypoint \
     && ln -s "/app/$app_dir/node_modules" "dist/$app_dir/node_modules" \
     && if [ "$APP_NAME" = web-gateway ]; then \
+      ln -s /app/apps/web/realtime/node_modules dist/apps/web/realtime/node_modules; \
       ln -s /app/apps/web/site/node_modules dist/apps/web/site/node_modules; \
     fi
 

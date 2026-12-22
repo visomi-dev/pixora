@@ -61,19 +61,20 @@ One Express gateway serves the Nx web builds at [pixora.visomi.dev](https://pixo
 | `/`, `/en/`, `/es/` | `web-site`           | `dist/apps/web/site/`           |
 | `/docs/`            | `web-docs`           | `dist/apps/web/docs/`           |
 | `/play/`            | `web-lantern-harbor` | `dist/apps/web/lantern-harbor/` |
+| `/socket.io/`       | `web-realtime`       | `dist/apps/web/realtime/app.js` |
 
 `/` responds with a 302 to `/en/`. The URL selects the site's language, and the language links preserve the page path. `/docs` and `/play` redirect to their trailing-slash URLs. The gateway also exposes `/healthz` for Railway. Its Content Security Policy uses same-origin scripts and styles. Astro emits external site stylesheets, and PixiJS uses its CSP-compatible renderer support in the demos. Astro and Vite fingerprinted assets are immutable, while HTML and the plain-text agent indexes revalidate.
 
 The docs build includes a relative-base copy of Lantern Harbor so the standalone docs preview still supports embedded gameplay. The gateway's dedicated `/play/` build uses the `/play/` base. Set `LANTERN_HARBOR_BASE_PATH` to change the standalone base and `DOCS_BASE_PATH` to change the docs base. The embedded build always uses a relative base and keeps its own Nx output.
 
-The [root Dockerfile](../Dockerfile) selects one service with `APP_NAME` and installs production dependencies from the workspace lockfile. The gateway image includes the site’s server and client output, its Astro runtime dependencies, and the static docs and game builds. Both HTTP images listen on port 8080 by default. The [Railway configuration](../.railway/README.md) gives the gateway the public domain and routes Socket.IO to realtime over the private network. Realtime and worker share a private Redis service.
+The [root Dockerfile](../Dockerfile) selects one service with `APP_NAME` and installs production dependencies from the workspace lockfile. The gateway image includes the site's server and client output, the static docs and game builds, the realtime module, and their runtime dependencies. Railway maps the public domain to the gateway on port 8080. The gateway and worker can share a private Redis service. See the [Railway deployment notes](../.railway/README.md).
 
 ## Server-backed games
 
-The browser opens Socket.IO at the gateway's same-origin `/socket.io/` path. The gateway proxies polling requests and WebSocket upgrades to `REALTIME_ORIGIN`. The CSP's `connect-src 'self'` permits the same-origin connection. [Server-backed games](../apps/web/docs/guides/server-backed-games.md) includes a runnable Pixora client.
+The browser opens Socket.IO at the gateway's same-origin `/socket.io/` path. The gateway loads `../realtime/app.js` at startup and attaches Socket.IO to its HTTP server to handle polling and WebSocket upgrades. On shutdown, it closes the Socket.IO clients, drains HTTP requests, and waits for pending match-summary jobs to be enqueued before closing Redis. The CSP's `connect-src 'self'` permits the same-origin connection. [Server-backed games](../apps/web/docs/guides/server-backed-games.md) includes a runnable Pixora client.
 
 `@pixora/shared-protocol` owns the versioned Zod schemas. Clients send input intent and render validated snapshots. Realtime owns movement and room membership, applies at most one sequenced move per active player on each 100 ms tick, and sends the resulting snapshot. Players have connection-scoped IDs. The last departure closes the match. The room retains each participant's latest state for the summary, up to 32 participants per match.
 
-With Redis configured, realtime publishes snapshots to a versioned Redis Pub/Sub channel and enqueues the final match record in BullMQ. The worker validates the job and computes a leaderboard by distance travelled. Results are retained on completed jobs within a bounded history. Socket.IO rooms and the simulation live in a single realtime process.
+With `REALTIME_REDIS_URL` set on the gateway, realtime publishes snapshots to a versioned Redis Pub/Sub channel and enqueues the final match record in BullMQ. The worker validates the job and computes a leaderboard by distance travelled. Results are retained on completed jobs within a bounded history. Socket.IO rooms and the simulation live in the gateway process with or without Redis.
 
 Room placement and authority across instances, reconnect identity, and durable leaderboard storage remain open. Job submission during a Redis outage is best effort. Choose persistence and recovery semantics before using this flow for durable game state.
