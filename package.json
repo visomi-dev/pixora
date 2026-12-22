@@ -4,7 +4,7 @@
   "license": "MIT",
   "private": true,
   "scripts": {
-    "dev": "nx run-many -t serve --projects=web-gateway,web-site,web-docs,web-lantern-harbor,web-realtime,worker --parallel=6",
+    "dev": "nx run-many -t serve --projects=web-gateway,web-site,web-docs,web-lantern-harbor,worker --parallel=5",
     "ports": "node tools/development/ports.mjs",
     "prepare": "husky"
   },
@@ -71,6 +71,7 @@
     "prettier": "^3.10.3",
     "prettier-plugin-astro": "^1.1.2",
     "prettier-plugin-tailwindcss": "^0.8.1",
+    "railway": "3.16.0",
     "rolldown": "^1.5.1",
     "socket.io": "4.8.4",
     "socket.io-client": "4.8.4",

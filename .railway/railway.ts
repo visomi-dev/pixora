@@ -1,15 +1,16 @@
 import { database, defineRailway, github, project, service, volume } from 'railway/iac';
 
-const watchPatterns = [
+export const watchPatterns = [
   '/apps/web/**',
-  '/libs/core/**',
-  '/libs/shared/**',
   '/apps/worker/**',
+  '/libs/**',
+  '/styles.base.css',
+  '/.postcssrc.json',
   '/package.json',
   '/pnpm-lock.yaml',
   '/pnpm-workspace.yaml',
   '/nx.json',
-  '/tsconfig.base.json',
+  '/tsconfig*.json',
   '/tools/development/**',
   '/.node-version',
   '/Dockerfile',
@@ -19,8 +20,7 @@ const watchPatterns = [
 
 export default defineRailway(() => {
   const source = github('visomi-dev/pixora', { branch: 'main', commitSha: null, checkSuites: true });
-  const build = { builder: 'DOCKERFILE', dockerfilePath: 'Dockerfile', watchPatterns } as const;
-  const redisData = volume('redis-volume', { sizeMB: 1000, region: 'us-east4-eqdc4a' });
+  const redisData = volume('redis-volume', { sizeMB: 50000, region: 'us-east4-eqdc4a' });
   const redis = database('Redis', 'redis', {
     image: 'redis:7-alpine',
     output: 'REDIS_URL',
@@ -28,6 +28,7 @@ export default defineRailway(() => {
     region: 'us-east4-eqdc4a',
   });
 
+  redis.tracing = { enabled: false, autoInstrumentation: false };
   redis.volumeAttachments = {
     'redis-volume': { volume: redisData.address, mountPath: '/data', volumeConfig: redisData.config },
   };
@@ -35,49 +36,42 @@ export default defineRailway(() => {
   const gateway = service('web-gateway', {
     source,
     root: '/',
-    domains: [{ domain: 'pixora.visomi.dev', port: 3000 }],
-    build,
+    tracing: { enabled: false, autoInstrumentation: false },
+    domains: [{ domain: 'pixora.visomi.dev', port: 8080 }],
+    build: { builder: 'DOCKERFILE', dockerfilePath: 'Dockerfile', watchPatterns },
     deploy: {
       startCommand: 'node dist/apps/web/gateway/main.js',
       healthcheckPath: '/healthz',
       healthcheckTimeout: 60,
       restartPolicyType: 'ON_FAILURE',
       restartPolicyMaxRetries: 3,
+      drainingSeconds: 10,
+      sleepApplication: false,
     },
     env: {
-      NODE_ENV: 'production',
+      APP_NAME: 'web-gateway',
       HOST: '0.0.0.0',
-      PORT: '3000',
-      REALTIME_ORIGIN: 'http://${{web-realtime.RAILWAY_PRIVATE_DOMAIN}}:3001',
+      PORT: '8080',
+      NODE_ENV: 'production',
+      REALTIME_REDIS_URL: redis.env.REDIS_URL,
+      ASTRO_TELEMETRY_DISABLED: '1',
     },
   });
 
-  const realtime = service('web-realtime', {
-    source,
-    root: '/',
-    build,
-    deploy: {
-      startCommand: 'node dist/apps/web/realtime/main.js',
-      healthcheckPath: '/healthz',
-      healthcheckTimeout: 60,
-      restartPolicyType: 'ON_FAILURE',
-      restartPolicyMaxRetries: 3,
-      drainingSeconds: 12,
-    },
-    env: { NODE_ENV: 'production', HOST: '::', PORT: '3001', REDIS_URL: redis.env.REDIS_URL },
-  });
   const worker = service('worker', {
     source,
     root: '/',
-    build,
+    tracing: { enabled: false, autoInstrumentation: false },
+    build: { builder: 'DOCKERFILE', dockerfilePath: 'Dockerfile', watchPatterns },
     deploy: {
       startCommand: 'node dist/apps/worker/main.js',
       restartPolicyType: 'ON_FAILURE',
       restartPolicyMaxRetries: 3,
       drainingSeconds: 12,
+      sleepApplication: false,
     },
     env: { APP_NAME: 'worker', NODE_ENV: 'production', REDIS_URL: redis.env.REDIS_URL },
   });
 
-  return project('pixora', { resources: [gateway, realtime, worker, redis, redisData] });
+  return project('pixora', { resources: [gateway, worker, redis, redisData] });
 });

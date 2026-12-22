@@ -1,4 +1,5 @@
 import { once } from 'node:events';
+import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import {
@@ -15,8 +16,7 @@ import pino from 'pino';
 import { io, type Socket } from 'socket.io-client';
 import { expect, it, vi } from 'vitest';
 
-import { createRealtime } from './app';
-import { createRedisTransport } from './redis';
+import { attachRealtimeServer } from './app';
 
 const url = process.env['REDIS_URL'];
 
@@ -29,8 +29,8 @@ it.skipIf(!url)(
   async () => {
     const logger = pino({ enabled: false });
     const info = vi.spyOn(logger, 'info');
-    const transport = createRedisTransport(url!, logger);
-    const realtime = createRealtime(logger, transport);
+    const server = createServer();
+    const realtime = attachRealtimeServer(server, { logger, redisUrl: url });
     const subscriber = new Redis(url!, { maxRetriesPerRequest: 1 });
     const queue = new Queue<ClosedMatch>(matchQueue, { connection: { url, maxRetriesPerRequest: 1 } });
     let client: Socket | undefined;
@@ -49,11 +49,11 @@ it.skipIf(!url)(
 
       await subscriber.subscribe(snapshotChannel);
 
-      realtime.server.listen(0, '127.0.0.1');
+      server.listen(0, '127.0.0.1');
 
-      await once(realtime.server, 'listening');
+      await once(server, 'listening');
 
-      const origin = `http://127.0.0.1:${(realtime.server.address() as AddressInfo).port}`;
+      const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
       client = io(origin, { transports: ['websocket'] });
 
@@ -63,7 +63,9 @@ it.skipIf(!url)(
 
       await expect.poll(() => snapshot?.players[0]?.id).toBe(client.id);
 
-      client.disconnect();
+      await realtime.close();
+
+      expect(server.listening).toBe(false);
 
       const id = snapshot!.matchId;
 
@@ -82,7 +84,7 @@ it.skipIf(!url)(
 
       await realtime.close();
 
-      await Promise.all([transport.close(), queue.close()]);
+      await queue.close();
     }
   },
   10_000,

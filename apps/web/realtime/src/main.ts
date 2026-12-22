@@ -1,11 +1,11 @@
 import { once } from 'node:events';
+import { createServer } from 'node:http';
 
 import { redisUrlSchema } from '@pixora/shared-protocol';
 import pino from 'pino';
 import { z } from 'zod';
 
-import { createRealtime } from './app';
-import { createRedisTransport } from './redis';
+import { attachRealtimeServer } from './app';
 
 const config = z
   .object({
@@ -29,8 +29,17 @@ async function main() {
   }
 
   const { HOST, PORT, REDIS_URL } = config.data;
-  const transport = REDIS_URL ? createRedisTransport(REDIS_URL, logger) : undefined;
-  const app = createRealtime(logger, transport);
+  const server = createServer((request, response) => {
+    if (request.method === 'GET' && request.url === '/healthz') {
+      response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      response.end('{"status":"ok"}');
+
+      return;
+    }
+
+    response.writeHead(404).end();
+  });
+  const realtime = attachRealtimeServer(server, { logger, redisUrl: REDIS_URL });
   let stopping = false;
 
   async function stop() {
@@ -45,7 +54,7 @@ async function main() {
     deadline.unref();
 
     try {
-      await app.close().finally(() => transport?.close());
+      await realtime.close();
     } finally {
       clearTimeout(deadline);
     }
@@ -62,9 +71,9 @@ async function main() {
   process.once('SIGTERM', shutdown);
 
   try {
-    app.server.listen(PORT, HOST);
+    server.listen(PORT, HOST);
 
-    await once(app.server, 'listening');
+    await once(server, 'listening');
 
     logger.info({ host: HOST, port: PORT }, 'Realtime listening');
   } catch {

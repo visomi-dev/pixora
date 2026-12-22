@@ -42,7 +42,8 @@ afterAll(async () => {
 
 describe('Pixora gateway', () => {
   it.each([
-    ['/', 'Build web games with PixiJS'],
+    ['/en/', 'Build web games with PixiJS'],
+    ['/es/', 'Crea juegos web con PixiJS'],
     ['/docs/', 'Pixora'],
     ['/play/', 'Loading harbor'],
   ])('serves %s as revalidatable HTML', async (route, heading) => {
@@ -64,6 +65,8 @@ describe('Pixora gateway', () => {
 
   it.each([
     ['/missing', 'Back to Pixora'],
+    ['/en/missing/', 'Back to Pixora'],
+    ['/es/missing/', 'Volver a Pixora'],
     ['/docs/missing', 'documentation home'],
     ['/play/missing', 'Return to Lantern Harbor'],
   ])('uses the area’s 404 for %s', async (route, page) => {
@@ -105,7 +108,7 @@ describe('Pixora gateway', () => {
   });
 
   it.each([
-    ['/', /^\/_astro\/.*\.css$/],
+    ['/en/', /^\/_astro\/.*\.css$/],
     ['/docs/', /^\/docs\/_astro\/.*\.css$/],
     ['/play/', /^\/play\/assets\/.*\.js$/],
   ])('caches fingerprinted assets referenced by %s', async (route, assetName) => {
@@ -129,17 +132,17 @@ describe('Pixora gateway', () => {
     expect(result.headers.get('cache-control')).toBe('no-cache');
   });
 
-  it('checks links and images on the built marketing pages', async () => {
-    for (const page of ['/', '/404.html']) {
-      const result = await fetch(origin + page);
-      const html = await result.text();
-      const links = new Set([...html.matchAll(/\s(?:href|src)="(\/[^"]*)"/g)].map(([, path]) => path));
+  it.each(['/en/', '/es/'])('serves external assets and checks links and images on %s', async (page) => {
+    const result = await fetch(origin + page);
+    const html = await result.text();
+    const links = new Set([...html.matchAll(/\s(?:href|src)="(\/[^"]*)"/g)].map(([, path]) => path));
 
-      for (const link of links) {
-        const response = await fetch(origin + link, { redirect: 'manual', method: 'HEAD' });
+    expect(html).not.toMatch(/<script\b(?![^>]*\bsrc=)|<style\b|\sstyle=/i);
 
-        expect(response.status, `${page} links to ${link}`).toBe(200);
-      }
+    for (const link of links) {
+      const response = await fetch(origin + link, { redirect: 'manual', method: 'HEAD' });
+
+      expect(response.status, `${page} links to ${link}`).toBe(200);
     }
   });
 });

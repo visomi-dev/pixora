@@ -5,6 +5,25 @@
   "projectType": "application",
   "tags": ["scope:web-backend", "type:app"],
   "targets": {
+    "deployment-check": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "tsc --noEmit --ignoreConfig --module esnext --moduleResolution bundler --allowImportingTsExtensions --target es2022 --types node --skipLibCheck .railway/railway.ts",
+          "eslint .railway"
+        ],
+        "parallel": false
+      },
+      "inputs": [
+        "default",
+        "{workspaceRoot}/.railway/**/*",
+        "{workspaceRoot}/eslint.config.mjs",
+        "{workspaceRoot}/tools/lint-rules/**/*",
+        {
+          "externalDependencies": ["typescript", "eslint", "railway"]
+        }
+      ]
+    },
     "prune-lockfile": {
       "dependsOn": ["build"],
       "cache": true,
@@ -40,7 +59,7 @@
       "inputs": ["default", "^default"]
     },
     "prune": {
-      "dependsOn": ["prune-lockfile", "copy-workspace-modules"],
+      "dependsOn": ["prune-lockfile", "copy-workspace-modules", "web-site:prune-lockfile"],
       "executor": "nx:noop"
     },
     "serve": {
@@ -56,7 +75,8 @@
         "env": {
           "SITE_APP_PATH": "../../../dist/apps/web/site",
           "DOCS_APP_PATH": "../../../dist/apps/web/docs",
-          "PLAY_APP_PATH": "../../../dist/apps/web/lantern-harbor"
+          "PLAY_APP_PATH": "../../../dist/apps/web/lantern-harbor",
+          "REALTIME_APP_PATH": "../../../dist/apps/web/realtime/app.js"
         }
       }
     },
@@ -80,9 +100,26 @@
     "test-ci": {
       "executor": "nx:noop",
       "dependsOn": ["test"]
+    },
+    "container-check": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "inputs": [
+        "production",
+        "^production",
+        "webStyles",
+        "{workspaceRoot}/Dockerfile",
+        "{workspaceRoot}/.dockerignore",
+        "{workspaceRoot}/tools/deployment/**/*",
+        "{workspaceRoot}/.railway/**/*",
+        "{workspaceRoot}/apps/worker/**/*"
+      ],
+      "options": {
+        "command": "bash tools/deployment/container.sh"
+      }
     }
   },
-  "implicitDependencies": ["web-site", "web-docs", "web-lantern-harbor"],
+  "implicitDependencies": ["web-site", "web-docs", "web-lantern-harbor", "web-realtime"],
   "namedInputs": {
     "default": [
       "{projectRoot}/**/*",

@@ -7,7 +7,6 @@ export function resolvePorts() {
     'site-e2e': 14322,
     'gateway-e2e': 13000,
     realtime: 3001,
-    'realtime-e2e': 13001,
     redis: 16379,
     'redis-test': 26379,
   };

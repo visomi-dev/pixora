@@ -260,4 +260,29 @@ export default [
     },
   },
   ...scriptLintConfig(import.meta.dirname),
+  {
+    basePath: import.meta.dirname,
+    files: [
+      'libs/core/src/**/*.{js,jsx,cjs,mjs,ts,tsx,cts,mts}',
+      'libs/shared/protocol/src/**/*.{js,jsx,cjs,mjs,ts,tsx,cts,mts}',
+    ],
+    ignores: ['**/*.spec.*', '**/*.test.*'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['/node:*'],
+              message: 'Core and shared protocol code runs in the browser and cannot import Node.js built-ins.',
+            },
+            {
+              group: ['/astro', '/astro/*', '/astro:*'],
+              message: 'Core and shared protocol code runs in the browser and cannot depend on Astro.',
+            },
+          ],
+        },
+      ],
+    },
+  },
 ];

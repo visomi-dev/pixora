@@ -1,15 +1,20 @@
 ---
+import { isLocale, messages } from '../i18n';
 import Site from '../layouts/site.astro';
+
+const prefix = Astro.url.pathname.split('/')[1];
+const locale = isLocale(prefix) ? prefix : 'en';
+const copy = messages[locale].notFound;
 ---
 
-<Site title="Page not found · Pixora" description="The requested Pixora page could not be found.">
+<Site locale={locale} title={copy.title} description={copy.description} notFound>
   <div class="shell py-16 md:py-24">
-    <h1 class="text-4xl">Page not found</h1>
+    <h1 class="text-4xl">{copy.heading}</h1>
 
-    <p class="mt-4 text-lg text-muted">Check the address or return to the Pixora website.</p>
+    <p class="mt-4 text-lg text-muted">{copy.detail}</p>
 
-    <a class="action action-primary mt-6" href="/">
-      Back to Pixora
+    <a class="action action-primary mt-6" href={`/${locale}/`}>
+      {copy.back}
     </a>
   </div>
 </Site>

@@ -18,6 +18,13 @@
         }
       }
     },
+    "prune-lockfile": {
+      "dependsOn": ["build"],
+      "executor": "@nx/js:prune-lockfile",
+      "options": {
+        "buildTarget": "build"
+      }
+    },
     "serve": {
       "executor": "nx:run-commands",
       "continuous": true,
@@ -55,6 +62,29 @@
     "test-ci": {
       "executor": "nx:noop",
       "dependsOn": ["test"]
+    },
+    "e2e": {
+      "dependsOn": ["web-gateway:build"],
+      "inputs": [
+        "default",
+        "^production",
+        {
+          "externalDependencies": ["@playwright/test"]
+        },
+        {
+          "env": "CI"
+        },
+        {
+          "env": "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"
+        },
+        {
+          "env": "DEV_PORT_BASE"
+        },
+        {
+          "dependentTasksOutputFiles": "**/*",
+          "transitive": true
+        }
+      ]
     },
     "astro-check": {
       "executor": "nx:run-commands",

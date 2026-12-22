@@ -22,7 +22,10 @@ export function scriptLintConfig(tsconfigRootDir) {
         parserOptions: {
           tsconfigRootDir,
           // Keep the project service enabled for standalone entry points with no owning TSConfig.
-          projectService: { allowDefaultProject: ['vitest.config.mts'], defaultProject: 'tsconfig.base.json' },
+          projectService: {
+            allowDefaultProject: ['.railway/railway.ts', 'vitest.config.mts'],
+            defaultProject: 'tsconfig.base.json',
+          },
         },
       },
       rules: {

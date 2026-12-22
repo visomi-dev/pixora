@@ -17,5 +17,5 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   fi
 
   # Keep Git's ref list on stdin available for subsequent ref updates.
-  run_hook nx affected -t lint typecheck typecheck-tests --base="$base" --head="$local_sha" --nxBail </dev/null
+  run_hook nx affected -t lint typecheck --base="$base" --head="$local_sha" --nxBail </dev/null
 done
