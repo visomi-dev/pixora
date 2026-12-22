@@ -26,7 +26,6 @@ COPY apps/web/site/package.json ./apps/web/site/
 COPY apps/web/docs-e2e/package.json ./apps/web/docs-e2e/
 COPY apps/web/gateway-e2e/package.json ./apps/web/gateway-e2e/
 COPY apps/web/lantern-harbor-e2e/package.json ./apps/web/lantern-harbor-e2e/
-COPY apps/web/site-e2e/package.json ./apps/web/site-e2e/
 RUN HUSKY=0 pnpm install --frozen-lockfile
 
 FROM deps AS workspace
@@ -45,7 +44,10 @@ RUN case "$APP_NAME" in \
     esac \
     && pnpm nx build "$APP_NAME" \
     && printf '%s\n' "dist/$app_dir/main.js" > app-entrypoint \
-    && ln -s "/app/$app_dir/node_modules" "dist/$app_dir/node_modules"
+    && ln -s "/app/$app_dir/node_modules" "dist/$app_dir/node_modules" \
+    && if [ "$APP_NAME" = web-gateway ]; then \
+      ln -s /app/apps/web/site/node_modules dist/apps/web/site/node_modules; \
+    fi
 
 FROM base AS production-deps
 
@@ -53,6 +55,7 @@ WORKDIR /app
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/gateway/package.json ./apps/web/gateway/
+COPY apps/web/site/package.json ./apps/web/site/
 COPY apps/web/realtime/package.json ./apps/web/realtime/
 COPY apps/worker/package.json ./apps/worker/
 COPY libs/shared/protocol/package.json ./libs/shared/protocol/

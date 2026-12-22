@@ -31,10 +31,14 @@ for image in "$CONTAINER_CHECK_GATEWAY_IMAGE" "$CONTAINER_CHECK_REALTIME_IMAGE" 
 done
 
 compose up --detach gateway realtime
-endpoint=http://$(compose port gateway 8080)
+binding=$(compose port gateway 8080)
+endpoint=http://127.0.0.1:${binding##*:}
 curl --fail --silent --show-error --max-time 2 --retry 30 --retry-delay 1 --retry-all-errors \
   "$endpoint/healthz" >/dev/null
-for route in / /docs/ /play/; do
+root_response=$(curl --fail --silent --show-error --max-time 5 --output /dev/null --write-out '%{http_code} %{redirect_url}' "$endpoint/")
+test "$root_response" = "302 $endpoint/en/"
+echo "Gateway / returned 302 to /en/"
+for route in /en/ /es/ /docs/ /play/; do
   status=$(curl --fail --silent --show-error --max-time 5 --output /dev/null --write-out '%{http_code}' "$endpoint$route")
   test "$status" = 200
   echo "Gateway $route returned $status"
@@ -42,6 +46,24 @@ done
 
 compose exec -T gateway node --input-type=module -e '
   import assert from "node:assert/strict";
+  import { createRequire } from "node:module";
+
+  const siteRequire = createRequire(new URL("./dist/apps/web/site/server/entry.mjs", import.meta.url));
+  for (const dependency of ["astro", "@astrojs/node"]) {
+    const manifest = siteRequire.resolve(dependency + "/package.json");
+    assert.ok(manifest.startsWith("/app/node_modules/"), manifest);
+    console.log(dependency, "resolves under /app/node_modules");
+  }
+
+  const site = await fetch("http://127.0.0.1:8080/es/");
+  const html = await site.text();
+  const stylesheet = html.match(/href="(\/_astro\/[^"]+\.css)"/)?.[1];
+  assert.ok(stylesheet, "Expected an external Astro stylesheet");
+  const css = await fetch("http://127.0.0.1:8080" + stylesheet);
+  assert.equal(css.status, 200);
+  await css.text();
+  console.log(stylesheet, css.status);
+
   for (const [origin, route] of [["http://realtime:8080", "/healthz"], ["http://127.0.0.1:8080", "/socket.io/?EIO=4&transport=polling"]]) {
     const response = await fetch(origin + route, { signal: AbortSignal.timeout(5000) });
     assert.equal(response.status, 200, origin + route);
@@ -81,7 +103,9 @@ echo "Worker exited with code $worker_status for an empty REDIS_URL"
 
 compose stop --timeout 12 gateway realtime
 for service in gateway realtime; do
-  container=$(compose ps --all --quiet "$service")
+  container=$("$engine" ps --all --quiet \
+    --filter "label=com.docker.compose.project=$project" \
+    --filter "label=com.docker.compose.service=$service")
   test "$("$engine" inspect --format '{{.State.ExitCode}}' "$container")" = 0
   echo "$service stopped with exit code 0"
 done

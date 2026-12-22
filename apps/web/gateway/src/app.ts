@@ -3,7 +3,7 @@ import helmet from 'helmet';
 import type { Logger } from 'pino';
 
 import { realtimePolling } from './realtime-module';
-import { loadSite } from './site-module';
+import { loadSite, loadStaticApp } from './site-module';
 
 export type GatewayOptions = {
   logger: Logger;
@@ -22,8 +22,8 @@ export async function createGatewayApp({
 }: GatewayOptions): Promise<Express> {
   const [site, docs, play] = await Promise.all([
     loadSite(siteDirectory),
-    loadSite(docsDirectory),
-    loadSite(playDirectory),
+    loadStaticApp(docsDirectory),
+    loadStaticApp(playDirectory),
   ]);
   const app = express();
 
@@ -83,7 +83,7 @@ export async function createGatewayApp({
   }
 
   const requestError: ErrorRequestHandler = (_error: unknown, _request, response, _next) => {
-    logger.error('Static response failed');
+    logger.error('Page response failed');
 
     if (response.headersSent) {
       response.destroy();

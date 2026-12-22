@@ -54,19 +54,19 @@ A scene or game object can create a layout root through the injected `Layout` se
 
 ## Web deployment
 
-One Express gateway serves each static Nx build under its own mount at [pixora.visomi.dev](https://pixora.visomi.dev/). Missing routes use the mounted application's 404 page. The Astro site uses static output because the landing page and its 404 are fully generated at build time.
+One Express gateway serves the Nx web builds at [pixora.visomi.dev](https://pixora.visomi.dev/). It serves the site’s `client/` assets and mounts the Astro Node middleware from `server/entry.mjs` at the root. `SITE_APP_PATH` can override the site build directory. Docs and Lantern Harbor use static mounts that take precedence over the site. Missing routes use the mounted application's 404 page.
 
-| URL path | Nx project           | Build output                    |
-| -------- | -------------------- | ------------------------------- |
-| `/`      | `web-site`           | `dist/apps/web/site/`           |
-| `/docs/` | `web-docs`           | `dist/apps/web/docs/`           |
-| `/play/` | `web-lantern-harbor` | `dist/apps/web/lantern-harbor/` |
+| URL path            | Nx project           | Build output                    |
+| ------------------- | -------------------- | ------------------------------- |
+| `/`, `/en/`, `/es/` | `web-site`           | `dist/apps/web/site/`           |
+| `/docs/`            | `web-docs`           | `dist/apps/web/docs/`           |
+| `/play/`            | `web-lantern-harbor` | `dist/apps/web/lantern-harbor/` |
 
-`/docs` and `/play` redirect to their trailing-slash URLs. The gateway also exposes `/healthz` for Railway. Its Content Security Policy uses same-origin scripts and styles. PixiJS uses its CSP-compatible renderer support in the demos. Astro and Vite fingerprinted assets are immutable, while HTML and the plain-text agent indexes revalidate.
+`/` responds with a 302 to `/en/`. The URL selects the site's language, and the language links preserve the page path. `/docs` and `/play` redirect to their trailing-slash URLs. The gateway also exposes `/healthz` for Railway. Its Content Security Policy uses same-origin scripts and styles. Astro emits external site stylesheets, and PixiJS uses its CSP-compatible renderer support in the demos. Astro and Vite fingerprinted assets are immutable, while HTML and the plain-text agent indexes revalidate.
 
 The docs build includes a relative-base copy of Lantern Harbor so the standalone docs preview still supports embedded gameplay. The gateway's dedicated `/play/` build uses the `/play/` base. Set `LANTERN_HARBOR_BASE_PATH` to change the standalone base and `DOCS_BASE_PATH` to change the docs base. The embedded build always uses a relative base and keeps its own Nx output.
 
-The [root Dockerfile](../Dockerfile) selects one service with `APP_NAME` and installs production dependencies from the workspace lockfile. The gateway image includes the three static builds, and both HTTP images listen on port 8080 by default. The [Railway configuration](../.railway/README.md) gives the gateway the public domain and routes Socket.IO to realtime over the private network. Realtime and worker share a private Redis service.
+The [root Dockerfile](../Dockerfile) selects one service with `APP_NAME` and installs production dependencies from the workspace lockfile. The gateway image includes the site’s server and client output, its Astro runtime dependencies, and the static docs and game builds. Both HTTP images listen on port 8080 by default. The [Railway configuration](../.railway/README.md) gives the gateway the public domain and routes Socket.IO to realtime over the private network. Realtime and worker share a private Redis service.
 
 ## Server-backed games
 

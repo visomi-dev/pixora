@@ -19,6 +19,7 @@
 **/coverage
 **/playwright-report
 **/test-results
+apps/web/site/test-output
 tmp
 docs/legacy
 *.log

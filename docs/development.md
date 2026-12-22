@@ -13,7 +13,7 @@ Run `pnpm dev` from the workspace root to start these servers.
 | `web-realtime`       | <http://127.0.0.1:3001/healthz> | Built Socket.IO service                        |
 | `worker`             | `REDIS_URL`                     | Built BullMQ consumer when Redis is configured |
 
-Use `pnpm nx serve web-gateway` to preview the deployment routes on one port. Rebuild a static app to refresh its output in that preview. Use `pnpm nx serve <project>` to run a single app. The standalone marketing site’s links to docs and gameplay resolve through the gateway.
+Use `pnpm nx serve web-gateway` to preview the deployment routes on one port. The marketing site redirects `/` to `/en/` and offers Spanish at `/es/`. Rebuild the site, docs, or game to refresh its output in that preview and restart the gateway after rebuilding the site's server entry. Use `pnpm nx serve <project>` to run a single app. The standalone marketing site's links to docs and gameplay resolve through the gateway.
 
 Use `pnpm ports` to list development, Redis, and gateway-based Playwright ports. Pass a name such as `pnpm ports gateway` to print one port. Set `DEV_PORT_BASE` to allocate a separate consecutive range in the order printed by `pnpm ports`. The VS Code browser launch configurations use the default ports.
 
@@ -25,7 +25,7 @@ pnpm nx run-many -t lint typecheck build test-ci
 pnpm nx run-many -t e2e
 ```
 
-The Playwright projects build their dependencies first. Docs and Lantern Harbor run standalone previews on loopback ports 14321 and 15173. The site and gateway suites boot the compiled gateway on separate loopback ports, 14322 and 13000 by default. They use `/usr/bin/chromium` locally. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use another Chromium binary.
+The Playwright suites build their dependencies first. Docs and Lantern Harbor run standalone previews on loopback ports 14321 and 15173. Run `pnpm nx e2e web-site` for the localized site suite. It boots the compiled gateway on port 14322, and the gateway suite uses port 13000. They use `/usr/bin/chromium` locally. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use another Chromium binary.
 
 ## Production images
 
@@ -97,7 +97,7 @@ pnpm nx g @nx/node:application apps/worker --name=worker \
   --useProjectJson --skipPackageJson --skipFormat --no-interactive
 pnpm nx g @nx/playwright:configuration --project=web-gateway-e2e --directory=src \
   --linter=eslint --skipInstall --skipPackageJson --skipFormat --no-interactive
-pnpm nx g @nx/playwright:configuration --project=web-site-e2e --directory=src \
+pnpm nx g @nx/playwright:configuration --project=web-site --directory=e2e \
   --linter=eslint --skipInstall --skipPackageJson --skipFormat --no-interactive
 pnpm nx g @nx/playwright:configuration --project=web-docs-e2e --directory=src \
   --linter=eslint --skipInstall --skipPackageJson \
@@ -105,4 +105,4 @@ pnpm nx g @nx/playwright:configuration --project=web-docs-e2e --directory=src \
   --webServerAddress=http://127.0.0.1:14321/docs/ --no-interactive
 ```
 
-The web generator creates `web-lantern-harbor-e2e` alongside the game. Both Astro apps use explicit build and serve targets alongside the inferred TypeScript target. The docs, site, and gateway E2E projects use a sibling `project.json` scaffold that the Playwright generator adds configuration to. Core uses the generated TypeScript project structure with tsdown wired into the build and release targets.
+The web generator creates `web-lantern-harbor-e2e` alongside the game. Both Astro apps use explicit build and serve targets alongside the inferred TypeScript target. The marketing site keeps its Playwright config and tests in the app project. The docs and gateway E2E suites use sibling projects. Core uses the generated TypeScript project structure with tsdown wired into the build and release targets.

@@ -40,7 +40,7 @@
       "inputs": ["default", "^default"]
     },
     "prune": {
-      "dependsOn": ["prune-lockfile", "copy-workspace-modules"],
+      "dependsOn": ["prune-lockfile", "copy-workspace-modules", "web-site:prune-lockfile"],
       "executor": "nx:noop"
     },
     "serve": {

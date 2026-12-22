@@ -1,4 +1,8 @@
 {
   "name": "@pixora/web-site",
-  "private": true
+  "private": true,
+  "dependencies": {
+    "@astrojs/node": "11.2.1",
+    "astro": "7.5.2"
+  }
 }
