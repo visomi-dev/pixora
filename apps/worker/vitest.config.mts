@@ -6,7 +6,7 @@ export default defineConfig(() => ({
   cacheDir: '../../node_modules/.vite/apps/worker',
   ssr: {
     resolve: { conditions: ['@pixora/source', ...defaultServerConditions] },
-    noExternal: ['@pixora/shared-protocol'],
+    noExternal: ['@pixora/shared-observability', '@pixora/shared-protocol'],
   },
   test: {
     name: 'worker',

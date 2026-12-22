@@ -17,6 +17,7 @@ FROM base AS deps
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY libs/core/package.json ./libs/core/
 COPY libs/shared/protocol/package.json ./libs/shared/protocol/
+COPY libs/shared/observability/package.json ./libs/shared/observability/
 COPY apps/web/gateway/package.json ./apps/web/gateway/
 COPY apps/web/docs/package.json ./apps/web/docs/
 COPY apps/web/realtime/package.json ./apps/web/realtime/
@@ -59,6 +60,7 @@ COPY apps/web/site/package.json ./apps/web/site/
 COPY apps/web/realtime/package.json ./apps/web/realtime/
 COPY apps/worker/package.json ./apps/worker/
 COPY libs/shared/protocol/package.json ./libs/shared/protocol/
+COPY libs/shared/observability/package.json ./libs/shared/observability/
 RUN pnpm install --frozen-lockfile --prod --ignore-scripts
 
 FROM ${NODE_IMAGE} AS runtime
@@ -74,6 +76,7 @@ ENV APP_NAME=${APP_NAME}
 # Preserve the workspace layout used by pnpm's relative dependency links.
 COPY --from=production-deps /app/ ./
 COPY --from=build /workspace/libs/shared/protocol/dist ./libs/shared/protocol/dist
+COPY --from=build /workspace/libs/shared/observability/dist ./libs/shared/observability/dist
 COPY --from=build /workspace/dist/apps ./dist/apps
 COPY --from=build /workspace/app-entrypoint ./app-entrypoint
 

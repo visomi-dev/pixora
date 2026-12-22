@@ -101,6 +101,11 @@
       "executor": "nx:noop",
       "dependsOn": ["test"]
     },
+    "jaeger-check": {
+      "command": "node tools/deployment/jaeger-check.mjs",
+      "dependsOn": ["build", "worker:build"],
+      "cache": false
+    },
     "container-check": {
       "executor": "nx:run-commands",
       "cache": false,

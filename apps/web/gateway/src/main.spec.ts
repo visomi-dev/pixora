@@ -41,6 +41,7 @@ it.each(['app setup', 'realtime load', 'realtime attach'])('logs a fixed message
       expect(attachRealtimeServer).toHaveBeenCalledWith(expect.anything(), {
         logger: { error },
         redisUrl: failure.message,
+        tracing: expect.any(Object),
       });
     }
   } finally {

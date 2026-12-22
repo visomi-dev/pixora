@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
 
+import { SpanKind } from '@opentelemetry/api';
+import { InMemorySpanExporter, SimpleSpanProcessor } from '@opentelemetry/sdk-trace';
+import { createTracing } from '@pixora/shared-observability';
 import { matchJob, matchQueue, protocolVersion } from '@pixora/shared-protocol';
 import { Queue, QueueEvents } from 'bullmq';
 import pino from 'pino';
@@ -19,7 +22,9 @@ it.skipIf(!url)(
     const connection = { url, maxRetriesPerRequest: 1 };
     const queue = new Queue(matchQueue, { connection });
     const events = new QueueEvents(matchQueue, { connection: { url, maxRetriesPerRequest: null } });
-    const runtime = createMatchWorker(url!, pino({ enabled: false }));
+    const exporter = new InMemorySpanExporter();
+    const tracing = createTracing('worker', [new SimpleSpanProcessor({ exporter })]);
+    const runtime = createMatchWorker(url!, pino({ enabled: false }), tracing);
     const matchId = randomUUID();
 
     try {
@@ -49,6 +54,15 @@ it.skipIf(!url)(
           peakPlayers: 1,
           leaderboard: [{ id: 'p1', distance: 8 }],
         });
+        expect(exporter.getFinishedSpans()).toMatchObject([
+          {
+            name: 'match-summary process',
+            kind: SpanKind.CONSUMER,
+            events: [],
+            attributes: {},
+            resource: { attributes: { 'service.name': 'worker' } },
+          },
+        ]);
 
         await job.remove();
       } finally {
@@ -57,7 +71,7 @@ it.skipIf(!url)(
         await running;
       }
     } finally {
-      await Promise.all([runtime.close(), queue.close(), events.close()]);
+      await Promise.all([runtime.close().finally(() => tracing.shutdown()), queue.close(), events.close()]);
     }
   },
   10_000,

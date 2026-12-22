@@ -26,6 +26,7 @@ export default defineConfig({
     outDir: '../../../dist/apps/web/lantern-harbor',
     emptyOutDir: true,
     assetsInlineLimit: 0,
+    sourcemap: 'hidden',
   },
   test: {
     name: 'web-lantern-harbor',

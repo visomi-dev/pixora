@@ -1,0 +1,28 @@
+{
+  "name": "shared-observability",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/shared/observability/src",
+  "projectType": "library",
+  "tags": ["scope:shared", "type:util"],
+  "targets": {
+    "test-ci": {
+      "executor": "nx:noop",
+      "dependsOn": ["test"]
+    },
+    "build": {
+      "command": "tsdown",
+      "options": {
+        "cwd": "libs/shared/observability"
+      },
+      "cache": true,
+      "inputs": [
+        "production",
+        "^production",
+        {
+          "externalDependencies": ["tsdown", "typescript"]
+        }
+      ],
+      "outputs": ["{projectRoot}/dist"]
+    }
+  }
+}

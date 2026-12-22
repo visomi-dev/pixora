@@ -2,6 +2,8 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
+import { InMemorySpanExporter, SimpleSpanProcessor } from '@opentelemetry/sdk-trace';
+import { createTracing } from '@pixora/shared-observability';
 import { type ClosedMatch, protocolVersion, type Snapshot, snapshotSchema, socketPath } from '@pixora/shared-protocol';
 import pino from 'pino';
 import { io } from 'socket.io-client';
@@ -15,7 +17,9 @@ it('validates and limits messages, broadcasts positions, and submits the closing
   const error = vi.spyOn(logger, 'error');
   const closeMatch = vi.fn<(_match: ClosedMatch) => Promise<unknown>>().mockRejectedValue(enqueueError);
   const server = createServer((_request, response) => response.writeHead(200).end('Gateway response'));
-  const realtime = attachRealtimeServer(server, { logger, transport: { closeMatch, broadcast: vi.fn() } });
+  const exporter = new InMemorySpanExporter();
+  const tracing = createTracing('web-gateway', [new SimpleSpanProcessor({ exporter })]);
+  const realtime = attachRealtimeServer(server, { logger, tracing, transport: { closeMatch, broadcast: vi.fn() } });
 
   enqueueError.name = enqueueError.message;
 
@@ -91,11 +95,17 @@ it('validates and limits messages, broadcasts positions, and submits the closing
       );
 
     expect(error.mock.calls).toEqual([['Match enqueue failed']]);
+
+    const spans = exporter.getFinishedSpans();
+
+    expect(spans.filter((span) => span.name === 'socket.io connect')).toHaveLength(3);
+    expect(spans.filter((span) => span.name === 'socket.io join')).toHaveLength(4);
+    expect(spans.every((span) => Object.keys(span.attributes).length === 0)).toBe(true);
   } finally {
     a.disconnect();
     b.disconnect();
     c.disconnect();
 
-    await realtime.close();
+    await realtime.close().finally(() => tracing.shutdown());
   }
 });

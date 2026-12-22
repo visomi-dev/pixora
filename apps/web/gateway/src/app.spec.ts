@@ -1,19 +1,28 @@
+import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { readFile, readdir } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { InMemorySpanExporter, SimpleSpanProcessor } from '@opentelemetry/sdk-trace';
+import { createTracing } from '@pixora/shared-observability';
 import pino from 'pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createGatewayApp } from './app';
 
 const server = createServer();
+const output = new URL('../../../../dist/apps/web/', import.meta.url);
+const exporter = new InMemorySpanExporter();
+const tracing = createTracing('web-gateway', [new SimpleSpanProcessor({ exporter })]);
+const lines: string[] = [];
 let origin: string;
 
 beforeAll(async () => {
-  const output = new URL('../../../../dist/apps/web/', import.meta.url);
   const app = await createGatewayApp({
-    logger: pino({ enabled: false }),
+    logger: pino({ mixin: tracing.logFields }, { write: (line) => lines.push(line) }),
+    tracing,
     siteDirectory: fileURLToPath(new URL('site/', output)),
     docsDirectory: fileURLToPath(new URL('docs/', output)),
     playDirectory: fileURLToPath(new URL('lantern-harbor/', output)),
@@ -33,14 +42,70 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  if (!server.listening) {
-    return;
+  if (server.listening) {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 
-  await new Promise<void>((resolve) => server.close(() => resolve()));
+  await tracing.shutdown();
 });
 
 describe('Pixora gateway', () => {
+  it('exports a route-level span and correlates the request log', async () => {
+    const marker = 'synthetic-private-value';
+    const clientTraceId = 'f'.repeat(32);
+    const response = await fetch(`${origin}/docs/${marker}?search=${marker}`, {
+      headers: { cookie: marker, traceparent: `00-${clientTraceId}-${'f'.repeat(16)}-01` },
+    });
+
+    expect(response.status).toBe(404);
+
+    const span = exporter.getFinishedSpans().at(-1)!;
+
+    expect(span.name).toBe('GET /docs/{*path}');
+    expect(span.attributes).toEqual({
+      'http.route': '/docs/{*path}',
+      'http.request.method': 'GET',
+      'http.response.status_code': 404,
+    });
+    expect(span.spanContext().traceId).not.toBe(clientTraceId);
+    expect(lines.at(-1)).toContain(span.spanContext().traceId);
+    expect(lines.at(-1)).not.toContain(marker);
+  });
+
+  it.each(['site/client/', 'docs/', 'lantern-harbor/'])('omits source map comments from %s assets', async (area) => {
+    const directory = fileURLToPath(new URL(area, output));
+    const files = await readdir(directory, { recursive: true });
+    const assets = files.filter((path) => /\.(?:m?js|css|html)$/.test(path));
+
+    expect(assets.length).toBeGreaterThan(0);
+
+    for (const path of assets) {
+      const body = await readFile(join(directory, path), 'utf8');
+
+      expect(body, path).not.toMatch(/(?:\/\/|\/\*)[#@]\s*sourceMappingURL\s*=/);
+    }
+  });
+
+  it('keeps generated source maps private, including encoded requests', async () => {
+    const directory = fileURLToPath(new URL('lantern-harbor/', output));
+    const files = await readdir(join(directory, 'assets'));
+    const map = files.find((file) => file.endsWith('.js.map'));
+
+    assert.ok(map, 'Lantern Harbor emits a JavaScript source map');
+
+    for (const path of [map, map.replace(/\.map$/, '%2emap'), map.replace(/\.map$/, '.MAP')]) {
+      const response = await fetch(`${origin}/play/assets/${path}?fixture=1`);
+      const body = await response.text();
+
+      expect(response.status).toBe(404);
+      expect(body).toBe('Not Found');
+    }
+
+    const response = await fetch(`${origin}/play/assets/${map.slice(0, -4)}`);
+
+    expect(response.status).toBe(200);
+  });
+
   it.each([
     ['/en/', 'Build web games with PixiJS'],
     ['/es/', 'Crea juegos web con PixiJS'],

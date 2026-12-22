@@ -4,9 +4,14 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@opentelemetry/api": "1.10.0",
+    "@pixora/shared-observability": "workspace:*",
     "@pixora/shared-protocol": "workspace:*",
     "express": "5.3.0",
     "helmet": "8.3.0",
     "pino": "10.4.0"
+  },
+  "devDependencies": {
+    "@opentelemetry/sdk-trace": "3.0.0"
   }
 }

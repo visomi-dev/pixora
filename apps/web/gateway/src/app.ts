@@ -1,11 +1,14 @@
+import type { Tracing } from '@pixora/shared-observability';
 import express, { type ErrorRequestHandler, type Express } from 'express';
 import helmet from 'helmet';
 import type { Logger } from 'pino';
 
+import { observeRequests, route } from './request-observability';
 import { loadSite, loadStaticApp } from './site-module';
 
 export type GatewayOptions = {
   logger: Logger;
+  tracing?: Tracing;
   siteDirectory: string;
   docsDirectory: string;
   playDirectory: string;
@@ -13,6 +16,7 @@ export type GatewayOptions = {
 
 export async function createGatewayApp({
   logger,
+  tracing,
   siteDirectory,
   docsDirectory,
   playDirectory,
@@ -27,19 +31,7 @@ export async function createGatewayApp({
   app.set('strict routing', true);
   app.set('case sensitive routing', true);
   app.disable('x-powered-by');
-  app.use((_request, response, next) => {
-    const start = performance.now();
-
-    response.set('Cache-Control', 'no-cache');
-    response.once('finish', () => {
-      logger.info(
-        { status: response.statusCode, durationMs: Math.round(performance.now() - start) },
-        'Request completed',
-      );
-    });
-
-    next();
-  });
+  app.use(observeRequests(logger, tracing));
   app.use(
     helmet({
       contentSecurityPolicy: {
@@ -61,7 +53,27 @@ export async function createGatewayApp({
       },
     }),
   );
-  app.get('/healthz', (_request, response) => {
+  app.use((request, response, next) => {
+    let path: string;
+
+    try {
+      path = decodeURIComponent(request.path);
+    } catch {
+      next();
+
+      return;
+    }
+
+    // Express static serving decodes filenames before opening them.
+    if (/\.map(?:\/|$)/i.test(path)) {
+      response.sendStatus(404);
+
+      return;
+    }
+
+    next();
+  });
+  app.get('/healthz', route('/healthz'), (_request, response) => {
     response.set('Cache-Control', 'no-store').json({ status: 'ok' });
   });
 
@@ -69,10 +81,10 @@ export async function createGatewayApp({
     ['/docs', docs],
     ['/play', play],
   ] as const) {
-    app.get(mount, (request, response) => {
+    app.get(mount, route(mount), (request, response) => {
       response.redirect(308, `${mount}/${request.originalUrl.slice(mount.length)}`);
     });
-    app.use(mount, router);
+    app.use(mount, route(`${mount}/{*path}`), router);
   }
 
   const requestError: ErrorRequestHandler = (_error: unknown, _request, response, _next) => {
@@ -87,7 +99,7 @@ export async function createGatewayApp({
     response.status(500).set('Cache-Control', 'no-store').type('text').send('The page could not be served.');
   };
 
-  app.use(site, requestError);
+  app.use(route('/{*path}'), site, requestError);
 
   return app;
 }

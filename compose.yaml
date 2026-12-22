@@ -11,5 +11,19 @@ services:
       timeout: 2s
       retries: 10
 
+  jaeger:
+    profiles: [observability]
+    image: docker.io/jaegertracing/jaeger:2.22.0@sha256:4d9387a02389204ef9a256cf291a36cfbae91983010e403b4d300202d07eff2a
+    # Own the named volume inside the rootless container.
+    user: '0'
+    command: ['--config', '/etc/jaeger/pixora.yaml']
+    ports:
+      - '127.0.0.1:${JAEGER_OTLP_HOST_PORT-}:4318'
+      - '127.0.0.1:${JAEGER_QUERY_HOST_PORT-}:16686'
+    volumes:
+      - ./tools/deployment/jaeger-local.yaml:/etc/jaeger/pixora.yaml:ro
+      - jaeger-data:/badger
+
 volumes:
   redis-data:
+  jaeger-data:

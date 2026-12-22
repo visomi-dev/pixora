@@ -35,6 +35,9 @@
     },
     {
       "path": "./apps/worker"
+    },
+    {
+      "path": "./libs/shared/observability"
     }
   ]
 }

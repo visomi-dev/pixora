@@ -78,3 +78,13 @@ The browser opens Socket.IO at the gateway's same-origin `/socket.io/` path. The
 With `REALTIME_REDIS_URL` set on the gateway, realtime publishes snapshots to a versioned Redis Pub/Sub channel and enqueues the final match record in BullMQ. The worker validates the job and computes a leaderboard by distance travelled. Results are retained on completed jobs within a bounded history. Socket.IO rooms and the simulation live in the gateway process with or without Redis.
 
 Room placement and authority across instances, reconnect identity, and durable leaderboard storage remain open. Job submission during a Redis outage is best effort. Choose persistence and recovery semantics before using this flow for durable game state.
+
+### Observability
+
+The private `@pixora/shared-observability` workspace library owns the OpenTelemetry tracer and async context shared by the Node apps. The gateway records an HTTP span with the method, route template or mounted app, and response status. It also records Socket.IO connection and room join spans. The worker records a span for each match-summary processing attempt. The gateway's pino request logs carry the trace and span IDs.
+
+Span attributes use fixed route templates and operation names. Requests start with a locally generated trace ID. Headers, query strings, room IDs, job data, and exception messages stay out of spans. Astro's site logger writes fixed warning and failure events.
+
+Setting `OTEL_EXPORTER_OTLP_ENDPOINT` enables batched OTLP HTTP/protobuf trace export. Gateway and worker flush their providers after draining during graceful shutdown. Railway sends both services' traces to private Jaeger with authenticated ingestion and 48-hour storage on a Badger volume. See [the Railway setup](../.railway/README.md) and [local tracing](development.md#tracing-with-jaeger).
+
+The browser builds emit hidden source maps beside their generated assets. The gateway returns 404 for source map paths, including encoded extensions. Node build output retains source maps for server diagnostics.

@@ -65,6 +65,21 @@ The gateway reads `REALTIME_REDIS_URL`. The worker and standalone realtime entry
 )
 ```
 
+## Tracing with Jaeger
+
+Start Jaeger with rootless Podman Compose and a checkout-specific project name. Compose allocates loopback ports automatically. Set `JAEGER_OTLP_HOST_PORT` or `JAEGER_QUERY_HOST_PORT` to choose unused ports explicitly.
+
+```sh
+podman compose -p pixora-my-checkout-dev up -d jaeger
+export OTEL_EXPORTER_OTLP_ENDPOINT="http://$(podman compose -p pixora-my-checkout-dev --profile observability port jaeger 4318)"
+podman compose -p pixora-my-checkout-dev --profile observability port jaeger 16686
+pnpm dev
+```
+
+Open the reported query address in a browser. Visit `/healthz` or join a Socket.IO room to see `web-gateway` traces. With Redis configured, leave the last occupied seat in a room to enqueue a match summary and see a `worker` trace. The local Jaeger instance accepts unauthenticated OTLP on loopback and keeps traces on the Compose project's volume. Stop it with `podman compose -p pixora-my-checkout-dev --profile observability stop jaeger`.
+
+Run `pnpm nx run web-gateway:jaeger-check` to verify that gateway and worker spans reach Jaeger. It builds both apps, starts isolated Jaeger and Redis services with loopback ports, joins and leaves a room, queries Jaeger, and removes its Compose project and volumes. Run this check locally for observability changes. The regular CI tasks cover tracing with in-memory spans.
+
 ## Linking workspace packages
 
 Declare `"pixora": "workspace:*"` in the consuming project's `package.json` and import from `pixora` or `pixora/3d`. Declare `"@pixora/shared-protocol": "workspace:*"` in apps that use the shared realtime schemas. pnpm links the packages, and TypeScript, Vite, and Rolldown select the `@pixora/source` export condition. Use package exports for workspace imports and keep `tsconfig` path mappings out of the workspace.
