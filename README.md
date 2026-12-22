@@ -12,7 +12,7 @@ The [Lantern Harbor example](apps/web/lantern-harbor/) is a playable harbor defe
 
 ## Server-backed games
 
-Run `pnpm dev` and open the [Shared world demo](http://127.0.0.1:3000/docs/shared-world/) in two browser windows. The [Server-backed games guide](apps/web/docs/guides/server-backed-games.md) shows how a Pixora scene renders validated Socket.IO snapshots. The [realtime service](apps/web/realtime/) runs rooms in memory and the optional [worker](apps/worker/) processes room summaries through [Redis](docs/development.md#redis).
+Run `pnpm dev` and open the [Shared world demo](http://127.0.0.1:3000/docs/shared-world/) in two browser windows. The [Server-backed games guide](apps/web/docs/guides/server-backed-games.md) shows how a Pixora scene renders validated Socket.IO snapshots. The [gateway’s realtime module](apps/web/realtime/) runs rooms in memory and the optional [worker](apps/worker/) processes room summaries through [Redis](docs/development.md#redis).
 
 ## Experimental 3D
 

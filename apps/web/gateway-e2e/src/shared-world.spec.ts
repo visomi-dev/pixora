@@ -60,7 +60,7 @@ test('players in separate browsers see each other move through the gateway', asy
   await expect(page.locator('[data-player="other"]')).toHaveCount(0);
 });
 
-test('proxies the Socket.IO polling handshake and preserves the engine session', async ({ request }) => {
+test('accepts the Socket.IO polling handshake and preserves the engine session', async ({ request }) => {
   const endpoint = '/socket.io/?EIO=4&transport=polling';
   const handshake = await request.get(endpoint);
 

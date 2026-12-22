@@ -1,0 +1,31 @@
+services:
+  gateway:
+    image: ${CONTAINER_CHECK_GATEWAY_IMAGE}
+    build:
+      context: .
+      target: runtime
+    pull_policy: never
+    read_only: true
+    tmpfs:
+      - /tmp
+    ports:
+      - '127.0.0.1::8080'
+    environment:
+      - REALTIME_REDIS_URL
+
+  redis:
+    pull_policy: missing
+
+  worker:
+    image: ${CONTAINER_CHECK_WORKER_IMAGE}
+    build:
+      context: .
+      target: runtime
+      args:
+        APP_NAME: worker
+    pull_policy: never
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      REDIS_URL: ''

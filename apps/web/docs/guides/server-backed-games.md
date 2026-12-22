@@ -6,7 +6,7 @@ order: 11
 
 ## Open a shared world
 
-Run `pnpm dev` and open [Shared world](../../shared-world/) through the gateway at `http://127.0.0.1:3000/docs/shared-world/`. Join the same room from two windows and use the arrow keys. The gold marker is yours and teal markers belong to other players. The example runs in memory. Set `REDIS_URL` to also publish snapshots and process room summaries.
+Run `pnpm dev` and open [Shared world](../../shared-world/) through the gateway at `http://127.0.0.1:3000/docs/shared-world/`. Join the same room from two windows and use the arrow keys. The gold marker is yours and teal markers belong to other players. The example runs in memory. Set `REALTIME_REDIS_URL` on the gateway to publish snapshots and enqueue room summaries. Set `REDIS_URL` on the worker to process them.
 
 ## Send input and render snapshots
 

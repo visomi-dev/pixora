@@ -4,7 +4,7 @@
   "license": "MIT",
   "private": true,
   "scripts": {
-    "dev": "nx run-many -t serve --projects=web-gateway,web-site,web-docs,web-lantern-harbor,web-realtime,worker --parallel=6",
+    "dev": "nx run-many -t serve --projects=web-gateway,web-site,web-docs,web-lantern-harbor,worker --parallel=5",
     "ports": "node tools/development/ports.mjs",
     "prepare": "husky"
   },

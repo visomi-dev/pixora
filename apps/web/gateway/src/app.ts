@@ -2,15 +2,13 @@ import express, { type ErrorRequestHandler, type Express } from 'express';
 import helmet from 'helmet';
 import type { Logger } from 'pino';
 
-import { realtimePolling } from './realtime-module';
-import { loadSite } from './site-module';
+import { loadSite, loadStaticApp } from './site-module';
 
 export type GatewayOptions = {
   logger: Logger;
   siteDirectory: string;
   docsDirectory: string;
   playDirectory: string;
-  realtimeOrigin?: URL;
 };
 
 export async function createGatewayApp({
@@ -18,12 +16,11 @@ export async function createGatewayApp({
   siteDirectory,
   docsDirectory,
   playDirectory,
-  realtimeOrigin,
 }: GatewayOptions): Promise<Express> {
   const [site, docs, play] = await Promise.all([
     loadSite(siteDirectory),
-    loadSite(docsDirectory),
-    loadSite(playDirectory),
+    loadStaticApp(docsDirectory),
+    loadStaticApp(playDirectory),
   ]);
   const app = express();
 
@@ -68,10 +65,6 @@ export async function createGatewayApp({
     response.set('Cache-Control', 'no-store').json({ status: 'ok' });
   });
 
-  if (realtimeOrigin) {
-    app.use(realtimePolling(realtimeOrigin));
-  }
-
   for (const [mount, router] of [
     ['/docs', docs],
     ['/play', play],
@@ -83,7 +76,7 @@ export async function createGatewayApp({
   }
 
   const requestError: ErrorRequestHandler = (_error: unknown, _request, response, _next) => {
-    logger.error('Static response failed');
+    logger.error('Page response failed');
 
     if (response.headersSent) {
       response.destroy();

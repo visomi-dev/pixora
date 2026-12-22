@@ -3,9 +3,10 @@ import { defineConfig } from 'rolldown';
 import packageJson from './package.json' with { type: 'json' };
 
 export default defineConfig({
-  input: { main: 'src/main.ts' },
+  input: { app: 'src/app.ts', main: 'src/main.ts' },
   platform: 'node',
   tsconfig: 'tsconfig.app.json',
+  preserveEntrySignatures: 'strict',
   resolve: { conditionNames: ['@pixora/source'] },
   external: Object.keys(packageJson.dependencies).filter((name) => name !== '@pixora/shared-protocol'),
   plugins: [
@@ -15,7 +16,7 @@ export default defineConfig({
         this.emitFile({
           type: 'asset',
           fileName: 'package.json',
-          source: `${JSON.stringify({ ...packageJson, main: './main.js' }, null, 2)}\n`,
+          source: `${JSON.stringify({ ...packageJson, main: './app.js', exports: { '.': './app.js' } }, null, 2)}\n`,
         });
       },
     },

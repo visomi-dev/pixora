@@ -1,6 +1,8 @@
 # Pixora on Railway
 
-Michael manages the Railway deployment. The [project configuration](railway.ts) defines `web-gateway`, `web-realtime`, and `worker` from the root Dockerfile on `main`, plus a private Redis service with a data volume. Railway maps `pixora.visomi.dev` to the gateway on port 3000. Both HTTP services expose `/healthz`. The gateway forwards Socket.IO to realtime over private DNS, and Redis supplies `REDIS_URL` to realtime and worker.
+Michael manages the Railway deployment. The gateway and worker images are built from the root Dockerfile with their respective `APP_NAME` values. Railway maps `pixora.visomi.dev` to the gateway on port 8080 and checks `/healthz`. The gateway serves Socket.IO on the same listener. Private Redis supplies the gateway's `REALTIME_REDIS_URL` and the worker's `REDIS_URL`.
+
+The [Railway project configuration](railway.ts) still describes the previous topology. The change to the Railway services is tracked in a separate PR.
 
 Stack serves realtime inside its gateway. Pixora runs `web-realtime` as a separate service while the decision on whether to combine them is pending.
 

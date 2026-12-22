@@ -4,16 +4,15 @@ Install the workspace dependencies with `pnpm install --frozen-lockfile`. Node a
 
 Run `pnpm dev` from the workspace root to start these servers.
 
-| Project              | Default URL                     | Local mode                                     |
-| -------------------- | ------------------------------- | ---------------------------------------------- |
-| `web-gateway`        | <http://127.0.0.1:3000/>        | Built apps, watched gateway                    |
-| `web-site`           | <http://127.0.0.1:4322/>        | Astro development                              |
-| `web-docs`           | <http://127.0.0.1:4321/docs/>   | Built docs and embedded game                   |
-| `web-lantern-harbor` | <http://127.0.0.1:5173/play/>   | Vite development                               |
-| `web-realtime`       | <http://127.0.0.1:3001/healthz> | Built Socket.IO service                        |
-| `worker`             | `REDIS_URL`                     | Built BullMQ consumer when Redis is configured |
+| Project              | Default URL                   | Local mode                                     |
+| -------------------- | ----------------------------- | ---------------------------------------------- |
+| `web-gateway`        | <http://127.0.0.1:3000/>      | Built apps and Socket.IO, watched gateway      |
+| `web-site`           | <http://127.0.0.1:4322/>      | Astro development                              |
+| `web-docs`           | <http://127.0.0.1:4321/docs/> | Built docs and embedded game                   |
+| `web-lantern-harbor` | <http://127.0.0.1:5173/play/> | Vite development                               |
+| `worker`             | `REDIS_URL`                   | Built BullMQ consumer when Redis is configured |
 
-Use `pnpm nx serve web-gateway` to preview the deployment routes on one port. Rebuild a static app to refresh its output in that preview. Use `pnpm nx serve <project>` to run a single app. The standalone marketing site’s links to docs and gameplay resolve through the gateway.
+Use `pnpm nx serve web-gateway` to preview the deployment routes on one port. The marketing site redirects `/` to `/en/` and offers Spanish at `/es/`. Rebuild the site, docs, or game to refresh its output in that preview and restart the gateway after rebuilding the site's server entry or realtime. Open [Shared world](http://127.0.0.1:3000/docs/shared-world/) in two windows to play through the gateway. Use `pnpm nx serve <project>` to run a single app. The standalone marketing site's links to docs and gameplay resolve through the gateway. For standalone Socket.IO development, run `pnpm nx serve web-realtime` on port 3001.
 
 Use `pnpm ports` to list development, Redis, and gateway-based Playwright ports. Pass a name such as `pnpm ports gateway` to print one port. Set `DEV_PORT_BASE` to allocate a separate consecutive range in the order printed by `pnpm ports`. The VS Code browser launch configurations use the default ports.
 
@@ -25,7 +24,19 @@ pnpm nx run-many -t lint typecheck build test-ci
 pnpm nx run-many -t e2e
 ```
 
-The Playwright projects build their dependencies first. Docs and Lantern Harbor run standalone previews on loopback ports 14321 and 15173. The site and gateway suites boot the compiled gateway on separate loopback ports, 14322 and 13000 by default. They use `/usr/bin/chromium` locally. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use another Chromium binary.
+The Playwright suites build their dependencies first. Docs and Lantern Harbor run standalone previews on loopback ports 14321 and 15173. Run `pnpm nx e2e web-site` for the localized site suite. It boots the compiled gateway on port 14322, and the gateway suite uses port 13000. They use `/usr/bin/chromium` locally. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use another Chromium binary.
+
+## Production images
+
+Run the container check with rootless Podman.
+
+```sh
+CONTAINER_ENGINE=podman pnpm nx run web-gateway:container-check
+```
+
+The root Dockerfile builds either `web-gateway` (the default) or `worker` through the `APP_NAME` build argument. The gateway includes realtime, listens on port 8080, and exposes `/healthz`.
+
+The check uses a fresh Compose project and a dynamically allocated loopback port. It verifies the gateway routes, dependency resolution, and clean shutdown. It exercises Socket.IO polling and a WebSocket room join with and without Redis and checks that Redis receives a match-summary job. The worker must exit with a configuration error when `REDIS_URL` is empty. The check removes the Compose resources on exit and leaves the built images tagged for inspection.
 
 ## Redis
 
@@ -34,11 +45,12 @@ For the optional queue and Pub/Sub, start only Redis with rootless Podman Compos
 ```sh
 export REDIS_HOST_PORT="$(pnpm --silent ports redis)"
 podman compose -p pixora-my-checkout-dev -f compose.yaml -f compose.dev.yaml up -d --wait
-export REDIS_URL="redis://127.0.0.1:${REDIS_HOST_PORT}"
+export REALTIME_REDIS_URL="redis://127.0.0.1:${REDIS_HOST_PORT}"
+export REDIS_URL="$REALTIME_REDIS_URL"
 pnpm dev
 ```
 
-Stop the development stack with `podman compose -p pixora-my-checkout-dev -f compose.yaml -f compose.dev.yaml down`. The pinned Redis image is `docker.io/library/redis:7-alpine` and must be available locally. For integration tests, use a separate project and port. The subshell below tears down the test stack and its volume even if a test fails.
+The gateway reads `REALTIME_REDIS_URL`. The worker and standalone realtime entry read `REDIS_URL`. Stop the development stack with `podman compose -p pixora-my-checkout-dev -f compose.yaml -f compose.dev.yaml down`. The pinned Redis image is `docker.io/library/redis:7-alpine` and must be available locally. For integration tests, use a separate project and port. The subshell below tears down the test stack and its volume even if a test fails.
 
 ```sh
 (
@@ -85,7 +97,7 @@ pnpm nx g @nx/node:application apps/worker --name=worker \
   --useProjectJson --skipPackageJson --skipFormat --no-interactive
 pnpm nx g @nx/playwright:configuration --project=web-gateway-e2e --directory=src \
   --linter=eslint --skipInstall --skipPackageJson --skipFormat --no-interactive
-pnpm nx g @nx/playwright:configuration --project=web-site-e2e --directory=src \
+pnpm nx g @nx/playwright:configuration --project=web-site --directory=e2e \
   --linter=eslint --skipInstall --skipPackageJson --skipFormat --no-interactive
 pnpm nx g @nx/playwright:configuration --project=web-docs-e2e --directory=src \
   --linter=eslint --skipInstall --skipPackageJson \
@@ -93,4 +105,4 @@ pnpm nx g @nx/playwright:configuration --project=web-docs-e2e --directory=src \
   --webServerAddress=http://127.0.0.1:14321/docs/ --no-interactive
 ```
 
-The web generator creates `web-lantern-harbor-e2e` alongside the game. Both Astro apps use explicit build and serve targets alongside the inferred TypeScript target. The docs, site, and gateway E2E projects use a sibling `project.json` scaffold that the Playwright generator adds configuration to. Core uses the generated TypeScript project structure with tsdown wired into the build and release targets.
+The web generator creates `web-lantern-harbor-e2e` alongside the game. Both Astro apps use explicit build and serve targets alongside the inferred TypeScript target. The marketing site keeps its Playwright config and tests in the app project. The docs and gateway E2E suites use sibling projects. Core uses the generated TypeScript project structure with tsdown wired into the build and release targets.

@@ -8,7 +8,7 @@ const port = resolvePorts()['site-e2e'];
 const origin = `http://127.0.0.1:${port}`;
 
 export default defineConfig({
-  ...nxE2EPreset(import.meta.dirname, { testDir: './src' }),
+  ...nxE2EPreset(import.meta.dirname, { testDir: './e2e' }),
   use: { baseURL: origin, trace: 'on-first-retry' },
   webServer: {
     command: 'node dist/apps/web/gateway/main.js',

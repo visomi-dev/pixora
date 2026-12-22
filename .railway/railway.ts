@@ -2,9 +2,8 @@ import { database, defineRailway, github, project, service, volume } from 'railw
 
 export const watchPatterns = [
   '/apps/web/**',
-  '/libs/core/**',
-  '/libs/shared/**',
   '/apps/worker/**',
+  '/libs/**',
   '/styles.base.css',
   '/.postcssrc.json',
   '/package.json',
@@ -38,7 +37,7 @@ export default defineRailway(() => {
     source,
     root: '/',
     tracing: { enabled: false, autoInstrumentation: false },
-    domains: [{ domain: 'pixora.visomi.dev', port: 3000 }],
+    domains: [{ domain: 'pixora.visomi.dev', port: 8080 }],
     build: { builder: 'DOCKERFILE', dockerfilePath: 'Dockerfile', watchPatterns },
     deploy: {
       startCommand: 'node dist/apps/web/gateway/main.js',
@@ -51,29 +50,14 @@ export default defineRailway(() => {
     },
     env: {
       APP_NAME: 'web-gateway',
-      NODE_ENV: 'production',
       HOST: '0.0.0.0',
-      PORT: '3000',
-      REALTIME_ORIGIN: 'http://${{web-realtime.RAILWAY_PRIVATE_DOMAIN}}:3001',
+      PORT: '8080',
+      NODE_ENV: 'production',
+      REALTIME_REDIS_URL: redis.env.REDIS_URL,
+      ASTRO_TELEMETRY_DISABLED: '1',
     },
   });
 
-  const realtime = service('web-realtime', {
-    source,
-    root: '/',
-    tracing: { enabled: false, autoInstrumentation: false },
-    build: { builder: 'DOCKERFILE', dockerfilePath: 'Dockerfile', watchPatterns },
-    deploy: {
-      startCommand: 'node dist/apps/web/realtime/main.js',
-      healthcheckPath: '/healthz',
-      healthcheckTimeout: 60,
-      restartPolicyType: 'ON_FAILURE',
-      restartPolicyMaxRetries: 3,
-      drainingSeconds: 12,
-      sleepApplication: false,
-    },
-    env: { APP_NAME: 'web-realtime', NODE_ENV: 'production', HOST: '::', PORT: '3001', REDIS_URL: redis.env.REDIS_URL },
-  });
   const worker = service('worker', {
     source,
     root: '/',
@@ -89,5 +73,5 @@ export default defineRailway(() => {
     env: { APP_NAME: 'worker', NODE_ENV: 'production', REDIS_URL: redis.env.REDIS_URL },
   });
 
-  return project('pixora', { resources: [gateway, realtime, worker, redis, redisData] });
+  return project('pixora', { resources: [gateway, worker, redis, redisData] });
 });
