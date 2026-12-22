@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -124,11 +124,11 @@ A disposable spike wrapped the current source. TypeScript checked the examples, 
 
 Both styles can use the same gameplay, UI, and service APIs. Function definitions add a supported way to compose behavior with closures. Pixora must maintain member validation, hook ordering, and type parity alongside the class API.
 
-The owner must accept this ADR before implementation. After acceptance, add equivalent public API tests for lifecycle, signal inputs, injection, and disposal. Show every documentation example in both forms. Convert part of Lantern Harbor to functional style. Start with the pause scene, which uses layout, scoped keyboard input, and class-based UI children. See [Lantern Harbor's menu scenes](../../../apps/web/lantern-harbor/src/scenes/menu-scenes.ts).
+During implementation, add equivalent public API tests for lifecycle, signal inputs, injection, and disposal. Show every documentation example in both forms. Convert part of Lantern Harbor to functional style. Start with the pause scene, which uses layout, scoped keyboard input, and class-based UI children. See [Lantern Harbor's menu scenes](../../../apps/web/lantern-harbor/src/scenes/menu-scenes.ts).
 
-## Open questions
+## Resolved questions
 
-- **Should setup-only object definitions default to a container?** Recommend `ContainerObject` for ordinary 2D objects and an explicit base for other displays.
-- **Which inherited inputs should setup be able to replace?** Recommend explicit permission for audited fields on each base. Start with automatically bound transforms such as `ContainerObject.x` and leave captured inputs alone.
-- **Should lifecycle registration also work in class construction?** Recommend one construction-time registration API for both styles so reusable helpers can own their hooks.
-- **Should scenes return public members or take a custom base in the first release?** Recommend closure-only setup on `Scene<Payload>`. Use class scenes for inheritance and the payload map for typed scene data.
+- Setup-only object definitions will use `ContainerObject` for ordinary 2D objects. Other displays require an explicit base.
+- Setup will replace inherited inputs only where the base explicitly allows it, starting with audited, automatically bound fields such as `ContainerObject.x`. Captured inputs stay in place.
+- Lifecycle registration will work during synchronous construction in both classes and function definitions, so reusable helpers can own their hooks.
+- Functional scenes will start with closure-only setup on `Scene<Payload>`, without returned public members or a custom base. Use class scenes for inheritance and the payload map for typed scene data.

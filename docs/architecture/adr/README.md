@@ -9,9 +9,9 @@
 | [0005 · Optional 3D through @pixi/3d](0005-optional-3d.md)                   | Accepted |
 | [0006 · Events, input, and assets carried over](0006-events-input-assets.md) | Accepted |
 | [0007 · Dependency injection](0007-dependency-injection.md)                  | Accepted |
-| [0008 · Functional game objects and scenes](0008-functional-api.md)          | Proposed |
+| [0008 · Functional game objects and scenes](0008-functional-api.md)          | Accepted |
 
-Michael accepted ADRs 0002–0007 on 2026-12-20.
+Michael accepted ADRs 0002–0007 on 2026-12-20. Michael accepted ADR 0008 on 2026-12-22.
 
 ## Legacy decisions
 
