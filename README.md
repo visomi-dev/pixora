@@ -36,7 +36,7 @@ Requirements are Node.js 24.15.0 and pnpm 12.15.0.
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm nx run-many -t lint typecheck typecheck-tests test build
+pnpm nx run-many -t lint typecheck test build
 pnpm nx run-many -t e2e
 ```
 
