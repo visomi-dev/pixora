@@ -136,7 +136,7 @@ async function run() {
   };
 
   start('dist/apps/web/gateway/main.js', { ...otel, REALTIME_REDIS_URL: redis, HOST: '127.0.0.1', PORT: String(port) });
-  start('dist/apps/worker/main.js', { ...otel, REDIS_URL: redis });
+  start('dist/apps/jobs/worker/main.js', { ...otel, REDIS_URL: redis });
 
   await eventually(() => get(`${origin}/healthz`), 'gateway readiness');
 

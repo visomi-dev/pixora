@@ -3,13 +3,13 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig(() => ({
   root: import.meta.dirname,
-  cacheDir: '../../node_modules/.vite/apps/worker',
+  cacheDir: '../../../node_modules/.vite/apps/jobs/worker',
   ssr: {
     resolve: { conditions: ['@pixora/source', ...defaultServerConditions] },
     noExternal: ['@pixora/shared-observability', '@pixora/shared-protocol'],
   },
   test: {
-    name: 'worker',
+    name: 'jobs-worker',
     watch: false,
     globals: true,
     environment: 'node',
@@ -17,7 +17,7 @@ export default defineConfig(() => ({
     passWithNoTests: true,
     reporters: ['default'],
     coverage: {
-      reportsDirectory: '../../coverage/apps/worker',
+      reportsDirectory: '../../../coverage/apps/jobs/worker',
       provider: 'v8' as const,
     },
   },

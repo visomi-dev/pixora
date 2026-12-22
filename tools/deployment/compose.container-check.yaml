@@ -23,6 +23,7 @@ services:
       target: runtime
       args:
         APP_NAME: worker
+    command: [node, dist/apps/jobs/worker/main.js]
     pull_policy: never
     read_only: true
     tmpfs:

@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 
 if (process.env.REDIS_URL) {
-  const child = spawn(process.execPath, ['dist/apps/worker/main.js'], {
+  const child = spawn(process.execPath, ['dist/apps/jobs/worker/main.js'], {
     stdio: 'inherit',
   });
 

@@ -44,7 +44,7 @@ Run the container check with rootless Podman.
 CONTAINER_ENGINE=podman pnpm nx run web-gateway:container-check
 ```
 
-The root Dockerfile builds either `web-gateway` (the default) or `worker` through the `APP_NAME` build argument. The gateway includes realtime, listens on port 8080, and exposes `/healthz`.
+The root Dockerfile selects an image through `APP_NAME`. The default is `web-gateway`. With `APP_NAME=worker`, it builds the `jobs-worker` project and starts `dist/apps/jobs/worker/main.js`. The gateway includes realtime, listens on port 8080, and exposes `/healthz`.
 
 The check uses a fresh Compose project and a dynamically allocated loopback port. It verifies the gateway routes, dependency resolution, and clean shutdown. It exercises Socket.IO polling and a WebSocket room join with and without Redis and checks that Redis receives a match-summary job. The worker must exit with a configuration error when `REDIS_URL` is empty. The check removes the Compose resources on exit and leaves the built images tagged for inspection.
 
@@ -63,7 +63,7 @@ For integration tests, use a separate project and port. The subshell below tears
   trap 'compose_test down -v' EXIT
   compose_test up -d --wait &&
     REDIS_URL="redis://127.0.0.1:${REDIS_TEST_HOST_PORT}" \
-      pnpm nx run-many -t test-redis -p web-realtime worker --skip-nx-cache
+      pnpm nx run-many -t test-redis -p web-realtime jobs-worker --skip-nx-cache
 )
 ```
 
@@ -111,7 +111,7 @@ pnpm nx g @nx/js:library libs/shared/protocol --name=shared-protocol \
 pnpm nx g @nx/node:application apps/web/realtime --name=web-realtime \
   --bundler=rolldown --unitTestRunner=vitest --linter=eslint --tags=scope:web-backend,type:app \
   --useProjectJson --skipPackageJson --skipFormat --no-interactive
-pnpm nx g @nx/node:application apps/worker --name=worker \
+pnpm nx g @nx/node:application apps/jobs/worker --name=jobs-worker \
   --bundler=rolldown --unitTestRunner=vitest --linter=eslint --tags=type:app \
   --useProjectJson --skipPackageJson --skipFormat --no-interactive
 pnpm nx g @nx/playwright:configuration --project=web-gateway-e2e --directory=src \

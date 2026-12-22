@@ -17,7 +17,7 @@ const projectRoots = [
   'apps/web/docs',
   'apps/web/lantern-harbor',
   'apps/web/realtime',
-  'apps/worker',
+  'apps/jobs/worker',
   'libs/core',
   'libs/shared/observability',
   'libs/shared/protocol',
@@ -471,7 +471,7 @@ async function startDevelopment(env, cwd) {
     console.log('Development build started.');
     builder = launch(
       'pnpm',
-      ['nx', 'run-many', '-t', 'build', '-p', 'web-gateway', 'worker', '--output-style=static'],
+      ['nx', 'run-many', '-t', 'build', '-p', 'web-gateway', 'jobs-worker', '--output-style=static'],
       spawnOptions,
     );
 
@@ -509,7 +509,7 @@ async function startDevelopment(env, cwd) {
       return;
     }
 
-    worker = launch(process.execPath, ['dist/apps/worker/main.js'], spawnOptions);
+    worker = launch(process.execPath, ['dist/apps/jobs/worker/main.js'], spawnOptions);
     ready = true;
     revision = randomUUID();
     publish(state());
