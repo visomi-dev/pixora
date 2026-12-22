@@ -51,7 +51,7 @@
       "options": {
         "commands": [
           "eslint tools/lint-rules/*.mjs tools/development/*.mjs lint-staged.config.mjs",
-          "node --test tools/lint-rules/*.spec.mjs"
+          "node --test tools/lint-rules/*.spec.mjs tools/development/*.spec.mjs"
         ],
         "parallel": false
       }

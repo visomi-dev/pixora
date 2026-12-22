@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 
-import { resolvePorts } from './ports.mjs';
+import { resolvePorts, validPort } from './ports.mjs';
 
 const [service, command, ...args] = process.argv.slice(2);
 const ports = resolvePorts();
@@ -10,11 +10,7 @@ if (!['site', 'gateway', 'realtime'].includes(service) || !command) {
 }
 
 const host = process.env.HOST || '127.0.0.1';
-const port = Number(process.env.PORT ?? ports[service]);
-
-if (!Number.isInteger(port) || port < 1 || port > 65535) {
-  throw new Error('PORT must be an integer between 1 and 65535.');
-}
+const port = validPort(process.env.PORT ?? ports[service]);
 
 if (service === 'site') {
   args.push('--host', host, '--port', String(port));
