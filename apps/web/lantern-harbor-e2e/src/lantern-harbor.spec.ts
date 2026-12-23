@@ -56,6 +56,13 @@ test('starts the first wave and draws the pause overlay', async ({ page }) => {
 test.describe('touch controls', () => {
   test.use({ hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
 
+  test.beforeEach(async ({ page }) => {
+    // Supply the iPhone touch-point count that Playwright's WebKit emulation omits.
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'maxTouchPoints', { value: 5 });
+    });
+  });
+
   for (const [width, height] of [
     [390, 844],
     [844, 390],
