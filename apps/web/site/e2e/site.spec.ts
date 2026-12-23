@@ -274,6 +274,87 @@ test('idle play hits a lantern and updates the score signal', async ({ page }) =
   await expect(page.locator('#score')).toHaveText(/^score\.value = [1-9]\d*$/, { timeout: 15_000 });
 });
 
+test('harbor stars twinkle and return to a steady sky with reduced motion', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({
+    baseURL,
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 1, // Keep the canvas resolution fixed during slow frames.
+    reducedMotion: 'reduce',
+  });
+
+  try {
+    const page = await context.newPage();
+    const harbor = page.locator('[data-scene=harbor]');
+    const cdp = await context.newCDPSession(page);
+
+    // Sample enough stars to see twinkle even when a few stars reach their flat phase together.
+    const sky = async () => {
+      const { data } = await cdp.send('Page.captureScreenshot', {
+        format: 'png',
+        clip: { x: 0, y: 80, width: 390, height: 240, scale: 1 },
+        captureBeyondViewport: false,
+        optimizeForSpeed: true,
+      });
+
+      return Buffer.from(data, 'base64');
+    };
+    const skyMatches = async (reference: Buffer) => {
+      const frame = await sky();
+
+      return frame.equals(reference);
+    };
+
+    await page.goto('/es/');
+
+    await page.evaluate(async () => {
+      for (const element of document.querySelectorAll<HTMLElement>('header, .hero .wrap')) {
+        element.style.visibility = 'hidden';
+      }
+
+      await document.fonts.ready;
+    });
+
+    await expect(harbor).toHaveAttribute('data-running', 'false');
+
+    await expect(harbor.locator('.scene-mount')).toHaveCSS('opacity', '1');
+
+    const restingSky = await sky();
+
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+    await expect(harbor).toHaveAttribute('data-running', 'true');
+
+    let liveSky = restingSky;
+
+    await expect
+      .poll(async () => {
+        const frame = await sky();
+
+        liveSky = frame;
+
+        return frame.equals(restingSky);
+      })
+      .toBe(false);
+
+    await expect.poll(() => skyMatches(liveSky)).toBe(false);
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+
+    await expect(harbor).toHaveAttribute('data-running', 'false');
+
+    await expect.poll(() => skyMatches(restingSky)).toBe(true);
+
+    // Observe across enough time to see a live alpha change in this patch of sky.
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 1000)));
+
+    const still = await skyMatches(restingSky);
+
+    expect(still).toBe(true);
+  } finally {
+    await context.close();
+  }
+});
+
 test('reduced motion freezes the signal scene and controls redraw on demand', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 

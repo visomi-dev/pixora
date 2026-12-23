@@ -100,8 +100,17 @@ export async function mountScene<Payload>(
     }
 
     function renderOnce(time: number) {
-      ticker.lastTime = time - 17;
-      ticker.update(time);
+      const maxFPS = ticker.maxFPS;
+
+      // Pixi can skip manual updates inside the previous frame's FPS interval, even while stopped.
+      ticker.maxFPS = 0;
+
+      try {
+        ticker.lastTime = time - 17;
+        ticker.update(time);
+      } finally {
+        ticker.maxFPS = maxFPS;
+      }
     }
 
     function redraw() {
