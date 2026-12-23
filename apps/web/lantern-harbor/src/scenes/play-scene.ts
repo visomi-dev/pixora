@@ -127,10 +127,10 @@ export class PlayScene extends HarborScene {
     this.events.on('damage', () => this.flashDamage(), this.scope);
 
     this.keyboard.onDown((code) => {
-      if (code === 'Escape' || code === 'KeyP') {
-        void this.nav.pause();
-      } else if (code === 'Space') {
+      if (code === 'Space') {
         this.shotRequested = true;
+      } else {
+        this.nav.shortcut(code);
       }
     }, this.scope);
   }

@@ -10,6 +10,7 @@ import { ObjectWriteQueue } from '../objects/construction';
 import { FrameWriteQueue } from '../reactive/frame-write-queue';
 import { Scope } from '../reactive/scope';
 import { createSceneManager, SceneManager } from '../scenes/scene-manager';
+import { ButtonAccessibility, createButtonAccessibility } from '../ui/button-accessibility';
 
 import { requestRenderOnHtmlTextReady } from './html-text-render';
 import { initPixiApplication, type AppRendererOptions } from './pixi-application';
@@ -121,10 +122,12 @@ export async function createApp<Scenes extends object = Record<string, unknown>>
 
     scope.onDestroy(() => {
       const { canvas } = pixi;
+      const accessibilityLayer = pixi.renderer.accessibility?.div;
 
       try {
         pixi.destroy({ removeView: true }, { children: true });
       } finally {
+        accessibilityLayer?.remove();
         canvas.remove();
       }
     });
@@ -156,7 +159,7 @@ function mountApp<Scenes extends object>(
   scope.onDestroy(() => services.dispose());
 
   const root = pixi.stage.addChild(new Container());
-  const { viewport, textResolution, apply } = createViewport(mount, pixi, root, scope, design);
+  const { viewport, textResolution, apply, fitBounds } = createViewport(mount, pixi, root, scope, design);
   const draw = createRenderRequest();
   const requestRender = draw.request;
   let inFrame = false;
@@ -205,6 +208,7 @@ function mountApp<Scenes extends object>(
     createAssets,
     requestRender,
   });
+  const buttons = createButtonAccessibility(pixi, scope, scenes.buttonScenes, fitBounds);
   const injector = createInjector([
     ...(providers ?? []),
     { provide: AssetRegistry, useFactory: () => createAssets(services) },
@@ -219,6 +223,7 @@ function mountApp<Scenes extends object>(
     { provide: RenderRequest, useValue: requestRender },
     { provide: SceneManager, useValue: scenes.manager },
     { provide: ObjectWriteQueue, useValue: queue },
+    { provide: ButtonAccessibility, useValue: buttons.register },
   ]);
   const { ticker, canvas, renderer } = pixi;
 
@@ -269,11 +274,11 @@ function mountApp<Scenes extends object>(
     wasHidden = hidden;
     device = nextDevice;
 
-    if (draw.closing || hidden) {
+    if (draw.closing) {
       return;
     }
 
-    for (const update of updateAnchors) {
+    for (const update of hidden ? [] : updateAnchors) {
       try {
         update(pixi.stage);
       } catch (error) {
@@ -285,7 +290,9 @@ function mountApp<Scenes extends object>(
       }
     }
 
-    if (renderMode === 'always' || draw.pending) {
+    runFrameStep(buttons.sync);
+
+    if (!draw.closing && !hidden && (renderMode === 'always' || draw.pending)) {
       render();
     }
   }

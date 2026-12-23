@@ -63,6 +63,20 @@ try {
     options,
   );
   canvas.addEventListener('pointerdown', focus, options);
+  mount.addEventListener(
+    'keydown',
+    (event) => {
+      // Enter and Space belong to the focused button. Navigation shortcuts work from either focus target.
+      if (
+        event.target instanceof HTMLButtonElement &&
+        !event.repeat &&
+        ['Escape', 'KeyI', 'KeyP'].includes(event.code)
+      ) {
+        nav.shortcut(event.code);
+      }
+    },
+    options,
+  );
 
   await nav.go('menu');
 

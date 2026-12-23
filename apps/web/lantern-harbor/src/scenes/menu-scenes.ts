@@ -118,13 +118,7 @@ export class MenuScene extends HarborScene {
       { offset: { y: 15 } },
     );
 
-    this.keyboard.onDown((code) => {
-      if (code === 'Enter') {
-        void this.nav.go('play');
-      } else if (code === 'KeyI') {
-        void this.nav.go('instructions');
-      }
-    }, this.scope);
+    this.keyboard.onDown((code) => this.nav.shortcut(code), this.scope);
   }
 }
 
@@ -206,11 +200,7 @@ export class InstructionsScene extends HarborScene {
       },
     );
 
-    this.keyboard.onDown((code) => {
-      if (code === 'Escape' || code === 'Enter') {
-        void this.nav.go('menu');
-      }
-    }, this.scope);
+    this.keyboard.onDown((code) => this.nav.shortcut(code), this.scope);
   }
 }
 
@@ -255,11 +245,7 @@ export const PauseScene = defineScene((host) => {
     });
     addButton(actions, buttons, { width: 286, label: 'Return to menu', onTap: () => void nav.go('menu') });
 
-    keyboard.onDown((code) => {
-      if (code === 'Escape' || code === 'KeyP' || code === 'Enter') {
-        void nav.resume();
-      }
-    }, host.scope);
+    keyboard.onDown((code) => nav.shortcut(code), host.scope);
   });
 });
 
@@ -353,13 +339,7 @@ abstract class DebriefScene extends HarborScene<Results> {
       onTap: () => void this.nav.go(this.won ? 'play' : 'menu'),
     });
 
-    this.keyboard.onDown((code) => {
-      if (code === 'Enter') {
-        this.confirm();
-      } else if (code === 'Escape') {
-        void this.nav.go('menu');
-      }
-    }, this.scope);
+    this.keyboard.onDown((code) => this.nav.shortcut(code), this.scope);
   }
 
   private confirm(): void {

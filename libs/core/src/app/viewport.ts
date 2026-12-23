@@ -1,5 +1,5 @@
 import { batch, computed, type ReadonlySignal, signal } from '@preact/signals-core';
-import { type Application, type Container, Graphics } from 'pixi.js';
+import { type Application, Bounds, type Container, Graphics, Matrix } from 'pixi.js';
 
 import { InjectionToken } from '../di/injector';
 import type { Scope } from '../reactive/scope';
@@ -185,5 +185,16 @@ export function createViewport(
 
   apply();
 
-  return { viewport, textResolution, apply };
+  const bounds = new Bounds();
+  const matrix = new Matrix();
+  const fitBounds =
+    design &&
+    (() => {
+      // Pixi excludes mask graphics from measured bounds.
+      bounds.clear().addFrame(0, 0, design.width, design.height, root.getGlobalTransform(matrix));
+
+      return bounds;
+    });
+
+  return { viewport, textResolution, apply, fitBounds };
 }
