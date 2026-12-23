@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { docsBase } from './markdown.mjs';
+import { docsBase, linkGuideApi } from './markdown.mjs';
 
 const output = fileURLToPath(new URL('../../../../dist/apps/web/docs/', import.meta.url));
 const origin = 'https://pixora.visomi.dev';
@@ -16,6 +16,7 @@ const files = new Set(
 );
 const html = new Map();
 const errors = [];
+const publicRoutes = JSON.parse(readFileSync(new URL('./public-routes.json', import.meta.url), 'utf8'));
 let checked = 0;
 
 function check(href, source) {
@@ -58,6 +59,13 @@ for (const file of files) {
   html.set(file, { body, ids });
 }
 
+for (const [route, anchors] of Object.entries(publicRoutes)) {
+  assert.ok(html.has(route), `Public route is missing: ${route}`);
+  for (const id of anchors) {
+    assert.ok(html.get(route).ids.has(id), `Public anchor is missing: ${route}#${id}`);
+  }
+}
+
 for (const [file, { body }] of html) {
   for (const [, href] of body.matchAll(/<[^>]*?\s(?:href|src|data-src)="([^"]+)"/g)) {
     check(href, file);
@@ -78,3 +86,19 @@ assert.ok(html.has('game/shooter/index.html'), 'The Lantern Harbor build is miss
 assert.ok(html.has('404.html'), 'The custom error page is missing');
 assert.deepEqual(errors, []);
 console.log(`Checked ${checked} local URLs across ${html.size} HTML pages and both text indexes.`);
+
+const names = new Map([['Layout', '/docs/api/type-aliases/Layout/']]);
+const heading = '<h2>Using <code>Layout</code></h2>';
+const existingLink = '<a href="/existing/"><code>Layout</code></a>';
+const block = '<pre class="astro-code"><code>Layout</code></pre>';
+const paragraph = '<p><code>layout</code> <code>Layout.root</code> <code>Layout</code> <code>Layout</code></p>';
+const linked = paragraph.replace(
+  '<code>Layout</code>',
+  '<a class="ref" href="/docs/api/type-aliases/Layout/"><code>Layout</code></a>',
+);
+
+assert.equal(
+  linkGuideApi(heading + existingLink + block + paragraph + heading + paragraph, names),
+  heading + existingLink + block + linked + heading + linked,
+  'Link the first exact inline export per section, outside headings, existing links, and code blocks',
+);

@@ -25,14 +25,14 @@ test('moves both icons and interpolates the page and syntax colors together', as
       const probes = [
         [document.body, 'background-color'],
         [document.querySelector('h1')!, 'color'],
-        [document.querySelector('.prose-docs h2')!, 'color'],
-        [document.querySelector('.prose-docs > p')!, 'color'],
+        [document.querySelector('.doc-body h2')!, 'color'],
+        [document.querySelector('.doc-body > p')!, 'color'],
         [document.querySelector('header')!, 'border-bottom-color'],
         [document.querySelector('.astro-code')!, 'background-color'],
         [document.querySelector('.astro-code [data-shiki]')!, 'color'],
       ] as const;
       const icons = [...button.querySelectorAll('svg')];
-      const pixel = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })!;
+      const pixel = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
       // Compare rendered colors even when Chromium serializes the transition in a different color space.
       const colors = () =>
         probes.map(([element, property]) => {
@@ -48,8 +48,16 @@ test('moves both icons and interpolates the page and syntax colors together', as
       await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 
       const iconAnimations = icons.flatMap((icon) => icon.getAnimations()).filter((a) => a instanceof CSSAnimation);
-      const colorTransitions = document.getAnimations().filter((a) => a instanceof CSSTransition);
+      const subjects = new Set(probes.map(([element]) => element));
+      const colorTransitions = document.getAnimations().filter((animation) => {
+        const effect = animation.effect as KeyframeEffect | null;
+
+        return animation instanceof CSSTransition && effect?.target && subjects.has(effect.target);
+      });
       const animations = [...iconAnimations, ...colorTransitions];
+
+      await Promise.all(animations.map((animation) => animation.ready));
+
       const timing = animations.map((animation) => ({
         duration: animation.effect!.getTiming().duration,
         easing:
@@ -88,8 +96,16 @@ test('moves both icons and interpolates the page and syntax colors together', as
     expect(motion.iconCount).toBe(2);
     expect(motion.timing.length).toBeGreaterThan(2);
     for (const timing of motion.timing) {
-      expect(timing).toEqual({ duration: 400, easing: 'ease-in-out', startTime: motion.timing[0].startTime });
+      expect(timing.duration).toBe(400);
+      expect(timing.easing).toBe('ease-in-out');
     }
+
+    // WebKit can omit start times for individual transitions on the same element.
+    const startTimes = motion.timing.flatMap(({ startTime }) => (typeof startTime === 'number' ? [startTime] : []));
+
+    expect(startTimes.length).toBeGreaterThan(1);
+
+    expect(Math.max(...startTimes) - Math.min(...startTimes)).toBeLessThan(34);
 
     const [start, middle, end] = motion.samples;
 
@@ -131,68 +147,32 @@ test('moves both icons and interpolates the page and syntax colors together', as
   await expect(page.locator('body')).toHaveCSS('background-color', initialBackground);
 });
 
-test('raises the moon as the sun sets and keeps the harbor in sync with the switcher', async ({ page }) => {
+test('swaps the home theme icons while the result animation keeps running', async ({ page }) => {
   await page.goto('./');
 
   const switcher = page.getByRole('button', { name: 'Dark theme' });
-  const sun = page.locator('.day.harbor-orbit');
-  const moon = page.locator('.night.harbor-orbit');
-  const stars = page.locator('.harbor-stars');
-
-  await expect(switcher).toBeEnabled();
+  const sun = switcher.locator('.ui-theme-sun');
+  const moon = switcher.locator('.ui-theme-moon');
+  const marker = page.locator('.stage b');
+  const root = page.locator('html');
 
   await expect(sun).toHaveCSS('opacity', '1');
 
-  await expect(stars).toHaveCSS('opacity', '0');
+  await expect(moon).toHaveCSS('opacity', '0');
 
-  const motion = await switcher.evaluate(async (button: HTMLButtonElement) => {
-    const orbits = [...document.querySelectorAll('.harbor-orbit')];
-    const positions = () => orbits.map((element) => new DOMMatrix(getComputedStyle(element).transform).m42);
-    const before = positions();
+  await expect(marker).toHaveCSS('animation-play-state', 'running');
 
-    button.click();
+  await switcher.click();
 
-    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-
-    const transitions = orbits.flatMap((orbit) =>
-      orbit.getAnimations().filter((animation) => animation instanceof CSSTransition),
-    );
-    const timing = transitions.map((animation) => animation.effect!.getTiming());
-
-    for (const animation of transitions) {
-      animation.pause();
-      animation.currentTime = 200;
-    }
-
-    const middle = positions();
-
-    for (const animation of transitions) {
-      animation.finish();
-    }
-
-    return { before, middle, durations: timing.map(({ duration }) => duration) };
-  });
-
-  expect(motion.before).toEqual([0, 150]);
-  expect(motion.middle).toEqual([75, 75]);
-  expect(motion.durations).toEqual([400, 400, 400, 400]);
-
-  await expect(page.locator('[data-theme-transition]')).toHaveCount(0);
+  await expect(root).not.toHaveAttribute('data-theme-transition');
 
   await expect(moon).toHaveCSS('opacity', '1');
 
   await expect(sun).toHaveCSS('opacity', '0');
 
-  await expect(stars).toHaveCSS('opacity', '1');
+  await expect(marker).toHaveCSS('animation-play-state', 'running');
 
-  const cycles = await stars
-    .locator('circle')
-    .evaluateAll((elements) => elements.map((star) => Number.parseFloat(getComputedStyle(star).animationDuration)));
-
-  expect(cycles).toHaveLength(14);
-  expect(new Set(cycles).size).toBe(cycles.length);
-  expect(Math.min(...cycles)).toBeGreaterThanOrEqual(5);
-  expect(Math.max(...cycles)).toBeLessThanOrEqual(10);
+  await expect(marker).not.toHaveCSS('animation-name', 'none');
 });
 
 test('restores the choice without animation on reload and across docs pages', async ({ page }) => {
@@ -326,29 +306,23 @@ test('fits the header at phone, tablet and desktop widths and shows keyboard foc
   await page.goto('./');
 
   const header = page.getByRole('banner');
-  const logo = header.getByRole('link', { name: 'Pixora', exact: true });
+  const logo = header.getByRole('link', { name: 'Pixora Docs' });
   const switcher = header.getByRole('button', { name: 'Dark theme' });
-  const links = header.getByRole('navigation').getByRole('link');
+  const search = header.getByRole('button', { name: 'Search the docs' });
+  const menu = header.getByRole('button', { name: 'Open the docs menu' });
 
   await page.keyboard.press('Tab');
 
   await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
 
-  await page.keyboard.press('Tab');
-
-  await expect(logo).toBeFocused();
-
-  for (const name of ['Docs', 'Play', 'GitHub']) {
-    await page.keyboard.press('Tab');
-
-    await expect(header.getByRole('link', { name, exact: true })).toBeFocused();
-  }
+  // Focus the preceding control so Tab enters the theme switcher on each engine.
+  await search.focus();
 
   await page.keyboard.press('Tab');
 
   await expect(switcher).toBeFocused();
 
-  await expect(switcher).toHaveCSS('outline-width', '3px');
+  await expect(switcher).toHaveCSS('outline-width', '2px');
 
   await expect(switcher).not.toHaveCSS('outline-color', 'rgba(0, 0, 0, 0)');
 
@@ -356,29 +330,34 @@ test('fits the header at phone, tablet and desktop widths and shows keyboard foc
 
   await expect(switcher).toHaveAttribute('aria-pressed', 'true');
 
-  for (const width of [360, 390, 768, 1440]) {
+  for (const width of [320, 360, 390, 768]) {
     await page.setViewportSize({ width, height: 800 });
 
     const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
-    const logoBox = await logo.boundingBox();
-    const switcherBox = await switcher.boundingBox();
-    const linkBoxes = await links.evaluateAll((elements) =>
-      elements.map((link) => link.getBoundingClientRect().toJSON()),
-    );
 
     expect(scrollWidth).toBe(width);
-    expect(logoBox!.height).toBeGreaterThanOrEqual(44);
-    expect(switcherBox!.width).toBe(44);
-    expect(switcherBox!.height).toBe(44);
-    expect(switcherBox!.x + switcherBox!.width).toBeLessThanOrEqual(width);
-    expect(linkBoxes).toHaveLength(3);
 
-    for (const link of linkBoxes) {
-      expect(link.width).toBeGreaterThanOrEqual(44);
-      expect(link.height).toBeGreaterThanOrEqual(44);
-      expect(link.x).toBeGreaterThanOrEqual(logoBox!.x + logoBox!.width);
-      expect(link.x + link.width).toBeLessThanOrEqual(switcherBox!.x);
+    for (const control of [menu, logo, search, switcher]) {
+      const box = await control.boundingBox();
+
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+      expect(box!.width).toBeGreaterThanOrEqual(44);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width);
     }
+  }
+
+  for (const width of [960, 1200, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+
+    const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+
+    expect(scrollWidth).toBe(width);
+
+    await expect(menu).toBeHidden();
+
+    await expect(header.getByRole('link', { name: 'Pixora on GitHub' })).toBeVisible();
+
+    await expect(header.getByRole('navigation', { name: 'Sections' }).getByRole('link')).toHaveCount(2);
   }
 });
 
@@ -388,17 +367,15 @@ test.describe('without JavaScript', () => {
   test('uses the system theme and hides the disabled switcher', async ({ page }) => {
     await page.goto('./');
 
-    await expect(page.locator('html')).toHaveCSS('color-scheme', 'light dark');
+    await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
 
     await expect(page.locator('button[data-theme-switcher]')).toBeDisabled();
 
     await expect(page.getByRole('button', { name: 'Dark theme' })).toBeHidden();
 
-    await expect(page.getByRole('heading', { name: 'Build games with Pixora' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Pixora documentation' })).toBeVisible();
 
-    await expect(page.locator('.night.harbor-orbit')).toHaveCSS('opacity', '1');
-
-    await page.getByRole('link', { name: 'Get started' }).click();
+    await page.getByRole('link', { name: /^Installation.*Install/ }).click();
 
     await page.getByText('On this page', { exact: true }).filter({ visible: true }).click();
 

@@ -8,15 +8,7 @@ order: 7
 
 Use `inject(Input).keyboard` for key presses and `injectPointer()` for PixiJS object interactions. Use a typed `EventBus` when several controls can perform the same action.
 
-### Function definition
-
-```ts include=input-and-events-functional
-
-```
-
-### Class definition
-
-```ts include=input-and-events
+```ts include=input-and-events forms
 
 ```
 

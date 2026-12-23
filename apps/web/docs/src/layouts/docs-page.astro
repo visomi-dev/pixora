@@ -1,105 +1,90 @@
 ---
 import type { MarkdownHeading } from 'astro';
 
-import GuideNav from '../components/guide-nav.astro';
-import PageOutline from '../components/page-outline.astro';
-import { guideGroups, readingPath, sitePath } from '../navigation';
+import { guideGroups, readingPath, repository, sitePath } from '../navigation';
 
 import Site from './site.astro';
 
 type Props = {
   title: string;
   description: string;
-  section: 'guides' | 'api' | 'contributing';
+  summary?: string;
+  section?: 'guides' | 'api';
   slug?: string;
-  label?: string;
+  kind?: string;
+  titleId?: string;
+  apiArea?: string;
+  areaId?: string;
   headings?: MarkdownHeading[];
 };
 
-const { title, description, section, slug, label, headings = [] } = Astro.props;
+const {
+  title,
+  description,
+  summary,
+  section = 'guides',
+  slug,
+  kind,
+  titleId,
+  apiArea,
+  areaId,
+  headings = [],
+} = Astro.props;
 const group = guideGroups.find(({ guides }) => guides.some((guide) => guide.slug === slug));
-const position = group ? group.guides.findIndex((guide) => guide.slug === slug) + 1 : 0;
 const current = readingPath.findIndex((guide) => guide.slug === slug);
-const neighbors =
-  current === -1
-    ? []
-    : [
-        { label: 'Previous', guide: readingPath[current - 1], arrow: '←' },
-        { label: 'Next', guide: readingPath[current + 1], arrow: '→' },
-      ];
+const neighbors = [
+  { label: 'Previous', guide: readingPath[current - 1], className: 'previous' },
+  { label: 'Next', guide: readingPath[current + 1], className: 'next' },
+];
 ---
 
-<Site {title} {description}>
-  <div class="shell reader">
-    <div class="reader-navigation">
-      <details class="reader-disclosure reader-nav-mobile">
-        <summary>Browse documentation</summary>
+<Site {title} {description} {section} {headings} {apiArea}>
+  {group && (
+    <p class="crumb">
+      <a href={sitePath('guides/')}>Guides</a>
 
-        <GuideNav />
-      </details>
+      <span>{group.title}</span>
+    </p>
+  )}
 
-      <div class="reader-nav-wide">
-        <GuideNav />
-      </div>
-    </div>
+  {kind && (
+    <p class="crumb">
+      <a href={sitePath('api/')}>API reference</a>
 
-    <article class:list={['reader-article', { 'api-article': section === 'api' }]}>
-      {(group || label) && (
-        <p class="reader-location">
-          <a href={sitePath(`${section}/`)}>{section === 'api' ? 'API reference' : 'Guides'}</a>
+      {apiArea && <a href={sitePath(`api/#${areaId}`)}>{apiArea}</a>}
+    </p>
+  )}
 
-          <span aria-hidden="true">/</span>
+  <h1 id={titleId} class:list={{ api: kind }}>
+    {title}
 
-          {group ? (
-            <span>
-              {group.title} · {position} of {group.guides.length}
-            </span>
-          ) : (
-            <span>{label}</span>
-          )}
-        </p>
-      )}
+    {kind && <span class="kind"> {kind}</span>}
+  </h1>
 
-      <h1 class="page-title">{title}</h1>
+  {summary ? <p class="lead" set:html={summary} /> : description && <p class="lead">{description}</p>}
 
-      <p class="reader-intro">{description}</p>
-
-      {headings.length > 0 && (
-        <details class="reader-disclosure reader-outline-mobile">
-          <summary>On this page</summary>
-
-          <PageOutline {headings} />
-        </details>
-      )}
-
-      <div class="prose-docs">
-        <slot />
-      </div>
-
-      {neighbors.length > 0 && (
-        <nav class="guide-pagination" aria-label="Guide sequence">
-          {neighbors.map(
-            ({ guide, label, arrow }) =>
-              guide && (
-                <a href={sitePath(`guides/${guide.slug}/`)} class:list={['guide-neighbor', label.toLowerCase()]}>
-                  <span>
-                    <span aria-hidden="true">{arrow}</span> {label}
-                  </span>
-
-                  <strong>{guide.title}</strong>
-                </a>
-              ),
-          )}
-        </nav>
-      )}
-    </article>
-
-    {headings.length > 0 && (
-      <div class="reader-outline-wide">
-        <p>On this page</p>
-
-        <PageOutline {headings} />
-      </div>
-    )}
+  <div class="doc-body">
+    <slot />
   </div>
+
+  {current >= 0 && (
+    <>
+      <nav class="pager" aria-label="Guide sequence">
+        {neighbors.map(
+          ({ label, guide, className }) =>
+            guide && (
+              <a class={className} href={sitePath(`guides/${guide.slug}/`)}>
+                <small>{label}</small>
+
+                {guide.title}
+              </a>
+            ),
+        )}
+      </nav>
+
+      <p class="foot">
+        <a href={`${repository}/blob/main/apps/web/docs/guides/${slug}.md`}>Edit this page on GitHub</a>
+      </p>
+    </>
+  )}
 </Site>

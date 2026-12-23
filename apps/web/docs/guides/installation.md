@@ -14,6 +14,8 @@ Pixora 1.0 is in alpha. Its API can still change.
 
 ## Install from npm
 
+<span id="install-from-npm-after-publication"></span>
+
 The current release on npm is `1.0.0-alpha.0`.
 
 ```sh
