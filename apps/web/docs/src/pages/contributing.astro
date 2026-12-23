@@ -1,0 +1,10 @@
+---
+import { Content, frontmatter } from '../../contributing.md';
+import DocsPage from '../layouts/docs-page.astro';
+
+const { title, description } = frontmatter;
+---
+
+<DocsPage {title} {description} section="contributing">
+  <Content />
+</DocsPage>

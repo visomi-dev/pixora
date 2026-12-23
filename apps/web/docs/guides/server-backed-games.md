@@ -4,18 +4,20 @@ description: Send player input to an authoritative server and draw a shared worl
 order: 11
 ---
 
-## Open a shared world
-
-Run `pnpm dev` and open [Shared world](../../shared-world/) through the gateway at `http://127.0.0.1:3000/docs/shared-world/`. Join the same room from two windows and use the arrow keys. The gold marker is yours and teal markers belong to other players. The example runs in memory. Set `REALTIME_REDIS_URL` on the gateway to publish snapshots and enqueue room summaries. Set `REDIS_URL` on the worker to process them.
-
 ## Send input and render snapshots
 
-The Socket.IO client uses the gateway's same-origin `/socket.io/` route. The client sends a direction and a sequence number. Realtime applies at most one move per player every 100 ms, clamps it to the world, and sends the authoritative player positions. The scene validates each snapshot before applying it to Pixora signals. Destroying the scene disconnects the client and removes its input listener.
+Use your game's client and server to exchange input and state. Send actions such as a movement direction to the server. The server validates the actions, updates the game state, and sends snapshots of the resulting state to clients.
 
-The scene can register the class or function version. Both use the same scoped connection and input handling.
+Validate received snapshots in your client before applying them. Update Pixora signals with the positions from each snapshot. For multiple players, keep a marker per player ID and destroy the marker when that player leaves the snapshot.
 
-```ts include=shared-world
+## Subscribe for the life of a scene
+
+This scene draws one player. Supply a `subscribe` function that takes a listener for validated positions and returns a function that unsubscribes it. Register the scene returned by `createPlayerScene(subscribe)` with your app. The scene registers cleanup with its scope so the subscription ends when the scene is destroyed.
+
+```ts include=server-backed-games
 
 ```
 
-Call `startSharedWorld(mount, playerList, 'plaza')` with a sized canvas container and a list element. Give the container keyboard focus and call `app.destroy()` when leaving the page.
+## Try the demo
+
+Open [Shared world](../../shared-world/) in two windows and join the same room. Focus the game and use the arrow keys. The gold marker is yours and the teal markers belong to other players. See [Contributing](../../contributing/#shared-world) for the demo source and local setup.

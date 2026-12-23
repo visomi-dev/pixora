@@ -71,7 +71,7 @@ The [root Dockerfile](../Dockerfile) selects one service with `APP_NAME` and ins
 
 ## Server-backed games
 
-The browser opens Socket.IO at the gateway's same-origin `/socket.io/` path. The gateway loads `../realtime/app.js` at startup and attaches Socket.IO to its HTTP server to handle polling and WebSocket upgrades. On shutdown, it closes the Socket.IO clients, drains HTTP requests, and waits for pending match-summary jobs to be enqueued before closing Redis. The CSP's `connect-src 'self'` permits the same-origin connection. [Server-backed games](../apps/web/docs/guides/server-backed-games.md) includes a runnable Pixora client.
+The browser opens Socket.IO at the gateway's same-origin `/socket.io/` path. The gateway loads `../realtime/app.js` at startup and attaches Socket.IO to its HTTP server to handle polling and WebSocket upgrades. On shutdown, it closes the Socket.IO clients, drains HTTP requests, and waits for pending match-summary jobs to be enqueued before closing Redis. The CSP's `connect-src 'self'` permits the same-origin connection. See [Contributing](../apps/web/docs/contributing.md#shared-world) for the demo client and how to run it locally.
 
 `@pixora/shared-protocol` owns the versioned Zod schemas. Clients send input intent and render validated snapshots. Realtime owns movement and room membership, applies at most one sequenced move per active player on each 100 ms tick, and sends the resulting snapshot. Players have connection-scoped IDs. The last departure closes the match. The room retains each participant's latest state for the summary, up to 32 participants per match.
 

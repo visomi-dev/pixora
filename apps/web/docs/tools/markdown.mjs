@@ -8,11 +8,15 @@ export function docsBase(value) {
 }
 
 export function expandSamples(markdown) {
-  return markdown.replaceAll(/^```([^\r\n]*)\r?\n([\s\S]*?)^```$/gm, (_block, info, body) => {
+  return markdown.replaceAll(/^```([^\r\n]*)\r?\n([\s\S]*?)^```$/gm, (block, info, body) => {
+    if (info === 'html' || info === 'sh') {
+      return block;
+    }
+
     const name = /^ts include=([a-z][a-z0-9-]*)$/.exec(info)?.[1];
 
     if (!name || body.trim()) {
-      throw new Error('Guide code blocks must reference a TypeScript sample.');
+      throw new Error('TypeScript guide code blocks must reference a sample.');
     }
 
     const code = readFileSync(new URL(`../samples/${name}.ts`, import.meta.url), 'utf8').trimEnd();

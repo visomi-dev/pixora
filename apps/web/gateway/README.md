@@ -29,4 +29,4 @@ Overrides can be absolute or relative to the working directory. The site directo
 
 Michael deploys the gateway to Railway at [pixora.visomi.dev](https://pixora.visomi.dev/) using the [Railway configuration](../../../.railway/README.md).
 
-The gateway attaches Socket.IO to its HTTP listener. The [Shared world demo](../docs/guides/server-backed-games.md) connects over the same origin under the gateway's CSP. Set `REALTIME_REDIS_URL` to publish snapshots to Redis and enqueue match summaries.
+The gateway attaches Socket.IO to its HTTP listener. The [Shared world demo](../docs/contributing.md#shared-world) connects over the same origin under the gateway's CSP. Set `REALTIME_REDIS_URL` to publish snapshots to Redis and enqueue match summaries.
