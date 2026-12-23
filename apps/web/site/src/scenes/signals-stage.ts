@@ -1,5 +1,5 @@
-import { type Graphics } from 'pixi.js';
 import {
+  type Graphics,
   computed,
   defineObject,
   defineScene,

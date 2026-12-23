@@ -1,5 +1,5 @@
-import type { TextStyleOptions } from 'pixi.js';
 import {
+  type TextStyleOptions,
   Button,
   type GameObject,
   Label,

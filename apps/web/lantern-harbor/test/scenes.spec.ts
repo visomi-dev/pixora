@@ -1,8 +1,10 @@
-import { Assets, Container, DOMAdapter, Texture } from 'pixi.js';
-import { type App } from 'pixora';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 
 import { mountFixture, nextFrame, rootOf, stubTextCanvas } from '../../../../libs/core/test/app-fixture';
+
+// eslint-disable-next-line import-x/order -- Register the renderer fixture before importing Pixora.
+import { type App, Assets, Container, DOMAdapter, Texture } from 'pixora';
+
 import { createGame } from '../src/game';
 import { GameState } from '../src/game-state';
 import { type Screens } from '../src/navigation';

@@ -1,4 +1,5 @@
 import {
+  FillGradient,
   computed,
   ContainerObject,
   defineScene,
@@ -11,7 +12,6 @@ import {
   signal,
   tween,
 } from 'pixora';
-import { FillGradient } from 'pixi.js';
 
 import { drawBody, drawShip } from '../flight-art';
 import { Navigation, type Results } from '../navigation';

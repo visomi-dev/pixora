@@ -4,6 +4,16 @@ Pixora is a TypeScript library for building web games with PixiJS 8.24.0 or a co
 
 Pixora 1.0 is in alpha. Its API can still change, and the alpha is not on npm yet. [Run it from the repository](https://github.com/visomi-dev/pixora/blob/main/apps/web/docs/guides/installation.md#set-up-the-repository).
 
+## Import PixiJS and Pixora together
+
+```ts
+import { Container, Rectangle, type Graphics, defineObject, GraphicsObject, signal } from 'pixora';
+```
+
+`Container`, `Rectangle`, and the `Graphics` type come from PixiJS. `defineObject`, `GraphicsObject`, and `signal` are part of Pixora's API. Pixora re-exports the PixiJS package entry unchanged. [PixiJS API reference](https://pixijs.download/v8.24.0/docs/)
+
+Install `pixi.js@^8.24.0` alongside Pixora to satisfy its peer dependency. Import subpaths such as `pixi.js/unsafe-eval` directly from PixiJS.
+
 ## Reactive core
 
 Read and update signals through `.value`. Computed signals derive read-only values, and `batch` groups updates so effects observe them together.
@@ -101,8 +111,18 @@ Use a class for a custom display constructor, JavaScript private fields, protect
 This browser example connects an object's position to a signal and sets its radius with a plain value.
 
 ```ts
-import { Graphics } from 'pixi.js';
-import { createApp, defineObject, defineScene, GameObject, GraphicsObject, input, onInit, Scene, signal } from 'pixora';
+import {
+  createApp,
+  defineObject,
+  defineScene,
+  GameObject,
+  Graphics,
+  GraphicsObject,
+  input,
+  onInit,
+  Scene,
+  signal,
+} from 'pixora';
 
 class Marker extends GameObject<Graphics> {
   readonly x = input(0);

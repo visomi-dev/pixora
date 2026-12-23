@@ -1,4 +1,4 @@
-import { type Graphics } from 'pixi.js';
+import type { Graphics } from 'pixora';
 
 import { type Body } from './game-state';
 import { AMBER, INK, MINT } from './ui';

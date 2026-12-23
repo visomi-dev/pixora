@@ -1,5 +1,4 @@
-import { Container, Rectangle } from 'pixi.js';
-import { GameObject, injectPointer, signal } from 'pixora';
+import { Container, GameObject, injectPointer, Rectangle, signal } from 'pixora';
 
 import { WIDTH } from './settings';
 

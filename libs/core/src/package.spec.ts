@@ -2,7 +2,15 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { createProgram, ModuleResolutionKind, preProcessFile } from 'typescript';
+import {
+  createProgram,
+  isExportDeclaration,
+  isStringLiteral,
+  ModuleKind,
+  ModuleResolutionKind,
+  preProcessFile,
+  SymbolFlags,
+} from 'typescript';
 import { expect, test } from 'vitest';
 
 const dist = new URL('../../../dist/libs/core/', import.meta.url);
@@ -12,6 +20,7 @@ test('exports built JavaScript and declarations from the published manifest', ()
   const manifest = JSON.parse(readFileSync(new URL('package.json', dist), 'utf8'));
 
   expect(manifest.version).toBe(sourceManifest.version);
+  expect(manifest.peerDependencies['pixi.js']).toBe(sourceManifest.peerDependencies['pixi.js']);
   expect(manifest.exports).toEqual({
     '.': { types: './index.d.ts', import: './index.js' },
     './3d': { types: './3d.d.ts', import: './3d.js' },
@@ -31,6 +40,43 @@ test('declares the built version export as a string', () => {
   const version = module && checker.getExportsOfModule(module).find((symbol) => symbol.name === 'version');
 
   expect(version && checker.typeToString(checker.getTypeOfSymbol(version))).toBe('string');
+});
+
+test('Pixora public export names do not collide with PixiJS values or types', () => {
+  const index = fileURLToPath(new URL('index.ts', import.meta.url));
+  const threeD = fileURLToPath(new URL('3d.ts', import.meta.url));
+  const program = createProgram([index, threeD], {
+    module: ModuleKind.ESNext,
+    moduleResolution: ModuleResolutionKind.Bundler,
+    resolveJsonModule: true,
+    types: [],
+  });
+  const checker = program.getTypeChecker();
+  const coreEntry = program.getSourceFile(index)!;
+  const pixiExport = coreEntry.statements
+    .filter(isExportDeclaration)
+    .find(
+      (statement) =>
+        !statement.exportClause &&
+        statement.moduleSpecifier &&
+        isStringLiteral(statement.moduleSpecifier) &&
+        statement.moduleSpecifier.text === 'pixi.js',
+    );
+
+  expect(pixiExport, 'The public entry must re-export pixi.js').toBeDefined();
+
+  const pixi = checker.getSymbolAtLocation(pixiExport!.moduleSpecifier!)!;
+  const pixiNames = new Set(checker.getExportsOfModule(pixi).map((symbol) => symbol.name));
+  const core = checker.getSymbolAtLocation(coreEntry)!;
+  const optional = checker.getSymbolAtLocation(program.getSourceFile(threeD)!)!;
+  // The core symbol table holds the explicit exports before the checker expands the export star.
+  const coreExports = [...core.exports!.values()].filter((symbol) => !(symbol.flags & SymbolFlags.ExportStar));
+  const exportsByEntry = { pixora: coreExports, 'pixora/3d': checker.getExportsOfModule(optional) };
+  const collisions = Object.entries(exportsByEntry).flatMap(([name, symbols]) =>
+    symbols.filter((symbol) => pixiNames.has(symbol.name)).map((symbol) => `${name}.${symbol.name}`),
+  );
+
+  expect(collisions.sort(), `Pixora export names also exported by pixi.js: ${collisions.join(', ')}`).toEqual([]);
 });
 
 function entryImports(entry: string, extension: '.js' | '.d.ts'): Set<string> {
@@ -61,6 +107,10 @@ function entryImports(entry: string, extension: '.js' | '.d.ts'): Set<string> {
 
 test('ships an independent core JS and declaration graph', () => {
   const optionalEntry = /^(?:@pixi\/3d|pixora\/3d)(?:\/|$)/;
+
+  for (const entry of ['index.js', 'index.d.ts']) {
+    expect(readFileSync(new URL(entry, dist), 'utf8')).toMatch(/export \* from ['"]pixi\.js['"]/);
+  }
 
   expect([...entryImports('index.js', '.js')]).not.toEqual(
     expect.arrayContaining([expect.stringMatching(optionalEntry)]),
@@ -96,6 +146,8 @@ test('ships an independent core JS and declaration graph', () => {
       },
     });
     const core = await import(${JSON.stringify(new URL('index.js', dist).href)});
+    const pixi = await import('pixi.js');
+    assert.equal(core.Container, pixi.Container);
     assert.equal(core.version, ${JSON.stringify(sourceManifest.version)});
     assert.equal(core.signal(42).value, 42);
     assert.ok(core.defineObject(() => ({})).prototype instanceof core.ContainerObject);
