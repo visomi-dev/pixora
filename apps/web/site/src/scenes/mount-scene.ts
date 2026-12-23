@@ -114,6 +114,8 @@ export async function mountScene<Payload>(
     }
 
     function redraw() {
+      app.requestRender();
+
       if (!ready || ticker.started || pendingFrame || document.hidden) {
         return;
       }

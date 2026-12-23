@@ -60,8 +60,16 @@ export function runNotification(host: GameObject & Pick<Scene<unknown>, Notifica
   runCallbacks(host, name, callbacks, []);
 }
 
-export function runRegisteredUpdates(host: GameObject, callbacks: NonNullable<Hooks['onUpdate']>, dt: number): void {
-  runCallbacks<[dt: number], 'onUpdate'>(host, 'onUpdate', callbacks, [dt]);
+export function runUpdate(host: GameObject, dt: number, requestRender: () => void): void {
+  const callbacks = getRegisteredHooks(host.scope)?.onUpdate;
+
+  if (callbacks) {
+    requestRender();
+    runCallbacks<[dt: number], 'onUpdate'>(host, 'onUpdate', callbacks, [dt]);
+  } else if (host.onUpdate) {
+    requestRender();
+    host.onUpdate(dt);
+  }
 }
 
 function runCallbacks<Args extends unknown[], Name extends Notification | 'onUpdate'>(
