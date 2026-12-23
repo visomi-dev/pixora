@@ -100,8 +100,23 @@ export async function mountScene<Payload>(
     }
 
     function renderOnce(time: number) {
-      ticker.lastTime = time - 17;
-      ticker.update(time);
+      const maxFPS = ticker.maxFPS;
+
+      // An explicit redraw must run even when it falls inside the live ticker's frame interval.
+      ticker.maxFPS = 0;
+
+      try {
+        ticker.lastTime = time - 17;
+        ticker.update(time);
+      } finally {
+        ticker.maxFPS = maxFPS;
+      }
+    }
+
+    function renderRedraw(time: number) {
+      pendingFrame = 0;
+      // A stopped Pixora ticker still supports a single update and render for input or resize.
+      renderOnce(time);
     }
 
     function redraw() {
@@ -109,11 +124,7 @@ export async function mountScene<Payload>(
         return;
       }
 
-      pendingFrame = requestAnimationFrame((time) => {
-        pendingFrame = 0;
-        // A stopped Pixora ticker still supports a single update and render for input or resize.
-        renderOnce(time);
-      });
+      pendingFrame = requestAnimationFrame(renderRedraw);
     }
 
     function sync() {

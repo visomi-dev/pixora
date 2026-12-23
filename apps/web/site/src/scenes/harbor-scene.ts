@@ -21,6 +21,7 @@ import {
 
 import { amber, drawLantern, drawShip, glass, halo, mint, pink } from './flight-art';
 import { drawLighthouse, harborLayout, harborPaint, placeLighthouse, seededRandom } from './harbor-art';
+import { createStarMotion, createStarTwinkle } from './star-twinkle';
 
 const colors = [glass, pink, glass, amber, pink, glass, amber, pink];
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
@@ -29,6 +30,7 @@ type HarborValues = {
   element: HTMLElement;
   copyBounds: ReadonlySignal<{ bottom: number; buttons: number }>;
   reduced: ReadonlySignal<boolean>;
+  redraw: () => void;
   score: Signal<number>;
 };
 
@@ -72,6 +74,7 @@ function buildHarbor(
   const paint = harborPaint();
   const lampHalos = new Map([glass, pink, amber].map((color) => [color, halo(color, 0.42, 2 / 58)]));
   const random = seededRandom(11);
+  const twinkleRandom = seededRandom(59);
   const add = (draw: (g: Graphics) => void) => host.add(GraphicsObject, { inputs: { draw } }).display;
   const { width: initialWidth } = size.value;
 
@@ -79,18 +82,18 @@ function buildHarbor(
   const stars = Array.from({ length: Math.round(initialWidth / 9) }, () => {
     const x = random(),
       y = random() * 0.6,
-      side = (random() * 1.3 + 0.4) * 1.5,
-      phase = random() * 6;
+      side = (random() * 1.3 + 0.4) * 1.5;
 
-    return {
-      x,
-      y,
-      phase,
-      art: add((g) => {
-        g.rect(0, 0, side, side).fill(0xdff3f5);
-      }),
-    };
+    random(); // Keep the original phase draw in the layout sequence.
+    const twinkle = createStarTwinkle(twinkleRandom);
+    const restingAlpha = (twinkle.minAlpha + twinkle.maxAlpha) / 2;
+    const art = add((g) => {
+      g.rect(0, 0, side, side).fill(0xdff3f5);
+    });
+
+    return { x, y, twinkle, restingAlpha, art };
   });
+  const updateStars = createStarMotion(stars, state.redraw);
 
   add((g) => paint.landscape(g, layout.value));
   const waves = Array.from({ length: Math.round(initialWidth / 7) }, () => {
@@ -503,7 +506,8 @@ function buildHarbor(
       reset(view);
     }
 
-    const dt = state.reduced.value || resized ? 0 : Math.min(0.05, ms / 1000);
+    const reduced = state.reduced.value;
+    const dt = reduced || resized ? 0 : Math.min(0.05, ms / 1000);
 
     if (dt) {
       advance(dt, view);
@@ -512,9 +516,8 @@ function buildHarbor(
     time += dt;
     const { width, height, horizon, moonR, moonX, shipY } = view;
 
-    for (const { art, phase } of stars) {
-      art.alpha = 0.35 + 0.45 * Math.abs(Math.sin(time * 0.6 + phase));
-    }
+    updateStars(time, dt, ms, reduced);
+
     for (const { art, x, depth, phase } of waves) {
       art.position.set(
         ((x * width + time * (4 + 10 * depth)) % (width + 80)) - 40,
