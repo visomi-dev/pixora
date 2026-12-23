@@ -30,7 +30,6 @@ type HarborValues = {
   element: HTMLElement;
   copyBounds: ReadonlySignal<{ bottom: number; buttons: number }>;
   reduced: ReadonlySignal<boolean>;
-  redraw: () => void;
   score: Signal<number>;
 };
 
@@ -93,7 +92,7 @@ function buildHarbor(
 
     return { x, y, twinkle, restingAlpha, art };
   });
-  const updateStars = createStarMotion(stars, state.redraw);
+  const updateStars = createStarMotion(stars);
 
   add((g) => paint.landscape(g, layout.value));
   const waves = Array.from({ length: Math.round(initialWidth / 7) }, () => {
@@ -516,7 +515,7 @@ function buildHarbor(
     time += dt;
     const { width, height, horizon, moonR, moonX, shipY } = view;
 
-    updateStars(time, dt, ms, reduced);
+    updateStars(time, dt, reduced);
 
     for (const { art, x, depth, phase } of waves) {
       art.position.set(

@@ -26,25 +26,19 @@ export function starAlpha(time: number, { phase, frequency, minAlpha, maxAlpha }
 
 export function createStarMotion(
   stars: readonly { art: { alpha: number }; restingAlpha: number; twinkle: StarTwinkle }[],
-  redraw: () => void,
 ) {
   let motion: number | undefined;
 
-  return (time: number, dt: number, ms: number, reduced: boolean) => {
+  return (time: number, dt: number, reduced: boolean) => {
     if (!dt && motion === 0) {
       return;
     }
 
-    // Start from the poster brightness and ease back to it when motion is reduced.
-    motion = Math.max(0, Math.min(1, (motion ?? 0) + (reduced ? -ms / 1000 : dt) / 0.5));
+    motion = reduced ? 0 : Math.min(1, (motion ?? 0) + dt / 0.5);
     const blend = motion * motion * (3 - 2 * motion);
 
     for (const { art, restingAlpha, twinkle } of stars) {
       art.alpha = restingAlpha + (starAlpha(time, twinkle) - restingAlpha) * blend;
-    }
-
-    if (reduced && motion > 0) {
-      redraw();
     }
   };
 }
