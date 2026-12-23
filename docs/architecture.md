@@ -8,7 +8,7 @@ Apps live in `apps/<platform>/<name>` with Nx project names `<platform>-<name>`.
 
 The workspace uses native Nx web, Node, JavaScript library, and Playwright scaffolds. Vite, Rolldown, Vitest, ESLint, TypeScript, and Playwright plugins infer targets from their configuration files. The Astro site and docs use explicit build and serve commands and run `astro check` as part of `typecheck`. Core uses a tsdown build and publishes from its build output. Each web app has a sibling Playwright project. See the [generator commands](development.md#project-generators).
 
-pnpm connects the app and test packages to Pixora through `workspace:*` dependencies. The root TypeScript solution references each project, and `@nx/js/typescript` uses the Nx project graph to keep cross-project references in sync via `pnpm nx sync`. TypeScript, Vite, Vitest, and Astro use the `@pixora/source` condition to resolve `pixora` and `pixora/3d` to their TypeScript entry points. tsdown removes the workspace condition from the published manifest, which exports the built JavaScript and declarations.
+pnpm connects the app and test packages to Pixora through `workspace:*` dependencies. The root TypeScript solution references each project, and `@nx/js/typescript` uses the Nx project graph to keep cross-project references in sync via `pnpm nx sync`. TypeScript, Vite, Vitest, and Astro use the `@pixora/source` condition to resolve `pixora`, `pixora/3d`, and `pixora/sound` to their TypeScript entry points. tsdown removes the workspace condition from the published manifest, which exports the built JavaScript and declarations.
 
 ## Module dependencies
 
@@ -25,8 +25,11 @@ Each row lists direct dependencies. The app wires the modules together. The tick
 | Layout and UI             | Layout roots and slots, adapters, and 2D UI objects                                | Reactive core, objects, `pixi.js`, selected layout engine packages inside their adapters |
 | App, viewport, and scenes | Renderer, logical viewport, ticker phases, scene transitions, and overlays         | All preceding modules, `pixi.js`                                                         |
 | `pixora/3d`               | Experimental wrappers for 3D views and objects                                     | Reactive core, objects, app integration hooks, `pixi.js`, `@pixi/3d`                     |
+| `pixora/sound`            | Experimental object-owned audio playback and app mixing                            | Reactive core, scene lifecycle, `@pixi/sound`                                            |
 
 The [experimental 3D entry](architecture/adr/0005-optional-3d.md) adds a 2D `View3D` whose 3D root hosts its game object children. The two entries share object construction, signal bindings, and scopes through a common ESM chunk. The core runtime and declaration graphs are independent of the optional `@pixi/3d` peer.
+
+The [experimental sound entry](architecture/adr/0011-optional-sound.md) uses the existing asset registry and scene lifecycle. Its `@pixi/sound` peer sits outside the core runtime and declaration graphs.
 
 ## Ownership and disposal
 

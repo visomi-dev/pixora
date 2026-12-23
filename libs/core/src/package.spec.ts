@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import {
   createProgram,
   isExportDeclaration,
+  isImportDeclaration,
   isStringLiteral,
   ModuleKind,
   ModuleResolutionKind,
@@ -21,9 +22,14 @@ test('exports built JavaScript and declarations from the published manifest', ()
 
   expect(manifest.version).toBe(sourceManifest.version);
   expect(manifest.peerDependencies['pixi.js']).toBe(sourceManifest.peerDependencies['pixi.js']);
+  expect(manifest.peerDependencies['@pixi/sound']).toBe('^6.2.0');
+  expect(manifest.peerDependenciesMeta['@pixi/sound']).toEqual({ optional: true });
+  expect(manifest.sideEffects).toContain('./sound.js');
+  expect(sourceManifest.sideEffects).toContain('./src/sound.ts');
   expect(manifest.exports).toEqual({
     '.': { types: './index.d.ts', import: './index.js' },
     './3d': { types: './3d.d.ts', import: './3d.js' },
+    './sound': { types: './sound.d.ts', import: './sound.js' },
   });
 });
 
@@ -45,7 +51,8 @@ test('declares the built version export as a string', () => {
 test('Pixora public export names do not collide with PixiJS values or types', () => {
   const index = fileURLToPath(new URL('index.ts', import.meta.url));
   const threeD = fileURLToPath(new URL('3d.ts', import.meta.url));
-  const program = createProgram([index, threeD], {
+  const sound = fileURLToPath(new URL('sound.ts', import.meta.url));
+  const program = createProgram([index, threeD, sound], {
     module: ModuleKind.ESNext,
     moduleResolution: ModuleResolutionKind.Bundler,
     resolveJsonModule: true,
@@ -68,10 +75,34 @@ test('Pixora public export names do not collide with PixiJS values or types', ()
   const pixi = checker.getSymbolAtLocation(pixiExport!.moduleSpecifier!)!;
   const pixiNames = new Set(checker.getExportsOfModule(pixi).map((symbol) => symbol.name));
   const core = checker.getSymbolAtLocation(coreEntry)!;
-  const optional = checker.getSymbolAtLocation(program.getSourceFile(threeD)!)!;
   // The core symbol table holds the explicit exports before the checker expands the export star.
   const coreExports = [...core.exports!.values()].filter((symbol) => !(symbol.flags & SymbolFlags.ExportStar));
-  const exportsByEntry = { pixora: coreExports, 'pixora/3d': checker.getExportsOfModule(optional) };
+  const exportsOf = (file: string) =>
+    checker.getExportsOfModule(checker.getSymbolAtLocation(program.getSourceFile(file)!)!);
+  const soundExports = exportsOf(sound);
+
+  expect(soundExports.map(({ name }) => name).sort()).toEqual([
+    'SoundMixer',
+    'SoundOptions',
+    'SoundPlayback',
+    'SoundPlayer',
+    'injectSound',
+    'provideSound',
+  ]);
+
+  const upstreamSoundImport = program
+    .getSourceFile(sound)!
+    .statements.filter(isImportDeclaration)
+    .find(({ moduleSpecifier }) => isStringLiteral(moduleSpecifier) && moduleSpecifier.text === '@pixi/sound');
+
+  expect(upstreamSoundImport).toBeDefined();
+
+  const upstreamSound = checker.getSymbolAtLocation(upstreamSoundImport!.moduleSpecifier)!;
+  const upstreamSoundNames = new Set(checker.getExportsOfModule(upstreamSound).map(({ name }) => name));
+
+  expect(soundExports.filter(({ name }) => upstreamSoundNames.has(name)).map(({ name }) => name)).toEqual([]);
+
+  const exportsByEntry = { pixora: coreExports, 'pixora/3d': exportsOf(threeD), 'pixora/sound': soundExports };
   const collisions = Object.entries(exportsByEntry).flatMap(([name, symbols]) =>
     symbols.filter((symbol) => pixiNames.has(symbol.name)).map((symbol) => `${name}.${symbol.name}`),
   );
@@ -106,7 +137,7 @@ function entryImports(entry: string, extension: '.js' | '.d.ts'): Set<string> {
 }
 
 test('ships an independent core JS and declaration graph', () => {
-  const optionalEntry = /^(?:@pixi\/3d|pixora\/3d)(?:\/|$)/;
+  const optionalEntry = /^(?:@pixi|pixora)\/(?:3d|sound)(?:\/|$)/;
 
   for (const entry of ['index.js', 'index.d.ts']) {
     expect(readFileSync(new URL(entry, dist), 'utf8')).toMatch(/export \* from ['"]pixi\.js['"]/);
@@ -120,6 +151,8 @@ test('ships an independent core JS and declaration graph', () => {
   );
   expect(entryImports('3d.js', '.js')).toContain('@pixi/3d');
   expect(entryImports('3d.d.ts', '.d.ts')).toContain('@pixi/3d');
+  expect(entryImports('sound.js', '.js')).toContain('@pixi/sound');
+  expect(entryImports('sound.d.ts', '.d.ts')).toContain('@pixi/sound');
 
   execFileSync(
     process.execPath,
@@ -133,7 +166,7 @@ test('ships an independent core JS and declaration graph', () => {
     registerHooks({
       resolve(specifier, context, nextResolve) {
         if (loadingCore) {
-          assert.doesNotMatch(specifier, /^(?:@pixi\\/3d|pixora\\/3d)(?:\\/|$)/);
+          assert.doesNotMatch(specifier, ${optionalEntry});
         }
         if (context.parentURL?.startsWith(${JSON.stringify(dist.href)})) {
           assert.ok(!specifier.endsWith('.json'), 'The built package must inline its version');

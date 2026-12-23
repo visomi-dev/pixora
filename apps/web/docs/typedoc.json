@@ -1,5 +1,5 @@
 {
-  "entryPoints": ["../../../libs/core/src/index.ts", "../../../libs/core/src/3d.ts"],
+  "entryPoints": ["../../../libs/core/src/index.ts", "../../../libs/core/src/3d.ts", "../../../libs/core/src/sound.ts"],
   "tsconfig": "../../../libs/core/tsconfig.lib.json",
   "plugin": ["typedoc-plugin-markdown", "typedoc-plugin-missing-exports", "./tools/re-export-comments.mjs"],
   "internalModule": "Referenced types",
@@ -18,9 +18,13 @@
     "**/node_modules/pixi.js/**",
     "**/node_modules/eventemitter3/**",
     "**/node_modules/@pixi/3d/**",
+    "**/node_modules/@pixi/sound/**",
     "**/node_modules/typescript/lib/lib.*.d.ts"
   ],
   "externalSymbolLinkMappings": {
+    "@pixi/sound": {
+      "Sound": "https://pixijs.io/sound/docs/Sound.html"
+    },
     "injection-js": {
       "ProviderToken": "https://unpkg.com/injection-js@2.6.1/provider-token.d.ts"
     },

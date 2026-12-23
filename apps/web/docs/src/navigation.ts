@@ -34,7 +34,7 @@ export const guideGroups = [
     color: 'pink',
     slugs: ['scenes-and-overlays', 'input-and-events', 'assets-and-tweens', 'layout'],
   },
-  { title: 'Go further', color: 'amber', slugs: ['optional-3d', 'server-backed-games'] },
+  { title: 'Go further', color: 'amber', slugs: ['optional-3d', 'sound', 'server-backed-games'] },
 ].map(({ title, color, slugs }) => ({ title, color, guides: guides.filter(({ slug }) => slugs.includes(slug)) }));
 
 export const readingPath = guideGroups.flatMap((group) => group.guides);

@@ -1,3 +1,4 @@
+import { signal, type Signal } from '@preact/signals-core';
 import { Container } from 'pixi.js';
 
 import { AssetRegistry } from '../assets/asset-registry';
@@ -9,7 +10,7 @@ import { runNotification } from '../objects/hook-dispatch';
 import { Scope } from '../reactive/scope';
 import { throwCollectedErrors } from '../reactive/throw-collected-errors';
 
-import { type Scene, ScenePayload } from './scene';
+import { type Scene, ScenePaused, ScenePayload } from './scene';
 
 export type SceneDefinition = {
   create: () => Scene<unknown>;
@@ -22,7 +23,7 @@ export type SceneEntry<Key extends string> = {
   services: Scope;
   preparation: AbortController;
   modal: boolean;
-  paused: boolean;
+  paused: Signal<boolean>;
   input: ReturnType<typeof createInputView>;
   blockedDisplay?: Container;
 };
@@ -35,6 +36,7 @@ export function createSceneEntry<Key extends string>(
 ): SceneEntry<Key> {
   const services = new Scope();
   const input = createInputView(runtime.input, services);
+  const paused = signal(false);
 
   try {
     const injector = createInjector(
@@ -43,6 +45,7 @@ export function createSceneEntry<Key extends string>(
         { provide: Input, useValue: input.input },
         ...definition.providers,
         { provide: InputView, useValue: input },
+        { provide: ScenePaused, useValue: paused },
         { provide: ScenePayload, useValue: options.payload },
         { provide: DestroyRef, useValue: services },
       ],
@@ -56,7 +59,7 @@ export function createSceneEntry<Key extends string>(
       services,
       preparation: new AbortController(),
       modal: options.modal,
-      paused: false,
+      paused,
       input,
     };
   } catch (error) {

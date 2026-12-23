@@ -89,7 +89,7 @@ Run `pnpm nx run web-gateway:jaeger-check` to verify that gateway and worker spa
 
 ## Linking workspace packages
 
-Declare `"pixora": "workspace:*"` in the consuming project's `package.json` and import from `pixora` or `pixora/3d`. Declare `"@pixora/shared-protocol": "workspace:*"` in apps that use the shared realtime schemas. pnpm links the packages, and TypeScript, Vite, and Rolldown select the `@pixora/source` export condition. Use package exports for workspace imports and keep `tsconfig` path mappings out of the workspace.
+Declare `"pixora": "workspace:*"` in the consuming project's `package.json` and import from `pixora`, `pixora/3d`, or `pixora/sound`. Declare `"@pixora/shared-protocol": "workspace:*"` in apps that use the shared realtime schemas. pnpm links the packages, and TypeScript, Vite, and Rolldown select the `@pixora/source` export condition. Use package exports for workspace imports and keep `tsconfig` path mappings out of the workspace.
 
 After adding a project or changing its workspace dependencies, run `pnpm install` and `pnpm nx sync`. Include the updated lockfile and TypeScript project references in the change. CI runs `pnpm nx sync:check` to detect stale references. Nx's `typecheck` follows each project's references, including the Vitest and Playwright test configurations. The docs target also runs `astro check` for `.astro` files.
 

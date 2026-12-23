@@ -189,8 +189,8 @@ export function createSceneManager<Scenes extends object>(
     let blocked = false;
 
     for (const entry of [...entries].reverse()) {
-      if (entry.paused !== blocked) {
-        entry.paused = blocked;
+      if (entry.paused.peek() !== blocked) {
+        entry.paused.value = blocked;
         runFrameStep(() => runNotification(entry.scene, blocked ? 'onPause' : 'onResume'));
       }
 
@@ -298,7 +298,7 @@ export function createSceneManager<Scenes extends object>(
 
   function update(dt: number): void {
     runObjectUpdates(
-      entries.filter((entry) => !entry.paused).map(({ scene }) => scene),
+      entries.filter((entry) => !entry.paused.peek()).map(({ scene }) => scene),
       dt,
       isClosing,
       runtime.requestRender,

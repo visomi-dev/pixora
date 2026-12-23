@@ -44,6 +44,20 @@ test('serves the guides, contributor setup, API reference, and text indexes', as
 
   await expect(page.getByRole('heading', { name: 'API reference', level: 1 })).toBeVisible();
 
+  await page.getByRole('link', { name: 'sound', exact: true }).click();
+
+  await expect(page.getByRole('link', { name: 'SoundMixer', exact: true })).toBeVisible();
+
+  await expect(page.getByRole('link', { name: 'provideSound', exact: true })).toBeVisible();
+
+  await expect(page.getByRole('link', { name: 'injectSound', exact: true })).toBeVisible();
+
+  await expect(page.getByRole('link', { name: 'SoundPlayer', exact: true })).toBeVisible();
+
+  await expect(page.getByRole('link', { name: 'SoundPlayback', exact: true })).toBeVisible();
+
+  await expect(page.getByRole('link', { name: 'SoundOptions', exact: true })).toBeVisible();
+
   const index = await request.get('./llms.txt');
 
   await expect(index).toBeOK();
@@ -53,6 +67,7 @@ test('serves the guides, contributor setup, API reference, and text indexes', as
   expect(text).toContain('# Pixora');
   expect(text).toContain('[Installation]');
   expect(text).toContain('[API reference]');
+  expect(text).toContain('[Experimental sound]');
   expect(text).toContain(`${alphaNotice} Install with \`${installCommand}\`.`);
 
   const fullIndex = await request.get('./llms-full.txt');
