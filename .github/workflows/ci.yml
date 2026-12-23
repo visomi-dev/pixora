@@ -113,6 +113,9 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Install WebKit for Playwright
+        if: matrix.project == 'web-docs-e2e' || matrix.project == 'web-lantern-harbor-e2e'
+        run: pnpm exec playwright install --with-deps webkit
       - name: Run end-to-end tests
         env:
           PROJECT: ${{ matrix.project }}

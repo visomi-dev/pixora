@@ -37,7 +37,17 @@ pnpm nx run-many -t e2e
 
 The Playwright suites build their dependencies first. Docs and Lantern Harbor run standalone previews on loopback ports 14321 and 15173. Run `pnpm nx e2e web-site` for the localized site suite. It boots the compiled gateway on port 14322, and the gateway suite uses port 13000. They use `/usr/bin/chromium` locally. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use another Chromium binary.
 
-In CI, the `verify` job selects affected projects with an `e2e` target. On manual `workflow_dispatch` runs, it selects every project with that target. A separate `e2e` matrix job runs `pnpm nx run <project>:e2e` for each selected project. The `required` job accepts a skipped `e2e` job only when `verify` selected no suites.
+To include WebKit in local docs and Lantern Harbor runs, point `PLAYWRIGHT_WEBKIT_EXECUTABLE_PATH` at your installed Playwright WebKit launcher. With the variable unset, local runs use Chromium only. For example, on viserver:
+
+```sh
+export PLAYWRIGHT_WEBKIT_EXECUTABLE_PATH="$HOME/.cache/ms-playwright/webkit-2405/pw_run.sh"
+pnpm nx run web-docs-e2e:e2e --workers=1 --trace off
+pnpm nx run web-lantern-harbor-e2e:e2e --workers=1 --trace off
+```
+
+WebKit uses iPhone emulation. After deployment, open <https://pixora.visomi.dev/play/motion-check.html> directly in Safari on an iPhone and follow the on-page checklist for physical sensor testing.
+
+In CI, the `verify` job selects affected projects with an `e2e` target. On manual `workflow_dispatch` runs, it selects every project with that target. A separate `e2e` matrix job runs `pnpm nx run <project>:e2e` for each selected project. The docs and Lantern Harbor jobs install WebKit with `pnpm exec playwright install --with-deps webkit` and always run both browsers. The `required` job accepts a skipped `e2e` job only when `verify` selected no suites.
 
 ## Production images
 

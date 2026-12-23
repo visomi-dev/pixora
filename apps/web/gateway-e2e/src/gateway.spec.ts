@@ -107,3 +107,39 @@ test('serves the agent index, health probe, and custom 404', async ({ request })
   expect(missing.status()).toBe(404);
   expect(html).toContain('Back to Pixora');
 });
+
+test('serves the motion check and enables same-origin sensors under the gateway policy', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  await page.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', (event) => {
+      document.documentElement.dataset['cspViolation'] = event.violatedDirective;
+    });
+  });
+
+  const response = await page.goto('/play/motion-check.html');
+
+  expect(response?.ok()).toBe(true);
+  expect(response?.headers()['permissions-policy']).toBe('accelerometer=(self), gyroscope=(self)');
+  expect(response?.headers()['content-security-policy']).toContain("script-src 'self';style-src 'self'");
+
+  await expect(page.getByRole('heading', { name: 'iPhone motion check' })).toBeVisible();
+
+  await expect(page.locator('#tilt canvas')).toBeVisible();
+
+  const start = page.getByRole('button', { name: 'Start' });
+
+  await expect(start).toHaveCSS('min-height', '44px');
+
+  await start.click();
+
+  await expect(page.getByRole('status')).toContainText('Active');
+
+  await page.evaluate(() => {
+    window.dispatchEvent(new DeviceMotionEvent('devicemotion', { acceleration: { x: 1, y: 2, z: 3 } }));
+  });
+
+  await expect(page.locator('#acceleration')).toHaveText('x 1.00 y 2.00 z 3.00');
+
+  await expect(page.locator('html')).not.toHaveAttribute('data-csp-violation', /.+/);
+});
