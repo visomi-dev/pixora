@@ -13,10 +13,10 @@ Run `pnpm nx serve web-gateway` to preview the docs alongside the site and game.
 
 The [layout guide](guides/layout.md) demonstrates anchors, stacks, and reactive UI objects.
 
-Edit Markdown in `guides/` and runnable TypeScript snippets in `samples/`. A guide embeds a snippet with an empty TypeScript fence with the info string `ts include=sample-name`. The typecheck target checks the samples against Pixora's public entry. TypeDoc regenerates `.generated/api` from the same entry, and the build emits both text indexes.
+Edit user guides in `guides/`, contributor instructions in `contributing.md`, and TypeScript snippets in `samples/`. A guide embeds a snippet with an empty TypeScript fence with the info string `ts include=sample-name`. The typecheck target checks the samples against Pixora's public entry. TypeDoc regenerates `.generated/api` from the same entry, and the build emits both text indexes.
 
 Run `pnpm nx run-many -t lint typecheck test build -p web-docs` to verify the site. The test target builds first and checks local links and anchors in the static output.
 
 Run `pnpm nx e2e web-docs-e2e` to smoke-test the home page, an installation guide, the API reference, and `llms.txt` in Chromium. See the [Playwright generator command](../../../docs/development.md#project-generators).
 
-The [Server-backed games guide](guides/server-backed-games.md) includes a Pixora multiplayer sample. Run it through `pnpm dev` at `/docs/shared-world/` so the browser reaches realtime through the gateway.
+See [Contributing](contributing.md#shared-world) for the Shared world demo source and local setup.

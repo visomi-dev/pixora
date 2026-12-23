@@ -6,7 +6,7 @@ import Site from './site.astro';
 type Props = {
   title: string;
   description: string;
-  section: 'guides' | 'api';
+  section: 'guides' | 'api' | 'contributing';
   slug?: string;
   label?: string;
 };
@@ -17,6 +17,7 @@ const links = [
   { name: 'All guides', href: sitePath('guides/') },
   ...guides.map((guide) => ({ name: guide.title, href: sitePath(`guides/${guide.slug}/`) })),
   { name: 'API reference', href: sitePath('api/') },
+  { name: 'Contributing', href: sitePath('contributing/') },
 ];
 const current = guides.findIndex((guide) => guide.slug === slug);
 const next = current === -1 ? undefined : guides[current + 1];
