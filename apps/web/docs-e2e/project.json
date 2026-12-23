@@ -22,6 +22,9 @@
           "env": "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"
         },
         {
+          "env": "PLAYWRIGHT_WEBKIT_EXECUTABLE_PATH"
+        },
+        {
           "dependentTasksOutputFiles": "**/*"
         },
         {

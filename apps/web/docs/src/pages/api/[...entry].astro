@@ -1,44 +1,263 @@
 ---
-import type { MarkdownInstance } from 'astro';
+import type { MarkdownHeading } from 'astro';
 
+import { areas, modules, pages, pagesByRoute, publicPages, type ApiPage } from '../../api-data';
+import ApiMembers from '../../components/api-members.astro';
+import CodeSample from '../../components/code-sample.astro';
 import DocsPage from '../../layouts/docs-page.astro';
+import { guides, sitePath } from '../../navigation';
 
+type Module = (typeof modules)[number];
+type Props = { page?: ApiPage; directory?: Module; redirect?: string };
 export function getStaticPaths() {
-  return Object.entries(
-    import.meta.glob<MarkdownInstance<Record<string, never>>>('../../../.generated/api/**/*.md', { eager: true }),
-  ).map(([file, { Content, getHeadings }]) => {
-    const entry = file.slice('../../../.generated/api/'.length, -3);
-    const parts = entry.split('/');
-    const name = parts.pop();
-    const title =
-      name === 'index' ? (parts.at(-1)?.replaceAll('-', ' ') ?? 'API reference') : name?.replace(/-\d+$/, '');
-    const group = parts.join(' / ').replaceAll('-', ' ');
-
-    return {
-      params: { entry: entry === 'index' ? undefined : entry },
-      props: {
-        Content,
-        title: title ?? 'API reference',
-        group,
-        headings: getHeadings().filter(({ depth }) => depth === 2),
-      },
-    };
-  });
+  return [
+    { params: { entry: undefined }, props: {} },
+    ...modules.map((directory) => ({ params: { entry: directory.route }, props: { directory } })),
+    ...pages.flatMap((page) => [
+      { params: { entry: page.route }, props: { page } },
+      ...page.aliases.map((entry) => ({ params: { entry }, props: { redirect: page.route, page } })),
+    ]),
+  ];
 }
 
-const { title, Content, group, headings } = Astro.props;
-const description = group
-  ? `Pixora API reference for ${title}.`
-  : 'Exports from the Pixora public entry. The reference includes the signals and injection utilities re-exported by Pixora.';
+const { page, directory, redirect } = Astro.props;
+const title = page?.name ?? directory?.name ?? 'API reference';
+const description =
+  page?.description ??
+  (directory ? 'Types and declarations in this module.' : 'Pixora exports grouped by what you use them for.');
+const areaId = areas.find(({ name }) => name === page?.area)?.id;
+const exampleBefore = page?.sections[0]?.id === 'remarks' ? 1 : 0;
+const sections = page?.sections ?? [];
+const examples = page?.examples ?? [];
+const usedBy = page ? guides.filter(({ slug }) => page.guides.includes(slug)) : [];
+const headings: MarkdownHeading[] = page
+  ? [
+      ...sections.slice(0, exampleBefore).map(({ id, title }) => ({ depth: 2, slug: id, text: title })),
+      ...(examples.length ? [{ depth: 2, slug: 'example', text: 'Example' }] : []),
+      ...sections.slice(exampleBefore).map(({ id, title }) => ({ depth: 2, slug: id, text: title })),
+      ...(usedBy.length ? [{ depth: 2, slug: 'guides-that-use-it', text: 'Guides that use it' }] : []),
+    ]
+  : directory
+    ? []
+    : areas.map(({ name, id }) => ({ depth: 2, slug: id, text: name }));
+
+const memberIds = sections.flatMap(({ members = [], groups = [] }) => [
+  ...members.map(({ id }) => id),
+  ...groups.flatMap((group) => group.members.map(({ id }) => id)),
+]);
+const contentIds = new Set([...memberIds, ...headings.map(({ slug }) => slug)]);
+const anchorAliases = new Map<string, string[]>();
+const signatureTarget = contentIds.has('signature') ? 'signature' : (headings[0]?.slug ?? '');
+let anchorTarget = '';
+for (const anchor of page?.anchors ?? []) {
+  if (contentIds.has(anchor)) {
+    anchorTarget = anchor;
+  } else {
+    const target = ['constructor', 'constructors', 'call-signature'].includes(anchor)
+      ? signatureTarget
+      : anchor === 'throws' && contentIds.has('errors')
+        ? 'errors'
+        : anchorTarget;
+    const id = contentIds.has(target) ? target : '';
+    const mapped = anchorAliases.get(id) ?? [];
+    mapped.push(anchor);
+    anchorAliases.set(id, mapped);
+  }
+}
+
+const oldDirectoryAnchors =
+  directory?.prefix === '3d/'
+    ? ['modules', 'classes', 'type-aliases']
+    : ['classes', 'interfaces', 'type-aliases', 'variables'];
+const directoryPages = directory ? publicPages.filter(({ route }) => route.startsWith(directory.prefix)) : [];
 ---
 
-<DocsPage {title} {description} section="api" label={group} {headings}>
-  {!group && (
-    <p>
-      Pixora also re-exports PixiJS. See the <a href="https://pixijs.download/v8.24.0/docs/">PixiJS API reference</a>{' '}
-      for those exports.
-    </p>
-  )}
+{redirect ? (
+  <html lang="en">
+    <head>
+      <meta charset="utf-8" />
 
-  <Content />
-</DocsPage>
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+      <meta http-equiv="refresh" content={`0;url=${sitePath(`api/${redirect}/`)}`} />
+
+      <link rel="canonical" href={sitePath(`api/${redirect}/`)} />
+
+      <title>{title} · Pixora</title>
+    </head>
+
+    <body>
+      <main>
+        <h1>{title}</h1>
+
+        {page?.anchors.map((id) => (
+          <span {id}></span>
+        ))}
+
+        <p>
+          <a href={sitePath(`api/${redirect}/`)}>Continue to {title}</a>
+        </p>
+      </main>
+    </body>
+  </html>
+) : (
+  <DocsPage
+    {title}
+    {description}
+    summary={page?.summary}
+    {headings}
+    section="api"
+    kind={page?.kind}
+    apiArea={page?.area}
+    {areaId}
+  >
+    {page ? (
+      <>
+        {page.importLine && <CodeSample code={page.importLine} importLine />}
+
+        {(anchorAliases.get('') ?? []).map((id) => (
+          <span class="anchor-alias" {id}></span>
+        ))}
+
+        {page.experimental && (
+          <p class="note">
+            <strong>Experimental.</strong> This API may change.
+          </p>
+        )}
+
+        {page.upstream && (
+          <p class="note">
+            Re-exported from <code>{page.upstream}</code>.
+          </p>
+        )}
+
+        {!page.importLine && <p class="note">This declaration describes a type used by the public API.</p>}
+
+        {headings.map(({ slug, text }) => {
+          const section = sections.find(({ id }) => id === slug);
+          const code = slug === 'definition' || slug === 'signature';
+          return (
+            <>
+              <h2 id={slug}>
+                <a class="anchor" href={`#${slug}`}>
+                  {text}
+                </a>
+              </h2>
+
+              {(anchorAliases.get(slug) ?? []).map((id) => (
+                <span class="anchor-alias" {id}></span>
+              ))}
+
+              {slug === 'example' &&
+                examples.map(({ code, language, caption }) => (
+                  <>
+                    {caption && <p>{caption}</p>}
+
+                    <CodeSample {code} {language} />
+                  </>
+                ))}
+
+              {slug === 'guides-that-use-it' && (
+                <ul>
+                  {usedBy.map(({ slug, title }) => (
+                    <li>
+                      <a href={sitePath(`guides/${slug}/`)}>{title}</a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {code && section?.text ? (
+                <pre class="sig"><code set:html={section.text.join('\n')} /></pre>
+              ) : (
+                section?.text?.map((paragraph) => <p set:html={paragraph} />)
+              )}
+
+              {section?.notes?.map((note) => (
+                <p class="note" set:html={note} />
+              ))}
+
+              {slug === 'inputs' && (
+                <p class="note">
+                  Set these in <code>inputs</code> when you add the object. Each input accepts a value or a signal.
+                </p>
+              )}
+
+              {section?.members && <ApiMembers members={section.members} anchors={anchorAliases} />}
+
+              {section?.groups?.map(({ name, members }) => (
+                <details class="inherit">
+                  <summary>
+                    <span>
+                      From <code>{name}</code>
+                    </span>
+
+                    <small>{members.map(({ name }) => name).join(', ')}</small>
+                  </summary>
+
+                  <ApiMembers {members} anchors={anchorAliases} />
+                </details>
+              ))}
+            </>
+          );
+        })}
+      </>
+    ) : directory ? (
+      <>
+        {oldDirectoryAnchors.map((id) => (
+          <span class="anchor-alias" {id}></span>
+        ))}
+
+        {directoryPages.length > 0 && (
+          <ul class="rows">
+            {directoryPages.map(({ route, name }) => (
+              <li>
+                <a href={sitePath(`api/${route}/`)}>
+                  <code>{name}</code>
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </>
+    ) : (
+      <>
+        {['modules', 'classes', 'interfaces', 'type-aliases', 'variables', 'functions'].map((id) => (
+          <span class="anchor-alias" {id}></span>
+        ))}
+
+        <p class="note">
+          Pixora also re-exports PixiJS. See the{' '}
+          <a href="https://pixijs.download/v8.24.0/docs/">PixiJS API reference</a> for those exports.
+        </p>
+
+        {areas.map(({ name, id, routes }) => (
+          <section class="area" aria-labelledby={id}>
+            <h2 class="ah" {id}>
+              <a class="anchor" href={`#${id}`}>
+                {name}
+              </a>
+            </h2>
+
+            <ul>
+              {routes.map((route) => {
+                const entry = pagesByRoute.get(route);
+                return (
+                  entry && (
+                    <li>
+                      <a href={sitePath(`api/${route}/`)}>
+                        <code>{entry.name}</code>
+
+                        <small>{entry.description}</small>
+                      </a>
+                    </li>
+                  )
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </>
+    )}
+  </DocsPage>
+)}

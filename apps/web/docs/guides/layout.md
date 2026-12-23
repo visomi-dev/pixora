@@ -10,15 +10,7 @@ Inject `Layout` in your scene or game object. Create a root on a scene or anothe
 
 Call `layout.root(host)` in a function definition or `layout.root(this)` in a class. Add each item through the object that owns it.
 
-### Function definition
-
-```ts include=layout-functional
-
-```
-
-### Class definition
-
-```ts include=layout
+```ts include=layout forms
 
 ```
 

@@ -1,0 +1,69 @@
+---
+import { Code } from 'astro:components';
+
+type Props = {
+  code: string;
+  classCode?: string;
+  language?: 'ts' | 'sh' | 'js';
+  caption?: string;
+  importLine?: boolean;
+};
+const {
+  code,
+  classCode,
+  language = 'ts',
+  caption = language === 'sh' ? 'Terminal' : 'TypeScript',
+  importLine,
+} = Astro.props;
+const themes = { light: 'github-light', dark: 'github-dark' } as const;
+---
+
+<figure class:list={['code', { import: importLine }]} data-language={language}>
+  {!importLine && (
+    <figcaption>
+      {classCode ? (
+        <span class="seg" role="group" aria-label="Code style">
+          <button type="button" data-form-choice="function" aria-pressed="true">
+            Function
+          </button>
+
+          <button type="button" data-form-choice="class" aria-pressed="false">
+            Class
+          </button>
+        </span>
+      ) : (
+        <span>{caption}</span>
+      )}
+
+      <button class="copy" type="button" data-copy>
+        Copy
+      </button>
+    </figcaption>
+  )}
+
+  {classCode ? (
+    <>
+      <div data-sample-form="function">
+        <p class="form-label">Function definition</p>
+
+        <Code code={code.trimEnd()} lang={language} {themes} defaultColor={false} />
+      </div>
+
+      <div data-sample-form="class">
+        <p class="form-label">Class definition</p>
+
+        <Code code={classCode.trimEnd()} lang={language} {themes} defaultColor={false} />
+      </div>
+    </>
+  ) : (
+    <Code {code} lang={language} {themes} defaultColor={false} />
+  )}
+
+  {importLine && (
+    <button class="copy" type="button" data-copy>
+      Copy
+    </button>
+  )}
+
+  <slot />
+</figure>

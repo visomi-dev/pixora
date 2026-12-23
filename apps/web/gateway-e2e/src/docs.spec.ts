@@ -7,7 +7,7 @@ test('renders the docs at 360px in both themes under the gateway CSP', async ({ 
 
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
-    if (message.type() === 'error') {
+    if (message.type() === 'error' && !message.text().includes('404 (Not Found)')) {
       errors.push(message.text());
     }
   });
@@ -23,10 +23,15 @@ test('renders the docs at 360px in both themes under the gateway CSP', async ({ 
 
     for (const route of [
       '',
+      'guides/',
       'guides/first-game/',
       'guides/objects/',
       'api/',
-      'api/classes/GameObject/',
+      'api/classes/Button/',
+      'api/type-aliases/LayoutItemOptions/',
+      'api/variables/Viewport/',
+      'api/3d/classes/View3D/',
+      'missing-page/',
       'contributing/',
       'beacon/',
       'shared-world/',
@@ -35,6 +40,9 @@ test('renders the docs at 360px in both themes under the gateway CSP', async ({ 
       const response = await page.goto(`/docs/${route}`);
 
       expect(response!.headers()['content-security-policy']).toContain("style-src 'self'");
+
+      expect(response!.headers()['content-security-policy']).toContain("script-src 'self'");
+      expect(response!.status()).toBe(route === 'missing-page/' ? 404 : 200);
 
       await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
 

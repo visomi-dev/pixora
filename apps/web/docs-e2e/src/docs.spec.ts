@@ -6,13 +6,15 @@ test('serves the guides, contributor setup, API reference, and text indexes', as
 
   await page.goto('./');
 
-  await expect(page.getByRole('heading', { name: 'Build games with Pixora' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pixora documentation' })).toBeVisible();
 
-  const notice = page.locator('.alpha-notice');
+  await expect(page.locator('main .note')).toContainText(alphaNotice);
 
-  await expect(notice).toContainText(alphaNotice);
+  await expect(page.locator('main .note')).toContainText('The current release on npm is 1.0.0-alpha.0.');
 
-  await notice.getByRole('link', { name: 'Install from npm' }).click();
+  await expect(page.getByText(installCommand, { exact: true })).toBeVisible();
+
+  await page.getByRole('link', { name: /^Installation.*Install/, exact: false }).click();
 
   await expect(page.getByRole('heading', { name: 'Installation', level: 1 })).toBeVisible();
 
@@ -24,7 +26,7 @@ test('serves the guides, contributor setup, API reference, and text indexes', as
 
   await expect(page.getByText(installCommand, { exact: true })).toBeVisible();
 
-  await page.getByRole('navigation', { name: 'Footer' }).getByRole('link', { name: 'Contributing' }).click();
+  await page.locator('footer[aria-label="Documentation links"]').getByRole('link', { name: 'Contributing' }).click();
 
   await expect(page.getByRole('heading', { name: 'Contributing', level: 1 })).toBeVisible();
 
@@ -38,7 +40,7 @@ test('serves the guides, contributor setup, API reference, and text indexes', as
 
   await expect(page.locator('pre code').first()).toHaveCSS('font-variant-ligatures', 'none');
 
-  await expect(page.locator('.prose-docs :not(pre) > code').first()).toHaveCSS('font-variant-ligatures', 'none');
+  await expect(page.locator('.doc-body p code').first()).toHaveCSS('font-variant-ligatures', 'none');
 
   await page.goto('./api/');
 
@@ -48,12 +50,12 @@ test('serves the guides, contributor setup, API reference, and text indexes', as
 
   await expect(index).toBeOK();
 
-  const text = await index.text();
+  const shortText = await index.text();
 
-  expect(text).toContain('# Pixora');
-  expect(text).toContain('[Installation]');
-  expect(text).toContain('[API reference]');
-  expect(text).toContain(`${alphaNotice} Install with \`${installCommand}\`.`);
+  expect(shortText).toContain('# Pixora');
+  expect(shortText).toContain('[Installation]');
+  expect(shortText).toContain('[API reference]');
+  expect(shortText).toContain(`${alphaNotice} Install with \`${installCommand}\`.`);
 
   const fullIndex = await request.get('./llms-full.txt');
 
@@ -62,89 +64,433 @@ test('serves the guides, contributor setup, API reference, and text indexes', as
   const fullText = await fullIndex.text();
 
   expect(fullText).toContain(`${alphaNotice} Install with \`${installCommand}\`.`);
+  expect(fullText).toContain('### Function definition\n\n```ts');
+  expect(fullText).toContain('### Class definition\n\n```ts');
 });
 
-test('fills the home hero with the harbor at phone, tablet, and desktop widths', async ({ page }) => {
+test('keeps the selector position, shows and copies the selected form across docs and tabs', async ({
+  context,
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  const other = await context.newPage();
+
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.clipboard, 'writeText', {
+      value: async (code: string) => {
+        document.documentElement.dataset['copiedCode'] = code;
+      },
+    });
+  });
+
   await page.goto('./');
 
-  const hero = page.getByRole('region', { name: 'Build games with Pixora' });
-  const harbor = hero.locator('.docs-harbor');
+  await other.goto('./guides/layout/');
 
-  for (const width of [390, 768, 928, 1920]) {
-    await page.setViewportSize({ width, height: 900 });
+  await expect(other.getByRole('button', { name: 'Function', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
-    const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
-    const heroBox = await hero.boundingBox();
-    const harborBox = await harbor.boundingBox();
+  const classButton = page.getByRole('button', { name: 'Class', exact: true });
 
-    expect(scrollWidth).toBe(width);
-    expect(harborBox).toMatchObject({ x: 0, width, y: heroBox!.y });
+  await classButton.scrollIntoViewIfNeeded();
+
+  const before = await classButton.boundingBox();
+
+  expect(before!.width).toBeGreaterThanOrEqual(44);
+
+  expect(before!.height).toBeGreaterThanOrEqual(44);
+
+  await classButton.click();
+
+  await expect(classButton).toHaveAttribute('aria-pressed', 'true');
+
+  const after = await classButton.boundingBox();
+
+  expect(Math.abs(after!.y - before!.y)).toBeLessThanOrEqual(1);
+
+  await expect(other.getByRole('button', { name: 'Class', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
+  for (const tab of [page, other]) {
+    await expect(tab.locator('[data-sample-form="class"]')).toBeVisible();
+
+    await expect(tab.locator('[data-sample-form="function"]')).toBeHidden();
   }
+  const sample = page.locator('[data-sample-form="class"] pre code');
+
+  await page.locator('figure').filter({ has: sample }).getByRole('button', { name: 'Copy', exact: true }).click();
+
+  await expect(page.locator('[data-copy-status]')).toHaveText('Code copied to clipboard.');
+
+  const code = await sample.textContent();
+
+  await expect(page.locator('html')).toHaveAttribute('data-copied-code', code!.trimEnd());
+
+  await page.goto('./guides/objects/#function-definition');
+
+  await expect(page.locator('[data-sample-form="class"]')).toBeVisible();
+
+  await page.reload();
+
+  await expect(page.getByRole('button', { name: 'Class', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
+  await other.close();
 });
 
-test('keeps the Start group in the directory and sidebar while the home shows the other groups', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+test('searches guide headings and API by keyboard and pointer', async ({ page }) => {
+  await page.goto('./');
+
+  await page.keyboard.press('/');
+
+  const search = page.getByRole('dialog', { name: 'Search documentation' });
+  const input = search.getByRole('combobox');
+
+  await expect(input).toBeFocused();
+
+  await input.fill('example with vite');
+
+  await expect(search.getByRole('option').first()).toContainText('Example with Vite');
+
+  await input.press('Enter');
+
+  await expect(page).toHaveURL(/guides\/first-game\/#example-with-vite$/);
+
+  await page.keyboard.press('Control+k');
+
+  await input.fill('Button');
+
+  await expect(search.getByRole('option').first()).toContainText('Button');
+
+  await input.press('ArrowDown');
+
+  await expect(input).toHaveAttribute('aria-activedescendant', 'search-result-1');
+
+  await input.press('ArrowUp');
+
+  await expect(input).toHaveAttribute('aria-activedescendant', 'search-result-0');
+
+  await search.getByRole('option').first().click();
+
+  await expect(page).toHaveURL(/api\/classes\/Button\/$/);
+
+  const opener = page.getByRole('button', { name: 'Search the docs' });
+
+  await opener.click();
+
+  await input.fill('no-docs-match-1234');
+
+  await expect(search.getByRole('status')).toHaveText('No results found.');
+
+  await input.press('Escape');
+
+  await expect(search).toBeHidden();
+
+  await expect(opener).toBeFocused();
+});
+
+test('loads the index on demand and recovers from a failed request', async ({ page }) => {
+  let requests = 0;
+
+  await page.route('**/search-index.json', (route) => {
+    requests++;
+
+    return requests === 1 ? route.abort() : route.continue();
+  });
 
   await page.goto('./');
 
-  const homeGuides = page.getByRole('region', { name: 'Guides', exact: true });
-  const groups = ['Core ideas', 'Build your game', 'Go further'];
+  expect(requests).toBe(0);
+  const opener = page.getByRole('button', { name: 'Search the docs' });
 
-  await expect(homeGuides.getByRole('heading', { level: 3 })).toHaveText(groups);
+  await opener.click();
 
-  await homeGuides.getByRole('link', { name: 'All guides' }).click();
+  const search = page.getByRole('dialog', { name: 'Search documentation' });
 
-  await expect(page.getByRole('region', { name: 'Browse by topic' }).getByRole('heading', { level: 3 })).toHaveText([
-    'Start',
-    ...groups,
-  ]);
+  await expect(search.getByRole('status')).toContainText('Search could not load');
 
-  await expect(
-    page.getByRole('navigation', { name: 'Documentation' }).getByText('Start', { exact: true }),
-  ).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await opener.click();
+
+  await search.getByRole('combobox').fill('signals');
+
+  await expect(search.getByRole('option').first()).toContainText('Signals');
+
+  expect(requests).toBe(2);
 });
 
-test('follows the reading path and jumps to a guide heading on a phone', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 800 });
+test('opens the phone menu, switches tabs, restores focus and follows the outline', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
 
-  await page.goto('./');
+  await page.goto('./guides/first-game/');
 
-  const start = page.getByRole('region', { name: 'Start here' });
-  const steps = start.getByRole('link');
+  const opener = page.getByRole('button', { name: 'Open the docs menu' });
 
-  await expect(steps).toHaveCount(3);
+  await opener.click();
 
-  await expect(steps.nth(0)).toHaveAccessibleName(/^Installation/);
+  const menu = page.getByRole('dialog', { name: 'Docs menu' });
 
-  await expect(steps.nth(1)).toHaveAccessibleName(/^First game/);
+  await expect(menu.getByRole('button', { name: 'Close menu' })).toBeFocused();
 
-  await expect(steps.nth(2)).toHaveAccessibleName(/^Signals/);
+  const guides = menu.getByRole('tab', { name: 'Guides' });
+  const api = menu.getByRole('tab', { name: 'API reference' });
 
-  await steps.nth(0).click();
+  await expect(guides).toHaveAttribute('aria-selected', 'true');
 
-  const sequence = page.getByRole('navigation', { name: 'Guide sequence' });
+  await guides.focus();
 
-  await sequence.getByRole('link', { name: 'Next First game' }).click();
+  await page.keyboard.press('ArrowRight');
 
-  await expect(page.getByRole('heading', { name: 'First game', level: 1 })).toBeVisible();
+  await expect(api).toBeFocused();
 
-  await expect(page.getByText('Start · 2 of 2')).toBeVisible();
+  await expect(api).toHaveAttribute('aria-selected', 'true');
 
-  await expect(sequence.getByRole('link', { name: 'Previous Installation' })).toBeVisible();
+  await expect(menu.getByRole('link', { name: 'All exports' })).toBeVisible();
 
-  const outline = page.getByRole('navigation', { name: 'On this page' });
+  await page.keyboard.press('Escape');
 
-  await expect(outline).toBeHidden();
+  await expect(menu).toBeHidden();
 
-  await page.locator('.reader-outline-mobile summary').click();
+  await expect(opener).toBeFocused();
 
-  await outline.getByRole('link', { name: 'Example with Vite' }).click();
+  await page.getByText('On this page', { exact: true }).filter({ visible: true }).click();
+
+  await page.getByRole('navigation', { name: 'On this page' }).getByRole('link', { name: 'Example with Vite' }).click();
 
   await expect(page).toHaveURL(/#example-with-vite$/);
 
-  await sequence.getByRole('link', { name: 'Next Signals' }).click();
+  await expect(page.locator('[data-current-heading]')).toHaveText('Example with Vite');
+
+  await page.getByRole('link', { name: 'Next Signals' }).click();
 
   await expect(page.getByRole('heading', { name: 'Signals', level: 1 })).toBeVisible();
+});
 
-  await expect(page.getByText('Core ideas · 1 of 3')).toBeVisible();
+test('fits every layout breakpoint across the page kinds', async ({ page }) => {
+  for (const route of [
+    '',
+    'guides/layout/',
+    'api/',
+    'api/classes/Button/',
+    'api/type-aliases/LayoutItemOptions/',
+    'game/',
+    'beacon/',
+    'shared-world/',
+  ]) {
+    await page.goto(`./${route}`);
+
+    for (const width of [320, 360, 390, 768, 960, 1200, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+
+      const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+
+      expect(scrollWidth, route).toBe(width);
+    }
+  }
+});
+
+test('groups API exports and renders real Layout fields and service aliases', async ({ page }) => {
+  await page.goto('./api/');
+
+  await expect(page.locator('main .area > h2')).toHaveText([
+    'App',
+    'Signals',
+    'Game objects',
+    'Lifecycle',
+    'Scenes',
+    'Input and events',
+    'Layout and UI',
+    'Assets and animation',
+    'Dependency injection',
+    '3D',
+  ]);
+
+  await expect(
+    page.locator('main .area a').filter({ has: page.locator('code', { hasText: /^Viewport$/ }) }),
+  ).toHaveCount(1);
+
+  const common = ['align', 'direction', 'gap', 'justify', 'padding'];
+
+  for (const [name, fields] of [
+    ['LayoutItemOptions', [...common, 'anchor', 'height', 'offset', 'width']],
+    ['LayoutRootOptions', [...common, 'bounds', 'snap']],
+  ] as const) {
+    await page.goto(`./api/type-aliases/${name}/`);
+
+    await expect(page.locator('main .doc-body > h2').first()).toHaveText('Options');
+
+    await expect(page.getByRole('heading', { name: 'Definition', exact: true })).toHaveCount(0);
+
+    await expect(page.getByRole('link', { name: 'read-only signal', exact: true })).toHaveAttribute(
+      'href',
+      /api\/interfaces\/ReadonlySignal\/$/,
+    );
+
+    await expect(page.getByText('All fields are optional.', { exact: false })).toHaveCount(1);
+
+    await expect(page.locator('main .members .flag')).toHaveCount(0);
+
+    for (const field of fields) {
+      const row = page.locator(`#${field}`);
+
+      await expect(row.locator('dt')).toContainText(field);
+
+      await expect(row.locator('.mtype')).toHaveText(/\S/);
+
+      await expect(row.locator('.mtype')).not.toContainText('ReadonlySignal');
+
+      await expect(row.locator('dd')).toHaveText(/\S/);
+    }
+
+    await expect(page.locator('#direction .mtype')).toHaveText(/anchor.*row.*column/);
+  }
+
+  await page.goto('./api/variables/Viewport/');
+
+  await expect(page).toHaveURL(/api\/type-aliases\/Viewport\/$/);
+
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Service');
+
+  await page.goto('./api/3d/classes/View3D/');
+
+  await expect(page.getByText('Experimental.', { exact: true })).toBeVisible();
+});
+
+test('documents parameterized constructors and keeps empty-constructor anchors', async ({ page }) => {
+  await page.goto('./api/classes/Button/#constructor');
+
+  await expect(page.locator('main .doc-body > h2').first()).toHaveText('Inputs');
+
+  await expect(page.getByRole('heading', { name: 'Signature', exact: true })).toHaveCount(0);
+
+  await expect(page.getByRole('heading', { name: 'Remarks', exact: true })).toHaveCount(0);
+
+  await expect(page.locator('#constructor')).toHaveCount(1);
+
+  await expect(page.locator('#constructors')).toHaveCount(1);
+
+  await page.goto('./api/classes/GameObject/');
+
+  await expect(page.getByRole('heading', { name: 'Signature', exact: true })).toBeVisible();
+
+  await expect(page.locator('main .sig')).toContainText('(display: Display)');
+
+  await expect(page.locator('#constructor')).toHaveCount(1);
+});
+
+test('shows defaults once and uses the required input color in both themes', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+
+  await page.goto('./api/classes/Button/');
+
+  const width = page.locator('#width');
+  const required = page.locator('#label .flag');
+
+  await expect(width.locator('.flag')).toHaveText('Default 160');
+
+  await expect(width.locator('dd')).toHaveText('Intrinsic and standalone width in logical units.');
+
+  await expect(page.locator('#pressedfill .flag')).toHaveText('Default 0x152438');
+
+  await expect(page.locator('#pressedfill dd')).toHaveText('Fill while pressed.');
+
+  await expect(page.locator('#disabled .flag')).toHaveText('Default false');
+
+  await expect(page.locator('#disabled dd')).toHaveText('Blocks activation and changes the cursor and fill.');
+
+  await expect(page.locator('#textstyle dd')).toHaveText('Caption style.');
+
+  await expect(required).toHaveText('Required');
+
+  await expect(required).toHaveCSS('color', 'rgb(155, 47, 115)');
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+
+  await expect(required).toHaveCSS('color', 'rgb(240, 163, 217)');
+});
+
+test('links exact inline exports in guide prose with a dotted underline', async ({ page }) => {
+  await page.goto('./guides/layout/');
+
+  const layout = page.locator('main .doc-body').getByRole('link', { name: 'Layout', exact: true });
+
+  await expect(layout).toHaveCount(1);
+
+  await expect(layout).toHaveAttribute('href', /api\/type-aliases\/Layout\/$/);
+
+  await expect(layout).toHaveCSS('text-decoration-style', 'dotted');
+
+  await expect(page.locator('main .doc-body').getByRole('link', { name: 'Button', exact: true })).toHaveAttribute(
+    'href',
+    /api\/classes\/Button\/$/,
+  );
+
+  await expect(page.locator('main .doc-body pre a')).toHaveCount(0);
+});
+
+test('keeps referenced types accessible by URL and out of discovery', async ({ page, request }) => {
+  const index = await request.get('./search-index.json');
+
+  await expect(index).toBeOK();
+
+  const body: unknown = await index.json();
+  const entries = body as { t: string }[];
+  const titles = entries.map(({ t }) => t);
+
+  expect(titles).toContain('Layout');
+  expect(titles).not.toContain('LayoutParent');
+
+  await page.goto('./api/Referenced-types/index/');
+
+  await expect(page.getByRole('link', { name: 'LayoutParent', exact: true })).toHaveCount(0);
+
+  await page.goto('./api/3d/index/');
+
+  await expect(page.getByRole('link', { name: 'Referenced types', exact: true })).toHaveCount(0);
+
+  await page.goto('./api/Referenced-types/type-aliases/LayoutParent/');
+
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('LayoutParent');
+});
+
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false, viewport: { width: 390, height: 800 } });
+
+  test('offers native navigation and both labelled samples', async ({ page }) => {
+    await page.goto('./guides/layout/#class-definition');
+
+    await expect(page.getByRole('button', { name: /Search the docs|Dark theme|Copy|^Class$|^Function$/ })).toHaveCount(
+      0,
+    );
+
+    await expect(page.getByText('Function definition', { exact: true })).toBeVisible();
+
+    await expect(page.getByText('Class definition', { exact: true })).toBeVisible();
+
+    await page.getByText('Browse documentation', { exact: true }).click();
+
+    await expect(page.getByRole('link', { name: 'Overview' })).toBeVisible();
+
+    await page.getByText('On this page', { exact: true }).filter({ visible: true }).click();
+
+    await page
+      .getByRole('navigation', { name: 'On this page' })
+      .getByRole('link', { name: 'Change layout at runtime' })
+      .click();
+
+    await expect(page).toHaveURL(/#change-layout-at-runtime$/);
+
+    for (const [path, message] of [
+      ['game/', 'Enable JavaScript to play Lantern Harbor.'],
+      ['beacon/', 'Enable JavaScript to start the 3D demo.'],
+      ['shared-world/', 'Enable JavaScript to join the shared world.'],
+    ] as const) {
+      await page.goto(`./${path}`);
+
+      const fallback = page.locator('main noscript p');
+
+      await expect(fallback).toHaveText(message);
+
+      await expect(fallback).toBeVisible();
+    }
+  });
 });

@@ -1,0 +1,36 @@
+---
+import type { Member } from '../api-data';
+
+type Props = { members: Member[]; anchors: Map<string, string[]> };
+const { members, anchors } = Astro.props;
+---
+
+<dl class="members">
+  {members.map(({ id, name, type, flag, defaultValue, detail }) => (
+    <div class="member" {id}>
+      {(anchors.get(id) ?? []).map((anchor) => (
+        <span class="anchor-alias" id={anchor}></span>
+      ))}
+
+      <dt>
+        <code class="mname">
+          <a class="anchor" href={`#${id}`}>
+            {name}
+          </a>
+        </code>
+
+        <code class="mtype" set:html={type} />
+
+        {flag && !defaultValue && <span class:list={['flag', { req: flag === 'Required' }]}>{flag}</span>}
+
+        {defaultValue && (
+          <span class="flag">
+            Default <code>{defaultValue}</code>
+          </span>
+        )}
+      </dt>
+
+      {detail && <dd set:html={detail} />}
+    </div>
+  ))}
+</dl>
