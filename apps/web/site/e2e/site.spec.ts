@@ -278,18 +278,26 @@ test('harbor stars twinkle and return to a steady sky with reduced motion', asyn
   const context = await browser.newContext({
     baseURL,
     viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 1, // Keep the canvas resolution fixed during slow frames.
     reducedMotion: 'reduce',
   });
 
   try {
     const page = await context.newPage();
     const harbor = page.locator('[data-scene=harbor]');
-    // Sample the sky above the landscape, with the header and copy out of the capture.
-    const sky = () =>
-      page.screenshot({
-        clip: { x: 0, y: 80, width: 390, height: 45 },
-        style: 'header, .hero .wrap { visibility: hidden }',
+    const cdp = await context.newCDPSession(page);
+
+    // Sample enough stars to see twinkle even when a few stars reach their flat phase together.
+    const sky = async () => {
+      const { data } = await cdp.send('Page.captureScreenshot', {
+        format: 'png',
+        clip: { x: 0, y: 80, width: 390, height: 240, scale: 1 },
+        captureBeyondViewport: false,
+        optimizeForSpeed: true,
       });
+
+      return Buffer.from(data, 'base64');
+    };
     const skyMatches = async (reference: Buffer) => {
       const frame = await sky();
 
@@ -297,6 +305,14 @@ test('harbor stars twinkle and return to a steady sky with reduced motion', asyn
     };
 
     await page.goto('/es/');
+
+    await page.evaluate(async () => {
+      for (const element of document.querySelectorAll<HTMLElement>('header, .hero .wrap')) {
+        element.style.visibility = 'hidden';
+      }
+
+      await document.fonts.ready;
+    });
 
     await expect(harbor).toHaveAttribute('data-running', 'false');
 
@@ -308,9 +324,17 @@ test('harbor stars twinkle and return to a steady sky with reduced motion', asyn
 
     await expect(harbor).toHaveAttribute('data-running', 'true');
 
-    await expect.poll(() => skyMatches(restingSky)).toBe(false);
+    let liveSky = restingSky;
 
-    const liveSky = await sky();
+    await expect
+      .poll(async () => {
+        const frame = await sky();
+
+        liveSky = frame;
+
+        return frame.equals(restingSky);
+      })
+      .toBe(false);
 
     await expect.poll(() => skyMatches(liveSky)).toBe(false);
 

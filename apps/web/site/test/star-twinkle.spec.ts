@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { seededRandom } from '../src/scenes/harbor-art';
-import { createStarTwinkle, starAlpha } from '../src/scenes/star-twinkle';
+import { createStarMotion, createStarTwinkle, starAlpha } from '../src/scenes/star-twinkle';
 
 describe('star twinkle', () => {
   const random = seededRandom(59);
@@ -48,5 +48,25 @@ describe('star twinkle', () => {
 
     expect(Math.max(...changes)).toBeGreaterThan(0.1);
     expect(Math.min(...changes)).toBeLessThan(-0.1);
+  });
+
+  it('returns every star to its resting alpha in one reduced-motion update', () => {
+    const displayStars = stars.map((twinkle) => ({
+      art: { alpha: 1 },
+      restingAlpha: (twinkle.minAlpha + twinkle.maxAlpha) / 2,
+      twinkle,
+    }));
+    const update = createStarMotion(displayStars);
+    const restingAlphas = displayStars.map(({ restingAlpha }) => restingAlpha);
+    const alphas = () => displayStars.map(({ art }) => art.alpha);
+
+    update(0, 0, false);
+    expect(alphas()).toEqual(restingAlphas);
+
+    update(0.05, 0.05, false);
+    expect(alphas()).not.toEqual(restingAlphas);
+
+    update(0.05, 0, true);
+    expect(alphas()).toEqual(restingAlphas);
   });
 });

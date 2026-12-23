@@ -102,7 +102,7 @@ export async function mountScene<Payload>(
     function renderOnce(time: number) {
       const maxFPS = ticker.maxFPS;
 
-      // An explicit redraw must run even when it falls inside the live ticker's frame interval.
+      // Pixi can skip manual updates inside the previous frame's FPS interval, even while stopped.
       ticker.maxFPS = 0;
 
       try {
@@ -113,18 +113,16 @@ export async function mountScene<Payload>(
       }
     }
 
-    function renderRedraw(time: number) {
-      pendingFrame = 0;
-      // A stopped Pixora ticker still supports a single update and render for input or resize.
-      renderOnce(time);
-    }
-
     function redraw() {
       if (!ready || ticker.started || pendingFrame || document.hidden) {
         return;
       }
 
-      pendingFrame = requestAnimationFrame(renderRedraw);
+      pendingFrame = requestAnimationFrame((time) => {
+        pendingFrame = 0;
+        // A stopped Pixora ticker still supports a single update and render for input or resize.
+        renderOnce(time);
+      });
     }
 
     function sync() {
