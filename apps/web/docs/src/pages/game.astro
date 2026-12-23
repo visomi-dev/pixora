@@ -7,15 +7,13 @@ const description = 'Play Lantern Harbor, the Pixora example shooter, with keybo
 ---
 
 <Site title="Lantern Harbor" description={description}>
-  <div class="shell py-9 md:py-12">
+  <div class="shell demo-page">
     <h1 class="page-title">Lantern Harbor</h1>
 
-    <p class="mt-4 max-w-2xl text-lg leading-7 text-muted">
-      Protect the harbor through three waves. Lanterns that cross the tide line cost a life.
-    </p>
+    <p class="demo-intro">Protect the harbor through three waves. Lanterns that cross the tide line cost a life.</p>
 
     <div class="mt-7 grid items-start gap-7 md:grid-cols-[minmax(0,1fr)_16rem] lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-10">
-      <div class="game-stage relative isolate grid min-w-0 place-items-center overflow-hidden rounded-xl border border-line bg-zinc-950">
+      <div class="demo-stage game-stage relative isolate grid min-w-0 place-items-center">
         <img
           class="pointer-events-none absolute inset-0 -z-10 h-full w-full object-cover opacity-55"
           src={harbor}
@@ -64,7 +62,10 @@ const description = 'Play Lantern Harbor, the Pixora example shooter, with keybo
           </div>
         </dl>
 
-        <a class="text-link mt-5 inline-block text-sm" href={`${repository}/tree/main/apps/web/lantern-harbor`}>
+        <a
+          class="text-link mt-3 inline-flex min-h-11 items-center text-sm"
+          href={`${repository}/tree/main/apps/web/lantern-harbor`}
+        >
           Shooter source
         </a>
       </aside>

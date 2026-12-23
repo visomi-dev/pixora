@@ -8,5 +8,8 @@
     "pixi.js": "^8.24.0",
     "pixora": "workspace:*",
     "socket.io-client": "4.8.4"
+  },
+  "devDependencies": {
+    "@fontsource/unbounded": "^5.3.1"
   }
 }

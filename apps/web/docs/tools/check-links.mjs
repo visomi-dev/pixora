@@ -8,6 +8,7 @@ import { docsBase } from './markdown.mjs';
 const output = fileURLToPath(new URL('../../../../dist/apps/web/docs/', import.meta.url));
 const origin = 'https://pixora.visomi.dev';
 const base = docsBase(process.env.DOCS_BASE_PATH);
+const gatewayRoutes = new Set(['/', '/play/']);
 const files = new Set(
   readdirSync(output, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
@@ -20,7 +21,7 @@ let checked = 0;
 function check(href, source) {
   const url = new URL(href.replaceAll('&amp;', '&'), `${origin}${base}${source}`);
 
-  if (url.origin !== origin) {
+  if (url.origin !== origin || (gatewayRoutes.has(url.pathname) && !url.hash)) {
     return;
   }
 

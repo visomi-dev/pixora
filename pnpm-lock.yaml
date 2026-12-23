@@ -417,6 +417,10 @@ importers:
       socket.io-client:
         specifier: 4.8.4
         version: 4.8.4(supports-color@7.2.0)
+    devDependencies:
+      '@fontsource/unbounded':
+        specifier: ^5.3.1
+        version: 5.3.1
 
   apps/web/docs-e2e:
     devDependencies:

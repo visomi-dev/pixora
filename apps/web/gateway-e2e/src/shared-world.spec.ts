@@ -8,6 +8,12 @@ test('players in separate browsers see each other move through the gateway', asy
 
     for (const client of [page, second]) {
       client.on('websocket', (socket) => sockets.push(socket.url()));
+
+      await client.addInitScript(() => {
+        document.addEventListener('securitypolicyviolation', (event) => {
+          document.documentElement.dataset['cspViolation'] = event.violatedDirective;
+        });
+      });
     }
 
     await Promise.all([page.goto('/docs/shared-world/'), second.goto('/docs/shared-world/')]);
@@ -23,6 +29,8 @@ test('players in separate browsers see each other move through the gateway', asy
       await expect(client.locator('[data-player="other"]')).toHaveCount(1);
 
       await expect(client.locator('[data-world] canvas')).toBeVisible();
+
+      await expect(client.locator('html')).not.toHaveAttribute('data-csp-violation');
     }
 
     expect(sockets).toHaveLength(2);
