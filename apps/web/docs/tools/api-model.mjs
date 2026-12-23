@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { Deserializer, FileRegistry, Logger, ReflectionKind as Kind, makeRecursiveVisitor } from 'typedoc';
 
-import { apiAreas, apiRouteAliases, slugify } from './api-areas.mjs';
+import { apiAreas, apiRouteAliases, requireAreaIntroduction, slugify } from './api-areas.mjs';
 import { inputDefault, omitRepeatedDefault } from './input-defaults.mjs';
 import { docsBase } from './markdown.mjs';
 
@@ -77,7 +77,7 @@ for (const entry of declarations.filter(({ isPublic }) => isPublic)) {
 }
 
 const assigned = new Set();
-const areas = Object.entries(apiAreas).map(([name, exports]) => {
+const areas = Object.entries(apiAreas).map(([name, { introduction, exports }]) => {
   const routes = exports.split(' ').map((symbol) => {
     assert.ok(!assigned.has(symbol), `${symbol} is assigned to two API areas`);
     const entries = publicApi.get(symbol);
@@ -91,7 +91,7 @@ const areas = Object.entries(apiAreas).map(([name, exports]) => {
     return entries[0].route;
   });
 
-  return { name, id: slugify(name), routes };
+  return { name, id: slugify(name), introduction: requireAreaIntroduction(name, introduction), routes };
 });
 
 assert.deepEqual(

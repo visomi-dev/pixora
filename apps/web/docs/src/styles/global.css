@@ -677,6 +677,10 @@ a.ref code {
   margin: 0;
   font-size: 19px;
 }
+.doc-body .area > p {
+  color: var(--soft);
+  font-size: 15px;
+}
 .doc-body .area ul {
   display: grid;
   list-style: none;

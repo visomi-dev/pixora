@@ -1,5 +1,7 @@
 import type { Locale } from './i18n';
 
+export const installCommand = 'npm install pixora@next pixi.js@^8.24.0';
+
 export const landing = {
   es: {
     docs: 'Documentación',
@@ -31,8 +33,8 @@ export const landing = {
       'Lee https://pixora.visomi.dev/docs/llms.txt y crea un juego con Pixora: una nave que esquiva faroles de vidrio.',
     copy: 'Copiar',
     copied: 'Copiado',
-    stH: 'Pruébalo hoy desde el código fuente',
-    stP: 'La API de la 1.0 todavía puede cambiar. Necesitas Node 24.15 y pnpm 12.15.',
+    stH: 'Instálalo hoy desde npm',
+    stP: 'Pixora 1.0 está en alfa y su API todavía puede cambiar. Se instala junto con PixiJS 8.',
     faq: [
       [
         '¿Necesito saber PixiJS?',
@@ -80,8 +82,8 @@ export const landing = {
       'Read https://pixora.visomi.dev/docs/llms.txt and build a game with Pixora: a ship that dodges glass lanterns.',
     copy: 'Copy',
     copied: 'Copied',
-    stH: 'Try it today from the source',
-    stP: 'The 1.0 API can still change. You need Node 24.15 and pnpm 12.15.',
+    stH: 'Install it today from npm',
+    stP: 'Pixora 1.0 is in alpha, so its API can still change. It installs alongside PixiJS 8.',
     faq: [
       [
         'Do I need to know PixiJS?',

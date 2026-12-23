@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { requireAreaIntroduction } from './api-areas.mjs';
 import { docsBase, linkGuideApi } from './markdown.mjs';
 
 const output = fileURLToPath(new URL('../../../../dist/apps/web/docs/', import.meta.url));
@@ -82,10 +83,22 @@ for (const file of ['llms.txt', 'llms-full.txt']) {
   }
 }
 
+const searchIndex = JSON.parse(readFileSync(join(output, 'search-index.json'), 'utf8'));
+const guideResults = searchIndex.filter(({ s }) => s === 'Guide');
+
+assert.ok(guideResults.length > 0, 'Search index is missing guide suggestions');
+for (const { t, d, href } of guideResults) {
+  assert.ok(t.trim() && d.trim(), `Missing search title or description for ${href}`);
+  check(href, 'search-index.json');
+}
+
 assert.ok(html.has('game/shooter/index.html'), 'The Lantern Harbor build is missing');
 assert.ok(html.has('404.html'), 'The custom error page is missing');
 assert.deepEqual(errors, []);
 console.log(`Checked ${checked} local URLs across ${html.size} HTML pages and both text indexes.`);
+
+assert.throws(() => requireAreaIntroduction('Example'), /Example is missing an API area introduction/);
+assert.throws(() => requireAreaIntroduction('Example', '  '), /Example is missing an API area introduction/);
 
 const names = new Map([['Layout', '/docs/api/type-aliases/Layout/']]);
 const heading = '<h2>Using <code>Layout</code></h2>';

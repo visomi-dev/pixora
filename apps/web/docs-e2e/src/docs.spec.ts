@@ -177,15 +177,72 @@ test('searches guide headings and API by keyboard and pointer', async ({ page })
 
   await opener.click();
 
-  await input.fill('no-docs-match-1234');
+  const unmatched = '<em>No Match</em>';
 
-  await expect(search.getByRole('status')).toHaveText('No results found.');
+  await input.fill(unmatched);
+
+  await expect(search.getByRole('status')).toHaveText(
+    `Nothing matches “${unmatched}”. Try a class name such as Button, or a topic such as layout.`,
+  );
+
+  await expect(search.getByRole('status').locator('em')).toHaveCount(0);
 
   await input.press('Escape');
 
   await expect(search).toBeHidden();
 
   await expect(opener).toBeFocused();
+});
+
+test('shows guides in navigation order when search is empty or cleared', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  await page.goto('./api/');
+
+  await page.getByRole('button', { name: 'Search the docs' }).click();
+
+  const search = page.getByRole('dialog', { name: 'Search documentation' });
+  const input = search.getByRole('combobox');
+  const options = search.getByRole('listbox').getByRole('option');
+  const navigation = page.locator('#menu-panel-guides a[href*="/guides/"]');
+  const navigationTitles = await navigation.allTextContents();
+  const titles = navigationTitles.map((title) => title.trim());
+
+  await expect(input).toHaveValue('');
+
+  await expect(input).toHaveAttribute('aria-expanded', 'true');
+
+  await expect(options.locator('span')).toHaveText(titles);
+
+  await expect(options.locator('em')).toHaveText(titles.map(() => 'Guide'));
+
+  await expect(options.locator('small')).toHaveText(titles.map(() => /\S/));
+
+  await expect(options.first().locator('small')).toHaveText('Install the Pixora alpha in a web project.');
+
+  await input.fill('Button');
+
+  await expect(options.first()).toContainText('Button');
+
+  await input.fill('');
+
+  await expect(options.locator('span')).toHaveText(titles);
+
+  await expect(search.getByRole('status', { includeHidden: true })).toBeEmpty();
+
+  await input.press('ArrowDown');
+
+  await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true');
+
+  await input.press('Enter');
+
+  await expect(page).toHaveURL(/guides\/first-game\/$/);
+
+  await page.getByRole('button', { name: 'Search the docs' }).click();
+
+  await options.first().click();
+
+  await expect(page).toHaveURL(/guides\/installation\/$/);
 });
 
 test('loads the index on demand and recovers from a failed request', async ({ page }) => {
@@ -304,6 +361,20 @@ test('groups API exports and renders real Layout fields and service aliases', as
     'Dependency injection',
     '3D',
     'Sound',
+  ]);
+
+  await expect(page.locator('main .area > h2 + p')).toHaveText([
+    'Start the game, size its viewport, and pick a renderer.',
+    'Hold state and react when it changes.',
+    'Things on screen, their inputs, and what they own.',
+    'Run code when an object or scene starts, updates, or ends.',
+    'Screens, overlays, and moving between them.',
+    'Keyboard, pointer, touch, motion, and typed messages.',
+    'Place HUDs and menus, and draw simple controls.',
+    'Load textures and fonts, and animate values.',
+    'Share services across the app and each scene.',
+    'Experimental. Import these from pixora/3d.',
+    'Experimental. Play effects and music. Import these from pixora/sound.',
   ]);
 
   await expect(

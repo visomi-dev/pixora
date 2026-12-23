@@ -235,13 +235,15 @@ const directoryPages = directory ? publicPages.filter(({ route }) => route.start
           <a href="https://pixijs.download/v8.24.0/docs/">PixiJS API reference</a> for those exports.
         </p>
 
-        {areas.map(({ name, id, routes }) => (
+        {areas.map(({ name, id, introduction, routes }) => (
           <section class="area" aria-labelledby={id}>
             <h2 class="ah" {id}>
               <a class="anchor" href={`#${id}`}>
                 {name}
               </a>
             </h2>
+
+            <p>{introduction}</p>
 
             <ul>
               {routes.map((route) => {

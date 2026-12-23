@@ -26,7 +26,7 @@ export type ApiPage = {
 
 type ApiData = {
   pages: ApiPage[];
-  areas: { name: string; id: string; routes: string[] }[];
+  areas: { name: string; id: string; introduction: string; routes: string[] }[];
   modules: { name: string; route: string; prefix: string }[];
 };
 
