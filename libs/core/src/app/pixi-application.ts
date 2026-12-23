@@ -2,9 +2,9 @@ import { Application, type ApplicationOptions, type ColorSource } from 'pixi.js'
 
 /** Rendering options exposed by Pixora. */
 export type AppRendererOptions = {
-  /** Clear color behind the scenes and in the letterbox. */
+  /** Clear color behind the scenes and in the letterbox. Defaults to black. */
   background?: ColorSource;
-  /** Enables antialiasing where the renderer supports it. */
+  /** Enables antialiasing where the renderer supports it. Defaults to false. */
   antialias?: boolean;
   /** Selects one renderer. By default Pixora tries WebGPU, then WebGL with WebGL2 preferred. */
   preference?: 'webgpu' | 'webgl';

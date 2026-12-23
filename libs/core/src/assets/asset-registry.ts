@@ -10,22 +10,42 @@ import { type AssetSource, retainAsset } from './shared-assets';
 declare const assetResult: unique symbol;
 
 type Asset<T> = {
+  /** The URL or loader options the registry passes to PixiJS Assets. */
   readonly source: AssetSource;
+  /** Carries the loader result type for manifest inference. */
   readonly [assetResult]?: T;
 };
 
-/** Declares the result type of a PixiJS loader, including loaders registered by extensions. */
+/**
+ * Declares the expected result of a PixiJS loader, including loaders registered by extensions.
+ * The type parameter describes the expected result. PixiJS selects and runs the loader at runtime.
+ * @param source - URL or unresolved asset options accepted by PixiJS Assets.
+ *
+ * @example
+ * ```ts
+ * import { asset, type AssetManifest } from 'pixora';
+ *
+ * const manifest = {
+ *   assets: { dialogue: asset<string>('/dialogue.txt') },
+ *   bundles: { intro: ['dialogue'] },
+ * } satisfies AssetManifest;
+ * ```
+ */
 export function asset<T>(source: AssetSource): Asset<T> {
   return { source };
 }
 
 /** App-local names for assets and bundles. Sources accept PixiJS unresolved asset options. */
 export type AssetManifest = {
+  /** Image sources to load as PixiJS textures. */
   readonly textures?: Readonly<Record<string, AssetSource>>;
+  /** Sources for PixiJS spritesheets, typically atlas JSON files. */
   readonly spritesheets?: Readonly<Record<string, AssetSource>>;
   /** Web fonts. Set data.family and data.weights in the PixiJS asset options when needed. */
   readonly fonts?: Readonly<Record<string, AssetSource>>;
+  /** Other loader results declared with asset(). Keys must be unique across all asset sections. */
   readonly assets?: Readonly<Record<string, Asset<unknown>>>;
+  /** Named groups of declared asset keys. Repeated keys within a bundle are loaded once. */
   readonly bundles?: Readonly<Record<string, readonly string[]>>;
 };
 
@@ -62,13 +82,35 @@ export type AssetRegistry<M extends AssetManifest = AssetManifest> = {
   readonly isLoaded: (key: string) => boolean;
   /** Gets an asset retained by this view. Throws for unknown or unretained keys. */
   readonly get: <K extends Key<M>>(key: K) => Result<M, K>;
-  /** Loads and retains one asset until the scene or app is disposed. */
+  /**
+   * Loads and retains one asset until this view is disposed. An optional signal cancels this request.
+   * Rejects for an unknown key, load failure, or abort. Other views can keep a shared load alive.
+   */
   readonly load: <K extends Key<M>>(key: K, signal?: AbortSignal) => Promise<Result<M, K>>;
-  /** Loads all keys in a bundle. Retains them when the whole bundle succeeds. */
+  /**
+   * Loads bundle keys concurrently and retains them when all succeed. Rejects for an unknown
+   * bundle, load failure, or abort. A failed request releases its pending claims.
+   */
   readonly loadBundle: (bundle: Keys<M, 'bundles'>, signal?: AbortSignal) => Promise<void>;
 };
 
-/** Injects the scene or app registry view. Use inject<AssetRegistry<typeof manifest>>(AssetRegistry) for typed keys. */
+/**
+ * Injects the scene or app registry view. Views share progress and loader resources
+ * but retain keys independently. The shared resource is released after the last view lets it go.
+ *
+ * @example
+ * ```ts
+ * import { AssetRegistry, defineScene, inject, onPrepare } from 'pixora';
+ *
+ * const manifest = { textures: { ship: '/ship.png' } };
+ * const Hangar = defineScene(() => {
+ *   const assets = inject<AssetRegistry<typeof manifest>>(AssetRegistry);
+ *   onPrepare(async (signal) => {
+ *     await assets.load('ship', signal);
+ *   });
+ * });
+ * ```
+ */
 export const AssetRegistry = new InjectionToken<AssetRegistry>('Pixora asset registry');
 
 type Lease = Awaited<ReturnType<typeof retainAsset>>;

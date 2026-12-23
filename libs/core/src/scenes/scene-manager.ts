@@ -31,12 +31,19 @@ type SceneRegistration = {
   providers?: readonly Provider[];
 };
 
-/** Registers scenes and schedules changes to the displayed stack. */
+/**
+ * Registers scenes and advances queued transitions in order at the start of a frame.
+ * The current stack keeps running during offstage preparation. Requests resolve after
+ * commit and reject on construction, preparation, or attachment failure, or app destruction.
+ */
 export type SceneManager<Scenes extends object = Record<string, unknown>> = {
   /** Scene keys in drawing order, from the base scene to the top overlay. */
   readonly stack: ReadonlySignal<readonly SceneKey<Scenes>[]>;
 
-  /** Registers a class or a synchronous factory. Duplicate keys throw. */
+  /**
+   * Registers a class or a synchronous factory that creates one fresh scene per entry.
+   * Throws for a duplicate key or a destroyed app. Registration providers are scoped per entry.
+   */
   register: <Key extends SceneKey<Scenes>, Payload extends NoInfer<Scenes[Key]>>(
     key: Key,
     source: SceneSource<Payload> &
@@ -44,13 +51,13 @@ export type SceneManager<Scenes extends object = Record<string, unknown>> = {
     options?: SceneRegistration,
   ) => void;
 
-  /** Replaces the base scene and closes any overlays from top to bottom. */
+  /** Replaces the base scene and closes overlays from top to bottom. Rejects for an unregistered key. */
   goTo: (...args: ChangeArgs<Scenes, []>) => Promise<void>;
 
-  /** Adds an overlay above an existing base scene. */
+  /** Adds a non-modal overlay by default. Rejects if there is no base scene or the key is unregistered. */
   push: (...args: ChangeArgs<Scenes, [options?: PushOptions]>) => Promise<void>;
 
-  /** Removes the top overlay, if present. */
+  /** Removes the top overlay, if present. An empty stack or a lone base scene is left in place. */
   pop: () => Promise<void>;
 };
 

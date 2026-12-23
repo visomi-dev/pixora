@@ -18,7 +18,10 @@ export function withoutActiveScope<T>(fn: () => T): T {
   }
 }
 
-/** Owns effects, cleanups, and child scopes for a shared lifetime. */
+/**
+ * Owns effects, cleanups, and child scopes for a shared lifetime.
+ * Dispose a standalone scope when its owner no longer needs it.
+ */
 export class Scope {
   private readonly children = new Set<Scope>();
   private readonly cleanups = new Set<{ cleanup: () => void }>();
@@ -26,7 +29,7 @@ export class Scope {
   private parent?: Scope;
   private destroyed = false;
 
-  /** Whether disposal has started. */
+  /** Becomes true before any child or cleanup runs and stays true after disposal. */
   get disposed(): boolean {
     return this.destroyed;
   }

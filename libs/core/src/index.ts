@@ -1,10 +1,59 @@
+/**
+ * Pixora's 2D game framework and PixiJS exports.
+ *
+ * @packageDocumentation
+ * @mergeModuleWith <project>
+ */
 import { version as packageVersion } from '../package.json';
 
-export { batch, computed, signal, untracked, type ReadonlySignal, type Signal } from '@preact/signals-core';
+export {
+  /** Defers reactive notifications until the outer batch finishes. Reads within the batch see pending writes. */
+  batch,
+  /**
+   * Creates a read-only Preact signal that derives its value from the signals read by its callback.
+   * The result is calculated on demand and reused until its dependencies change.
+   *
+   * @example
+   * ```ts
+   * import { computed, signal } from 'pixora';
+   *
+   * const score = signal(10);
+   * const displayScore = computed(() => `Score: ${score.value}`);
+   * console.log(displayScore.value);
+   * ```
+   */
+  computed,
+  /**
+   * Creates a writable Preact signal. A write invalidates tracked readers when the value changes.
+   * Without an initial value the signal starts at undefined.
+   *
+   * @example
+   * ```ts
+   * import { signal } from 'pixora';
+   *
+   * const score = signal(0);
+   * score.value += 10;
+   * ```
+   */
+  signal,
+  /** Runs the callback without tracking its signal reads in the surrounding computation. */
+  untracked,
+  /**
+   * Read value to track the signal or use peek() for an untracked read.
+   * subscribe() calls back immediately and on updates. Register its disposer with the owning scope.
+   */
+  type ReadonlySignal,
+  /**
+   * Assign to value to notify subscribers or read with peek() to avoid tracking.
+   * subscribe() calls back immediately and on updates. Register its disposer with the owning scope.
+   */
+  type Signal,
+} from '@preact/signals-core';
 
 export { effect } from './reactive/effect';
 export { Scope } from './reactive/scope';
 
+/** The version of the installed Pixora package. */
 export const version: string = packageVersion;
 
 export { DestroyRef } from './di/destroy-ref';

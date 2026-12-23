@@ -1,3 +1,5 @@
+import { resolve } from 'node:path';
+
 import { configs as nxConfigs } from '@nx/eslint-plugin';
 import stylistic from '@stylistic/eslint-plugin';
 import * as tsParser from '@typescript-eslint/parser';
@@ -9,12 +11,14 @@ import eslintPluginUnicorn from 'eslint-plugin-unicorn';
 import globals from 'globals';
 
 import maxLogicalNesting from './tools/lint-rules/max-logical-nesting.mjs';
+import requirePublicJsdoc from './tools/lint-rules/require-public-jsdoc.mjs';
 import { scriptFiles, scriptLintConfig } from './tools/lint-rules/script-config.mjs';
 import templateSiblingNewlines from './tools/lint-rules/template-sibling-newlines.mjs';
 
 const workspacePlugin = {
   rules: {
     'max-logical-nesting': maxLogicalNesting,
+    'require-public-jsdoc': requirePublicJsdoc,
     'template-sibling-newlines': templateSiblingNewlines,
   },
 };
@@ -260,6 +264,17 @@ export default [
     },
   },
   ...scriptLintConfig(import.meta.dirname),
+  {
+    basePath: import.meta.dirname,
+    files: ['libs/core/src/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/*.test.ts'],
+    rules: {
+      'workspace/require-public-jsdoc': [
+        'error',
+        ['libs/core/src/index.ts', 'libs/core/src/3d.ts'].map((path) => resolve(import.meta.dirname, path)),
+      ],
+    },
+  },
   {
     basePath: import.meta.dirname,
     files: ['apps/**/*.{astro,js,jsx,cjs,mjs,ts,tsx,cts,mts}'],

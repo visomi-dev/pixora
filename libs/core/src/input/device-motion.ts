@@ -10,7 +10,10 @@ type Rotation = Readonly<DeviceMotionEventRotationRate>;
 /** Whether the browser exposes motion sensors and has granted access. */
 export type MotionPermission = 'unsupported' | 'prompt' | 'granted' | 'denied';
 
-/** Motion and orientation readings from the browser. Missing readings are null. */
+/**
+ * Motion and orientation readings published during the input phase. Readings start at null.
+ * The view owns its sensor listeners and removes them on disposal.
+ */
 export type DeviceMotion = {
   /** Latest linear acceleration in m/s². */
   readonly acceleration: ReadonlySignal<Acceleration | null>;
@@ -26,9 +29,9 @@ export type DeviceMotion = {
   readonly isActive: ReadonlySignal<boolean>;
   /** Current browser permission state. */
   readonly permission: ReadonlySignal<MotionPermission>;
-  /** Requests access. Call directly from a native user gesture on browsers that require one. */
+  /** Requests access and resolves to whether it was granted. Call from a native user gesture where required. */
   readonly requestPermission: () => Promise<boolean>;
-  /** Starts listening if supported and granted. Returns whether listening. */
+  /** Starts listening if supported and granted. Safe to call repeatedly. Returns whether listening. */
   readonly start: () => boolean;
   /** Stops listeners and drops unpublished samples, keeping the latest published readings. */
   readonly stop: () => void;

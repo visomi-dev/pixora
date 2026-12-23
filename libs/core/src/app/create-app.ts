@@ -30,7 +30,7 @@ import {
 export type AppOptions = {
   /** Element whose content area defines the available canvas size. Size this element in CSS. */
   mount: HTMLElement;
-  /** Services shared by this app's scene entries. */
+  /** Providers for the app injector. Individual scenes can override app providers. */
   providers?: readonly Provider[];
   /** Defines the asset keys and bundles available to this app and its scenes. */
   assets?: AssetManifest;
@@ -50,14 +50,37 @@ export type App<Scenes extends object = Record<string, unknown>> = {
   readonly injector: Injector;
   /** The underlying PixiJS Application for renderer and display interop. */
   readonly pixi: Application;
-  /** Stops the ticker and disposes scenes, services, the renderer, and the canvas. Safe to call again. */
+  /**
+   * Stops the ticker and disposes scenes, services, the renderer, and the canvas.
+   * Calls during a frame defer teardown to the end of that frame. Safe to call again.
+   */
   destroy: () => void;
 };
 
 /** Injects the private PixiJS ticker owned by the app. */
 export const AppTicker = new InjectionToken<Ticker>('Pixora app ticker');
 
-/** Initializes the renderer, mounts the canvas, and starts the frame loop. */
+/**
+ * Initializes PixiJS, mounts an owned canvas, and starts the app's ticker.
+ * Each frame applies viewport changes, advances one scene transition, publishes input,
+ * updates active objects, flushes display bindings and layout, then renders.
+ * Call `destroy()` on the returned app to release the canvas and its resources.
+ *
+ * @param options - The mount and optional renderer, viewport, asset, and service configuration.
+ * @throws Rejects if initialization fails, including an invalid mount, fit size, or asset manifest.
+ * If cleanup also fails, rejects with an `AggregateError` containing both failures.
+ *
+ * @example
+ * ```ts
+ * import { createApp, Scene } from 'pixora';
+ *
+ * const app = await createApp<{ title: undefined }>({ mount: document.body });
+ * app.scenes.register('title', Scene);
+ * await app.scenes.goTo('title');
+ * // When leaving the game:
+ * app.destroy();
+ * ```
+ */
 export async function createApp<Scenes extends object = Record<string, unknown>>(
   options: AppOptions,
 ): Promise<App<Scenes>> {

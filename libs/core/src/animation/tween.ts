@@ -3,7 +3,7 @@ import type { Signal } from '@preact/signals-core';
 import { reportFrameError } from '../app/report-frame-error';
 import { getActiveScope, type Scope } from '../reactive/scope';
 
-/** Maps normalized elapsed time to interpolation progress. */
+/** Maps elapsed time from zero to one to finite interpolation progress. Custom easing may overshoot. */
 export type TweenEasing = 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out' | ((t: number) => number);
 
 type TweenValue<T> = T extends number ? T : T & { [Key in keyof T]: number };
@@ -12,8 +12,11 @@ type TweenValue<T> = T extends number ? T : T & { [Key in keyof T]: number };
 export type TweenStep<T> = {
   /** End value. Plain objects must have the same numeric keys as the current signal value. */
   to: TweenValue<T>;
+  /** Time spent interpolating, in milliseconds. Zero publishes the end value when the delay elapses. */
   durationMs: number;
+  /** Time before sampling the start value, in milliseconds. Defaults to zero. */
   delayMs?: number;
+  /** Defaults to linear. The exact end value is published regardless of the easing function. */
   easing?: TweenEasing;
   /** Runs after this step has published its end value. Async callbacks run independently of the sequence. */
   onComplete?: () => void | Promise<void>;
@@ -119,6 +122,25 @@ function completeStep(callback?: () => void | Promise<void>): void {
  * Pass the object's scope from lifecycle methods. Steps sample the current value after each delay.
  * An active tween advances before its owner's onUpdate and pauses when its scene pauses.
  * Starting a tween on the same signal cancels the previous sequence.
+ *
+ * @param target - A signal holding a finite number or a plain object with finite numeric fields.
+ * @param step - One step or an ordered sequence. An empty sequence completes immediately.
+ * @param scope - The owning game object scope. Defaults to the active scope.
+ * @throws If the scope is unsuitable, a time is invalid, or an end value is invalid.
+ * Invalid start values, mismatched shapes, and easing failures cancel during update.
+ *
+ * @example
+ * ```ts
+ * import { defineObject, onInit, signal, tween } from 'pixora';
+ *
+ * const FadeIn = defineObject((host) => {
+ *   const alpha = signal(0);
+ *   onInit(() => {
+ *     tween(alpha, { to: 1, durationMs: 250, easing: 'ease-out' }, host.scope);
+ *   });
+ *   return { alpha };
+ * });
+ * ```
  */
 export function tween<T extends number | object>(
   target: Signal<T>,

@@ -25,6 +25,21 @@ function isOnStage(display: Container, stage: Container): boolean {
  * Uses the app's renderer. Import this entry before creating the app so PixiJS can register its 3D extensions.
  *
  * @experimental
+ * @example
+ * ```ts
+ * import { Scene } from 'pixora';
+ * import { Camera3DObject, View3D } from 'pixora/3d';
+ *
+ * class Diorama extends Scene {
+ *   override onInit() {
+ *     const view = this.add(View3D, { inputs: { width: 320, height: 180 } });
+ *     const camera = view.add(Camera3DObject, {
+ *       inputs: { position: { x: 0, y: 0, z: 5 } },
+ *     });
+ *     view.useCamera(camera);
+ *   }
+ * }
+ * ```
  */
 export class View3D extends PixiObject<PixiView3D> {
   private readonly beforeRender = inject(BeforeRender);
@@ -32,11 +47,12 @@ export class View3D extends PixiObject<PixiView3D> {
 
   private releaseCamera?: () => void;
 
-  /** View width in logical pixels before the display transform. @experimental */
+  /** View width in logical pixels before the display transform. Defaults to 256. */
   readonly width = input(256);
-  /** View height in logical pixels before the display transform. @experimental */
+  /** View height in logical pixels before the display transform. Defaults to 256. */
   readonly height = input(256);
 
+  /** Creates the owned 3D view and binds its render dimensions to the size inputs. */
   constructor() {
     super(new PixiView3D());
 
@@ -46,6 +62,7 @@ export class View3D extends PixiObject<PixiView3D> {
 
   /**
    * Selects a camera already added to this view. Its disposal restores the default if it is still selected.
+   * @throws If the view or camera is disposed, or the camera belongs to another view.
    *
    * @experimental
    */
@@ -67,7 +84,13 @@ export class View3D extends PixiObject<PixiView3D> {
 
   /**
    * Places a 2D object at a world-space point after bindings and layout, before PixiJS renders.
-   * Owns the target's position and visibility while active. Returns a function to stop anchoring.
+   * Both displays must be onstage to project. Hides the target when projection fails.
+   * Disposing either object stops anchoring. The returned function stops it early
+   * and leaves the last position and visibility in place.
+   *
+   * @param target - The 2D object to position in its parent's local space.
+   * @param worldPoint - Reads the current 3D world-space coordinates before render.
+   * @throws If either object is disposed.
    *
    * @experimental
    */
@@ -107,10 +130,12 @@ export class View3D extends PixiObject<PixiView3D> {
     return stop;
   }
 
+  /** Routes game object children to the 3D root inside the 2D view. */
   protected override get childDisplay(): Container3D {
     return this.display.root;
   }
 
+  /** Releases the view and its remaining native children after managed child teardown. */
   protected override destroyDisplay(): void {
     this.display.destroy({ children: true });
   }

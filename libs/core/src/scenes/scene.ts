@@ -10,17 +10,18 @@ export class Scene<Payload = undefined> extends GameObject<Container> {
   /** The payload passed to goTo() or push(), available during construction. */
   readonly payload = inject(ScenePayload) as Payload;
 
+  /** Creates the owned container. The scene manager supplies the construction context and payload. */
   constructor() {
     super(new Container());
   }
 
-  /** Prepares the initialized scene offstage. The signal aborts when the scene is disposed. */
+  /** Prepares the initialized scene offstage. The manager awaits the result and aborts the signal on disposal. */
   onPrepare?(signal: AbortSignal): void | Promise<void>;
 
   /** Runs when the prepared scene enters the stack. */
   onEnter?(): void;
 
-  /** Runs after removal from the update stack and before destruction. */
+  /** Runs after removal from the update stack and before destruction. Preparation has already been aborted. */
   onExit?(): void;
 
   /** Runs when a modal overlay first blocks this scene's updates. */
