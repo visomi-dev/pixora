@@ -12,6 +12,7 @@
 | [0008 · Functional game objects and scenes](0008-functional-api.md)          | Accepted |
 | [0009 · Re-export PixiJS from Pixora](0009-pixi-reexports.md)                | Accepted |
 | [0010 · On-demand rendering](0010-on-demand-rendering.md)                    | Accepted |
+| [0012 · Accessible buttons](0012-accessible-buttons.md)                      | Proposed |
 
 Michael accepted ADRs 0002–0007 on 2026-12-20. Michael accepted ADR 0008 on 2026-12-22.
 

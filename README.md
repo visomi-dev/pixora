@@ -38,6 +38,8 @@ Declare asset keys and bundles in the app manifest and load them through `inject
 
 Inject `Layout` in a scene or game object to anchor and stack HUD or menu elements. Compose them with `Panel`, `Button`, and `Label`. See the [layout guide](apps/web/docs/guides/layout.md).
 
+`Button` supports keyboard and screen reader activation. Tab can move between the game and the surrounding page, including while a game modal is open. See the [input guide](apps/web/docs/guides/input-and-events.md#navigate-buttons).
+
 ## Development
 
 See [Contributing](apps/web/docs/contributing.md) for checkout setup, local packages, and running the examples.

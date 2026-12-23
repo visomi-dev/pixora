@@ -241,9 +241,12 @@ export function createSceneManager<Scenes extends object>(
     runFrameStep(publishStack);
     refreshPauseState();
 
-    if (entry) {
-      runFrameStep(() => runNotification(entry.scene, 'onEnter'));
+    if (!entry) {
+      return;
     }
+
+    runFrameStep(() => runNotification(entry.scene, 'onEnter'));
+    entry.entered = true;
   }
 
   function failTransition(job: Pending<Key>, error: unknown): void {
@@ -342,5 +345,12 @@ export function createSceneManager<Scenes extends object>(
     throwCollectedErrors(errors, 'Pixora scenes failed to close.');
   }
 
-  return { manager, advance, update, destroy };
+  function buttonScenes() {
+    const modal = [...entries].reverse().find((entry) => entry.modal);
+    const candidates = modal ? [modal] : entries;
+
+    return candidates.filter((entry) => entry.entered).map((entry) => entry.scene.display);
+  }
+
+  return { manager, advance, update, destroy, buttonScenes };
 }

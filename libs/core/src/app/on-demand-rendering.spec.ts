@@ -4,6 +4,7 @@ import { mountFixture, nextFrame, pixiCalls, resize } from '../../test/app-fixtu
 import {
   type App,
   type AppOptions,
+  Button,
   ContainerObject,
   createApp,
   defineScene,
@@ -69,6 +70,30 @@ test('draws the initial frame and keeps ticking without rendering an unchanged s
   expect(ticks).toHaveBeenCalledTimes(122);
   expect(app.pixi.ticker.started).toBe(true);
   expect(pixiCalls.render).toHaveBeenCalledTimes(2);
+});
+
+test('updates a button name without redrawing an idle scene', async () => {
+  const accessibleName = signal('Close');
+  const { mount } = mountFixture();
+
+  await start(
+    { mount },
+    defineScene((host) => {
+      onInit(() => {
+        host.add(Button, { inputs: { label: '×', accessibleName, onTap: vi.fn() } });
+      });
+    }),
+  );
+
+  await commit();
+
+  pixiCalls.render.mockClear();
+
+  accessibleName.value = 'Close dialog';
+  nextFrame(app);
+  nextFrame(app);
+
+  expect(pixiCalls.render).not.toHaveBeenCalled();
 });
 
 test('draws successfully applied bindings in the frame that flushes them', async () => {

@@ -33,6 +33,7 @@ vi.mock('pixi.js', async (importOriginal) => {
 
     renderer?: {
       canvas: HTMLCanvasElement;
+      screen: { width: number; height: number };
       resize: (width: number, height: number, resolution: number) => void;
       on: Pixi.Container['on'];
       off: Pixi.Container['off'];
@@ -43,11 +44,17 @@ vi.mock('pixi.js', async (importOriginal) => {
       return this.renderer?.canvas;
     }
 
+    get screen() {
+      return this.renderer?.screen;
+    }
+
     async init(options: Partial<ApplicationOptions>) {
       pixiCalls.init(options);
       this.renderer = {
         canvas: options.canvas as HTMLCanvasElement,
+        screen: { width: options.width!, height: options.height! },
         resize: (width, height, resolution) => {
+          this.renderer!.screen = { width, height };
           pixiCalls.resize(width, height, resolution);
           this.rendererEvents.emit('resize', width, height, resolution);
         },
@@ -117,16 +124,23 @@ export function mountFixture(width = 640, height = 480, devicePixelRatio = 1) {
   const documentTarget = Object.assign(new EventTarget(), {
     hidden: false,
     defaultView: view,
+    activeElement: null,
   });
   const canvases: (EventTarget & { remove: Mock<() => boolean> })[] = [];
   const mounted = new Set<object>();
   const document = Object.assign(documentTarget, {
-    createElement() {
+    createElement(tag: string) {
+      if (tag !== 'canvas') {
+        return new TestElement();
+      }
+
       const canvas = Object.assign(new EventTarget(), {
         hidden: false,
         style: {},
         tabIndex: -1,
         ownerDocument: documentTarget,
+        after: vi.fn<(element: TestElement) => void>(),
+        getBoundingClientRect: () => ({ left: 0, top: 0, width, height }),
         remove: vi.fn(() => mounted.delete(canvas)),
       });
 
@@ -189,6 +203,49 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
+
+class TestElement extends EventTarget {
+  readonly children: TestElement[] = [];
+  readonly style = {};
+
+  hidden = false;
+  nextElementSibling: TestElement | null = null;
+  remove = vi.fn<() => void>();
+  setAttribute = vi.fn<(name: string, value: string) => void>();
+
+  getBoundingClientRect() {
+    return { left: 0, top: 0, width: 640, height: 480 };
+  }
+
+  get firstElementChild() {
+    return this.children[0] ?? null;
+  }
+
+  get offsetWidth() {
+    return this.getBoundingClientRect().width;
+  }
+
+  get offsetHeight() {
+    return this.getBoundingClientRect().height;
+  }
+
+  contains(element: TestElement) {
+    return this.children.includes(element);
+  }
+
+  insertBefore(element: TestElement, next: TestElement | null) {
+    const index = this.children.indexOf(element);
+
+    if (index >= 0) {
+      this.children.splice(index, 1);
+    }
+
+    this.children.splice(next ? this.children.indexOf(next) : this.children.length, 0, element);
+    this.children.forEach((child, position) => {
+      child.nextElementSibling = this.children[position + 1] ?? null;
+    });
+  }
+}
 
 export function stubTextCanvas() {
   vi.stubGlobal('CanvasRenderingContext2D', class TestCanvasContext {});
