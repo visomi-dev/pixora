@@ -4,6 +4,12 @@ description: Connect inputs, bind PixiJS properties, and manage object lifetimes
 order: 4
 ---
 
+## Import PixiJS and Pixora together
+
+Use one import such as `import { Graphics, GameObject, input, Scene, signal } from 'pixora'`. `Graphics` comes from PixiJS. `GameObject`, `input`, `Scene`, and `signal` are part of Pixora's API. Pixora re-exports the PixiJS package entry unchanged. [PixiJS API reference](https://pixijs.download/v8.24.0/docs/)
+
+Install `pixi.js@^8.24.0` alongside Pixora to satisfy its peer dependency. Import subpaths such as `pixi.js/unsafe-eval` directly from PixiJS.
+
 ## Pass values and signals to children
 
 Use `defineObject(setup)` for a container or pass a concrete zero-argument base, such as `defineObject(SpriteObject, setup)`. Setup receives the actual object and runs once per instance. Return a record of the public members and keep private state in closures. Every `input(defaultValue)` or `input.required<T>()` declared in setup needs exactly one returned key. A class declares inputs in public readonly fields. Both forms create children with `add`.

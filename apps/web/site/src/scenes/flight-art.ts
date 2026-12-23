@@ -1,4 +1,4 @@
-import { FillGradient, type Graphics } from 'pixi.js';
+import { FillGradient, type Graphics } from 'pixora';
 
 export const glass = 0x91dafa;
 export const pink = 0xf3a9e0;

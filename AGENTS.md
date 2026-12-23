@@ -30,6 +30,7 @@
 
 - PixiJS renders. Pixora provides the structure for building games with signals and game objects.
 - Expose the public API only through `libs/core/src/index.ts`. Import internal implementation files directly.
+- Import PixiJS names from `pixora` in game and app code. Import PixiJS subpaths from `pixi.js` and keep `pixi.js` installed as a peer.
 - Give every subscription and listener an owning disposable scope that releases it when disposed.
 - Test every public behavior through the public API.
 - Keep the ESM output, declarations, and package exports in agreement.

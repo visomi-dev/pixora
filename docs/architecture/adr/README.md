@@ -10,6 +10,7 @@
 | [0006 · Events, input, and assets carried over](0006-events-input-assets.md) | Accepted |
 | [0007 · Dependency injection](0007-dependency-injection.md)                  | Accepted |
 | [0008 · Functional game objects and scenes](0008-functional-api.md)          | Accepted |
+| [0009 · Re-export PixiJS from Pixora](0009-pixi-reexports.md)                | Accepted |
 
 Michael accepted ADRs 0002–0007 on 2026-12-20. Michael accepted ADR 0008 on 2026-12-22.
 

@@ -25,5 +25,12 @@ const description = group
 ---
 
 <DocsPage {title} {description} section="api" label={group}>
+  {!group && (
+    <p>
+      Pixora also re-exports PixiJS. See the <a href="https://pixijs.download/v8.24.0/docs/">PixiJS API reference</a>{' '}
+      for those exports.
+    </p>
+  )}
+
   <Content />
 </DocsPage>

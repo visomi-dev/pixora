@@ -28,6 +28,7 @@ export const GET: APIRoute = ({ site }) => {
     `${[
       '# Pixora documentation',
       `Pixora 1.0 is in alpha. Its API can still change, and the alpha is not on npm yet. [Run it from the repository](${new URL(sitePath('guides/installation/#set-up-the-repository'), site).href}).`,
+      'Import Pixora and PixiJS names from `pixora`. Install `pixi.js@^8.24.0` as a peer and keep subpath imports on `pixi.js`. [PixiJS API reference](https://pixijs.download/v8.24.0/docs/)',
       ...guideText,
       ...reference,
     ].join('\n\n---\n\n')}\n`,
