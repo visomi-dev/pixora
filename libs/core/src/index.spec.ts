@@ -1,10 +1,14 @@
+import { readFileSync } from 'node:fs';
+
 import * as preact from '@preact/signals-core';
 import { expect, test, vi } from 'vitest';
 
 import { batch, computed, effect, Scope, signal, untracked, version, type ReadonlySignal, type Signal } from './index';
 
 test('exports the current library version', () => {
-  expect(version).toBe('0.7.0');
+  const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+
+  expect(version).toBe(manifest.version);
 });
 
 test('re-exports the native Preact primitives', () => {

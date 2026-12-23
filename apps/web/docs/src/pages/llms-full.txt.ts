@@ -27,7 +27,7 @@ export const GET: APIRoute = ({ site }) => {
   return new Response(
     `${[
       '# Pixora documentation',
-      'These docs cover the unreleased rewrite. The npm release (0.7.0) uses the previous, incompatible API.',
+      `Pixora 1.0 is in alpha. Its API can still change, and the alpha is not on npm yet. [Run it from the repository](${new URL(sitePath('guides/installation/#set-up-the-repository'), site).href}).`,
       ...guideText,
       ...reference,
     ].join('\n\n---\n\n')}\n`,
