@@ -1,24 +1,25 @@
 ---
 title: Installation
-description: Run the Pixora alpha from a local checkout and build the package.
+description: Install the Pixora alpha in a web project.
 order: 1
 ---
 
-Pixora 1.0 is in alpha. Its API can still change, and the alpha is not on npm yet.
+Pixora 1.0 alpha is not on npm yet. The versions currently on npm are older and use a different API, so these guides do not work with them. To use the alpha today, [build a local tarball](../../contributing/#build-a-local-tarball) and install it in your project.
 
-## Set up the repository
+## Requirements
 
-1. Clone the [Pixora repository](https://github.com/visomi-dev/pixora) and open the checkout.
-2. Use Node.js **24.15.0** and pnpm **12.15.0**.
-3. Run `pnpm install --frozen-lockfile` from the repository root.
-4. Run `pnpm nx serve web-lantern-harbor` and open the URL Vite prints. The game imports Pixora through a workspace alias that points to the library's public entry.
-
-## Build the local package
-
-Run `pnpm nx build core` to produce ESM and declarations in `dist/libs/core/`. For a separate project, pack that directory with `pnpm pack` from inside it, then add the resulting local tarball to your project. Pixora requires PixiJS **8.24.0 or a compatible later v8 release**.
-
-Use the [first game guide](../first-game/) to try the API in the checkout.
+- Install PixiJS `^8.24.0` alongside Pixora. That range accepts PixiJS 8.24.0 and compatible later v8 releases.
+- Use ES module imports. Your bundler or module setup must resolve package imports such as `pixora` and `pixi.js`. A static file server on its own does not resolve those imports.
+- TypeScript is optional. Pixora ships JavaScript and TypeScript declarations.
 
 ## Install from npm after publication
 
-Once the alpha is published to npm, run `pnpm add pixora@next pixi.js@^8.24.0`.
+Once the alpha is published, run this command in your web project:
+
+```sh
+npm install pixora@next pixi.js@^8.24.0
+```
+
+You can use any package manager that installs npm packages. Use the same package names and versions with its install command.
+
+Continue with [First game](../first-game/).

@@ -6,19 +6,19 @@ Pixora provides signals, game objects, typed events, device input, scoped assets
 
 Import Pixora and PixiJS names from `pixora` and install `pixi.js` as a peer dependency. [Import example](libs/core/README.md#import-pixijs-and-pixora-together)
 
-See the [documentation site setup](apps/web/docs/) for the guides, API reference, and browser demo.
+See the [Installation guide](https://pixora.visomi.dev/docs/guides/installation/) to use Pixora in your project.
 
 ## Play the example
 
-The [Lantern Harbor example](apps/web/lantern-harbor/) is a playable harbor defense game with three waves. Run `pnpm nx serve web-lantern-harbor` to try it locally, or visit the game at [pixora.visomi.dev/play/](https://pixora.visomi.dev/play/).
+The [Lantern Harbor example](apps/web/lantern-harbor/) is a playable harbor defense game with three waves. [Play it in your browser](https://pixora.visomi.dev/play/).
 
 ## Server-backed games
 
-Run `pnpm dev` and open the [Shared world demo](http://127.0.0.1:3000/docs/shared-world/) in two browser windows. The [Server-backed games guide](apps/web/docs/guides/server-backed-games.md) shows how a Pixora scene renders validated Socket.IO snapshots. The [gateway’s realtime module](apps/web/realtime/) runs rooms in memory and the optional [worker](apps/jobs/worker/) processes room summaries through [Redis](docs/development.md#redis).
+Open the [Shared world demo](https://pixora.visomi.dev/docs/shared-world/) in two browser windows. The [Server-backed games guide](apps/web/docs/guides/server-backed-games.md) shows how a Pixora scene can draw positions from validated snapshots.
 
 ## Experimental 3D
 
-Install the optional `@pixi/3d@^0.2.0` peer to use `pixora/3d`. The entry adds signal-driven 3D objects, glTF loading through the asset registry, and 2D labels anchored to 3D points. See the [3D guide](apps/web/docs/guides/optional-3d.md). Run the [local docs preview](apps/web/docs/) and open `/docs/beacon/` to try Signal Beacon.
+Install the optional `@pixi/3d@^0.2.0` peer to use `pixora/3d`. The entry adds signal-driven 3D objects, glTF loading through the asset registry, and 2D labels anchored to 3D points. See the [3D guide](apps/web/docs/guides/optional-3d.md). Try the [Signal Beacon demo](https://pixora.visomi.dev/docs/beacon/).
 
 ## Events and input
 
@@ -34,7 +34,7 @@ Inject `Layout` in a scene or game object to anchor and stack HUD or menu elemen
 
 ## Development
 
-Requirements are Node.js 24.15.0 and pnpm 12.15.0.
+See [Contributing](apps/web/docs/contributing.md) for checkout setup, local packages, and running the examples.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -48,4 +48,4 @@ The Pixora build uses tsdown to write bundled ESM, TypeScript declarations, and 
 
 ## Releases
 
-Pixora 1.0 is in alpha. Its API can still change, and the alpha is not on npm yet. [Run it from the repository](apps/web/docs/guides/installation.md#set-up-the-repository). See the [changelog](libs/core/CHANGELOG.md) and the [manual release procedure](docs/releasing.md).
+Pixora 1.0 is in alpha. Its API can still change, and the alpha is not on npm yet. The versions currently on npm are older and use a different API, so the alpha guides do not work with them. [Build a local tarball](apps/web/docs/contributing.md#build-a-local-tarball) to try the alpha today. See the [changelog](libs/core/CHANGELOG.md) and the [manual release procedure](docs/releasing.md).

@@ -1,8 +1,8 @@
 # Local development
 
-Install the workspace dependencies with `pnpm install --frozen-lockfile`. Node and pnpm versions are defined in `.node-version` and the root package's `devEngines`.
+Follow [Contributing](../apps/web/docs/contributing.md#set-up-the-repository) to clone the repository and install its dependencies. Node and pnpm versions are defined in `.node-version` and the root package's `devEngines`.
 
-Run `pnpm dev` from the workspace root and open <http://127.0.0.1:3000/>. The gateway redirects `/` to `/en/` and also serves `/es/`, `/docs/`, `/play/`, and Socket.IO at `/socket.io/`. Open [Shared world](http://127.0.0.1:3000/docs/shared-world/) in two browser windows to play through the gateway.
+Run `pnpm dev` from the workspace root and open <http://127.0.0.1:3000/>. The gateway redirects `/` to `/en/` and also serves `/es/`, `/docs/`, `/play/`, and Socket.IO at `/socket.io/`. See [Contributing](../apps/web/docs/contributing.md#run-the-examples) for the local examples.
 
 The proxy shows a loading page while Nx builds the apps and the gateway starts. Edits to the gateway, site, docs, game, realtime, worker, shared libraries, and root build inputs trigger a rebuild and restart. Open pages refresh when `/healthz` reports that the new gateway is ready. Build errors appear in the terminal, and the next source edit retries the build. Press Ctrl+C to stop the proxy, child processes, and its Redis Compose project.
 

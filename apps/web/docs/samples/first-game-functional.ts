@@ -18,11 +18,11 @@ const Play = defineScene((host) => {
   });
 });
 
-const mount = document.createElement('div');
+const mount = document.getElementById('game');
 
-mount.style.width = 'min(100%, 640px)';
-mount.style.height = '360px';
-document.body.append(mount);
+if (!mount) {
+  throw new Error('Missing #game mount element.');
+}
 
 const app = await createApp<{ play: undefined }>({
   mount,

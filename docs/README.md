@@ -5,6 +5,7 @@ These documents describe the VIS-248 rebuild around game object classes, Angular
 - [Product requirements](prd.md)
 - [Architecture](architecture.md)
 - [Architecture decision records](architecture/adr/)
+- [Contributing](../apps/web/docs/contributing.md)
 - [Local development](development.md)
 - [Dependency injection decision](architecture/adr/0007-dependency-injection.md)
 - [Glossary](glossary.md)
