@@ -2,7 +2,13 @@
 
 Pixora is a TypeScript library for building web games with PixiJS 8.24.0 or a compatible later v8 release. The 1.0 alpha API is built around signals and game objects.
 
-Pixora 1.0 is in alpha. Its API can still change, and the alpha is not on npm yet. The versions currently on npm are older and use a different API, so the alpha guides do not work with them. See [Installation](https://pixora.visomi.dev/docs/guides/installation/) and [build a local tarball](https://pixora.visomi.dev/docs/contributing/#build-a-local-tarball) to try it today.
+Pixora 1.0 is in alpha. Its API can still change.
+
+```sh
+npm install pixora@next pixi.js@^8.24.0
+```
+
+See the [Installation guide](https://pixora.visomi.dev/docs/guides/installation/).
 
 ## Import PixiJS and Pixora together
 
