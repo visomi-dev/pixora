@@ -13,3 +13,5 @@ allowBuilds:
 patchedDependencies:
   '@astrojs/node@11.2.1': patches/@astrojs__node@11.2.1.patch
   astro@7.5.2: patches/astro@7.5.2.patch
+minimumReleaseAgeExclude:
+  - '@visomi/stack@0.1.1'
