@@ -262,6 +262,13 @@ export default [
   ...scriptLintConfig(import.meta.dirname),
   {
     basePath: import.meta.dirname,
+    files: ['apps/**/*.{astro,js,jsx,cjs,mjs,ts,tsx,cts,mts}'],
+    rules: {
+      'no-restricted-imports': ['error', { paths: [{ name: 'pixi.js', message: 'Import from pixora.' }] }],
+    },
+  },
+  {
+    basePath: import.meta.dirname,
     files: [
       'libs/core/src/**/*.{js,jsx,cjs,mjs,ts,tsx,cts,mts}',
       'libs/shared/protocol/src/**/*.{js,jsx,cjs,mjs,ts,tsx,cts,mts}',

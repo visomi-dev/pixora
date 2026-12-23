@@ -1,6 +1,6 @@
 import '@pixi/3d';
 import 'pixi.js/unsafe-eval';
-import { uniformParsers } from 'pixi.js';
+import { uniformParsers } from 'pixora';
 
 import { uniformParserFunctions, uniformSingleParserFunctions } from '#pixi-uniforms';
 import { uboParserFunctions, uboSingleFunctionsSTD40 } from '#pixi-ubo';

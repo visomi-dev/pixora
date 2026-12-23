@@ -1,4 +1,4 @@
-import { FillGradient, type Graphics } from 'pixi.js';
+import { FillGradient, type Graphics } from 'pixora';
 
 import { halo } from './flight-art';
 

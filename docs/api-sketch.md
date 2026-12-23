@@ -5,7 +5,6 @@ This example uses the app, scene, signal, input, and event APIs. A second exampl
 The scene supplies starting position and speed inputs. The player owns its horizontal position and health and moves on the ticker while alive. The app applies bound display properties before rendering.
 
 ```ts
-import { Graphics } from 'pixi.js';
 import {
   computed,
   createApp,
@@ -15,6 +14,7 @@ import {
   DestroyRef,
   EventBus,
   GameObject,
+  Graphics,
   inject,
   injectPointer,
   Input,

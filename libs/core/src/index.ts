@@ -48,3 +48,6 @@ export type {
 export { Button, type ButtonState } from './ui/button';
 export { Label } from './ui/label';
 export { Panel } from './ui/panel';
+
+// PixiJS's own exports are re-exported unchanged. Pixora's exports are listed above.
+export * from 'pixi.js';

@@ -11,5 +11,17 @@
   "hidePageTitle": true,
   "useHTMLAnchors": true,
   "disableSources": true,
-  "excludeInternal": true
+  "excludeInternal": true,
+  "exclude": ["**/node_modules/pixi.js/**", "**/node_modules/eventemitter3/**"],
+  "externalSymbolLinkMappings": {
+    "pixi.js": {
+      "Application": "https://pixijs.download/v8.24.0/docs/app.Application.html",
+      "Container": "https://pixijs.download/v8.24.0/docs/scene.Container.html",
+      "Graphics": "https://pixijs.download/v8.24.0/docs/scene.Graphics.html",
+      "Rectangle": "https://pixijs.download/v8.24.0/docs/maths.Rectangle.html",
+      "Sprite": "https://pixijs.download/v8.24.0/docs/scene.Sprite.html",
+      "Text": "https://pixijs.download/v8.24.0/docs/scene.Text.html",
+      "Texture": "https://pixijs.download/v8.24.0/docs/rendering.Texture.html"
+    }
+  }
 }

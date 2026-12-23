@@ -1,5 +1,7 @@
-import { Container, Rectangle, type Graphics } from 'pixi.js';
 import {
+  Container,
+  Rectangle,
+  type Graphics,
   computed,
   type ContainerObject,
   defineObject,
