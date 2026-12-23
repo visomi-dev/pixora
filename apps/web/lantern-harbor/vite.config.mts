@@ -4,14 +4,16 @@ import { defineConfig } from 'vitest/config';
 
 import { resolvePorts } from '../../../tools/development/ports.mjs';
 
+const embedded = process.env['LANTERN_HARBOR_BUILD_EMBEDDED'] === '1';
+
 export default defineConfig({
   root: import.meta.dirname,
   base: process.env['LANTERN_HARBOR_BASE_PATH'] ?? '/play/',
+  input: embedded ? 'index.html' : ['index.html', 'motion-check.html'],
   // Vite stores process locks in cacheDir. Both builds can run in parallel with separate caches and outputs.
-  cacheDir:
-    process.env['LANTERN_HARBOR_BUILD_EMBEDDED'] === '1'
-      ? '../../../node_modules/.vite/apps/web/lantern-harbor-embedded'
-      : '../../../node_modules/.vite/apps/web/lantern-harbor',
+  cacheDir: embedded
+    ? '../../../node_modules/.vite/apps/web/lantern-harbor-embedded'
+    : '../../../node_modules/.vite/apps/web/lantern-harbor',
   plugins: [nxReadySignal()],
   server: { host: '127.0.0.1', port: resolvePorts()['lantern-harbor'], strictPort: true },
   resolve: {

@@ -30,7 +30,8 @@
         {
           "env": "DOCS_BASE_PATH"
         },
-        "{workspaceRoot}/apps/web/docs/tools/markdown.mjs"
+        "{workspaceRoot}/apps/web/docs/tools/markdown.mjs",
+        "{workspaceRoot}/tools/development/playwright-webkit.mjs"
       ]
     }
   }

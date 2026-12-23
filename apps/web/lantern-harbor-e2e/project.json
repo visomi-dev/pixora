@@ -22,11 +22,15 @@
           "env": "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"
         },
         {
+          "env": "PLAYWRIGHT_WEBKIT_EXECUTABLE_PATH"
+        },
+        {
           "dependentTasksOutputFiles": "**/*"
         },
         {
           "env": "LANTERN_HARBOR_BASE_PATH"
-        }
+        },
+        "{workspaceRoot}/tools/development/playwright-webkit.mjs"
       ]
     }
   }

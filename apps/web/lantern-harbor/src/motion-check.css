@@ -1,0 +1,124 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  color: #f2f6fc;
+  background: #0b1422;
+  line-height: 1.4;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 32rem;
+  margin-inline: auto;
+  padding: 1rem;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.7rem;
+}
+
+h2 {
+  margin: 0.9rem 0 0.4rem;
+  font-size: 1.15rem;
+}
+
+p {
+  margin: 0.4rem 0 0.8rem;
+}
+
+dl,
+dd {
+  margin: 0;
+}
+
+dt {
+  color: #b8c9df;
+}
+
+.state,
+.controls {
+  display: grid;
+  gap: 0.5rem;
+  margin-block: 0.75rem;
+}
+
+.state {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.state div,
+.readings {
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.5rem;
+  background: #152438;
+}
+
+.state dd {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.controls {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+button {
+  min-height: 44px;
+  border: 1px solid #7ed9cd;
+  border-radius: 0.5rem;
+  background: #7ed9cd;
+  color: #0b1422;
+  font: inherit;
+  font-weight: 650;
+}
+
+button:disabled {
+  border-color: #5d748b;
+  background: #152438;
+  color: #b8c9df;
+}
+
+button:focus-visible {
+  outline: 2px solid #f2f6fc;
+  outline-offset: 2px;
+}
+
+#tilt {
+  height: 6rem;
+  overflow: hidden;
+  border: 1px solid #51677f;
+  border-radius: 0.5rem;
+  background: #101d2e;
+}
+
+#tilt canvas {
+  display: block;
+}
+
+.readings div + div {
+  margin-top: 0.3rem;
+}
+
+.readings dd {
+  font-family: ui-monospace, monospace;
+  font-size: 0.9rem;
+}
+
+.error {
+  padding: 0.5rem 0.65rem;
+  border-left: 3px solid #ffad9b;
+  color: #ffccc0;
+}
+
+ol {
+  margin: 0;
+  padding-left: 1.4rem;
+}
+
+li + li {
+  margin-top: 0.25rem;
+}
