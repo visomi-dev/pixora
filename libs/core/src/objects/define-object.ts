@@ -47,13 +47,41 @@ export type FunctionalObject<Base extends GameObject, Members extends object> = 
   ? Base & Members
   : GameObject<Base['display']> & Omit<Base, keyof Members> & Members;
 
-/** Defines a game object using a concrete, zero-argument base. */
+/**
+ * Defines a game object using a concrete, zero-argument base. Setup runs after the base
+ * constructor and before inputs connect. Returned members become own fields on the object.
+ *
+ * @param base - A game object class that Pixora can construct without arguments.
+ * @param setup - Synchronous setup returning a plain record. Return each declared input under one key.
+ * @throws On construction if setup is asynchronous, returns an invalid record, collides with a
+ * reserved or existing member, or misnames an input. Built-in Pixi transform inputs can be
+ * replaced by compatible signals. The returned class cannot be subclassed.
+ */
 export function defineObject<Base extends GameObject, Members extends object>(
   base: ObjectType<Base>,
   setup: (host: Base) => Members & SetupRecord<Members> & AllowedMembers<Base, Members>,
 ): ObjectType<FunctionalObject<Base, Members>>;
 
-/** Defines a game object backed by a PixiJS Container. */
+/**
+ * Defines a container-backed object. Setup runs before inputs connect, so read required inputs
+ * from `onInit()` or later. Return a plain record and expose each new input under one key.
+ * @param setup - Synchronous setup receiving the newly constructed container object.
+ * @throws On construction if setup returns an invalid record or uses a conflicting member name,
+ * or if the returned class is subclassed.
+ *
+ * @example
+ * ```ts
+ * import { defineObject, input, onUpdate } from 'pixora';
+ *
+ * const Spinner = defineObject((host) => {
+ *   const speed = input(1);
+ *   onUpdate((dt) => {
+ *     host.display.rotation += speed.value * dt / 1000;
+ *   });
+ *   return { speed };
+ * });
+ * ```
+ */
 export function defineObject<Members extends object>(
   setup: (host: ContainerObject) => Members & SetupRecord<Members> & AllowedMembers<ContainerObject, Members>,
 ): ObjectType<FunctionalObject<ContainerObject, Members>>;

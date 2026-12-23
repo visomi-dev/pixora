@@ -18,16 +18,43 @@ import type { InputOptions, ObjectInputs } from './input-options';
 /** Minimal display tree operations used by a game object. */
 export type GameObjectDisplay = {
   // Pixi display types accept children of their own concrete type.
+  /** Attaches an initialized child owned by the parent game object. */
   // eslint-disable-next-line @typescript-eslint/method-signature-style
   addChild(child: GameObjectDisplay): unknown;
+  /** Detaches a child before Pixora releases its display. */
   // eslint-disable-next-line @typescript-eslint/method-signature-style
   removeChild(child: GameObjectDisplay): unknown;
+  /** Releases the display after its game object's teardown. */
   destroy: () => void;
 };
 
 type ObjectType<T extends GameObject> = new () => T;
 
-/** Owns a display object, its game object children, and a disposable scope. */
+/**
+ * Owns a display object, its game object children, and a disposable scope.
+ * Construct a subclass through a scene or a parent's `add()` so Pixora can track its lifetime.
+ *
+ * @example
+ * ```ts
+ * import { Container, GameObject, Scene } from 'pixora';
+ *
+ * class Marker extends GameObject<Container> {
+ *   constructor() {
+ *     super(new Container());
+ *   }
+ *
+ *   override onUpdate(dt: number) {
+ *     this.display.rotation += dt / 1000;
+ *   }
+ * }
+ *
+ * class Screen extends Scene {
+ *   override onInit() {
+ *     this.add(Marker);
+ *   }
+ * }
+ * ```
+ */
 export abstract class GameObject<Display extends GameObjectDisplay = GameObjectDisplay> {
   readonly #ownedChildren = new Set<GameObject>();
 
@@ -35,12 +62,15 @@ export abstract class GameObject<Display extends GameObjectDisplay = GameObjectD
   #parent?: GameObject;
   #state: 'constructing' | 'initializing' | 'initialized' | 'destroyed' = 'constructing';
 
-  /** The display object owned by this game object. */
+  /** The owned display. Pixora applies signal-bound properties during the frame's display write phase. */
   readonly display: Display;
   /** Owns this object's effects and other cleanup. */
   readonly scope: Scope;
 
-  /** Transfers ownership of the display object to Pixora. */
+  /**
+   * Transfers ownership of the display object to Pixora.
+   * @throws If called outside managed construction or after that construction already has an object.
+   */
   protected constructor(display: Display) {
     const construction = getConstruction();
 
@@ -60,7 +90,14 @@ export abstract class GameObject<Display extends GameObjectDisplay = GameObjectD
     return [...this.#ownedChildren];
   }
 
-  /** Constructs and initializes a child, then appends it to this object. */
+  /**
+   * Constructs and initializes a child, then attaches it to the parent's display tree.
+   * Use from `onInit()` or later. The parent destroys the child when it is destroyed.
+   *
+   * @param type - A concrete, zero-argument game object constructor.
+   * @param options - Input values or source signals. Required inputs must be supplied.
+   * @throws If the parent is unavailable, creation fails, or the display trees are incompatible.
+   */
   add<T extends GameObject, Values extends ObjectInputs<NoInfer<T>> = ObjectInputs<NoInfer<T>>>(
     type: ObjectType<T>,
     ...[options]: InputOptions<NoInfer<T>, Values>
@@ -93,7 +130,11 @@ export abstract class GameObject<Display extends GameObjectDisplay = GameObjectD
     });
   }
 
-  /** Disposes children, runs the destroy hook, disposes the scope, and destroys the display. */
+  /**
+   * Destroys children, runs teardown for an initialized object, disposes the scope,
+   * then detaches and destroys the display. Safe to call again.
+   * @throws Rethrows a cleanup failure or aggregates multiple failures after attempting every step.
+   */
   destroy(): void {
     if (this.#state === 'destroyed') {
       return;
@@ -138,18 +179,18 @@ export abstract class GameObject<Display extends GameObjectDisplay = GameObjectD
   /** Runs after inputs are connected and before the object's declared effects start. */
   onInit?(): void;
 
-  /** Runs on each active frame with the PixiJS ticker delta in milliseconds. */
+  /** Runs after this object's tweens on each active frame. The PixiJS ticker delta is in milliseconds. */
   onUpdate?(dt: number): void;
 
-  /** Runs once after the children are destroyed and before this object's scope is disposed. */
+  /** Runs for an initialized object after child teardown and before this method's scope cleanup. */
   onDestroy?(): void;
 
-  /** The display tree that hosts this object's game object children. */
+  /** The display tree for game object children. Defaults to the owned display. */
   protected get childDisplay(): GameObjectDisplay {
     return this.display;
   }
 
-  /** Releases the owned display and any display-specific resources. */
+  /** Releases the owned display. Override to release resources specific to its display tree. */
   protected destroyDisplay(): void {
     this.display.destroy();
   }
@@ -210,6 +251,7 @@ export function createObject<T extends GameObject>(factory: () => T, injector: I
 
       const queue = injector.get<FrameWriteQueue>(ObjectWriteQueue);
 
+      // Resolve setup members and inputs before binding them. Hooks run before deferred effects.
       connectInputs(object, construction.inputs, values);
       bindDisplayProperties(object, object.display, scope, queue);
 

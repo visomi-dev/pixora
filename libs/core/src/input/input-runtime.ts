@@ -10,7 +10,9 @@ import { createKeyboard, type Keyboard } from './keyboard';
 import { listen } from './listen';
 import { createTouchGestures, type TouchGestures } from './touch-gestures';
 
-/** Lazily provides input for the app or the current scene. */
+/** Lazily provides input for the app or the current scene. Keyboard and gestures publish before
+ * scene updates and reset when a modal blocks their view. Motion remains active until stopped or disposed.
+ */
 export type Input = {
   /** Keyboard state and transitions for the focused canvas. */
   readonly keyboard: Keyboard;
@@ -20,7 +22,23 @@ export type Input = {
   readonly motion: DeviceMotion;
 };
 
-/** Resolves the input view owned by the current scene or app injector. */
+/**
+ * Resolves the input view owned by the current scene or app injector. The owner releases its listeners.
+ *
+ * @example
+ * ```ts
+ * import { defineScene, inject, Input, onUpdate } from 'pixora';
+ *
+ * const Screen = defineScene(() => {
+ *   const left = inject(Input).keyboard.isHeld('ArrowLeft');
+ *   onUpdate(() => {
+ *     if (left.value) {
+ *       console.log('move left');
+ *     }
+ *   });
+ * });
+ * ```
+ */
 export const Input = new InjectionToken<Input>('Pixora input');
 
 type Platform = {
@@ -82,6 +100,7 @@ export function createInputView(runtime: InputRuntime, scope: Scope, initiallyAc
       return;
     }
 
+    // A modal can change input routing between capture and the input phase.
     const captured = generation;
 
     runtime.enqueue(() => {

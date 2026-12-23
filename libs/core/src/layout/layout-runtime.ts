@@ -16,10 +16,31 @@ import { createDisplayMeasurement, watchFonts } from './measure-display';
 
 /** Creates layout roots owned by a scene or game object. */
 export type Layout = {
+  /**
+   * Registers an unregistered, live host whose PixiJS display can accept children.
+   * Throws for invalid hosts or options. Layout runs after display bindings and before rendering.
+   */
   root: (host: GameObject<Container>, options?: LayoutRootOptions) => LayoutRoot;
 };
 
-/** Injects the app's scoped layout service. */
+/**
+ * Injects the app's scoped layout service. Slots position display wrappers so that a game's
+ * own transforms remain available for animation and other local changes.
+ *
+ * @example
+ * ```ts
+ * import { defineScene, inject, Label, Layout, onInit } from 'pixora';
+ *
+ * const Menu = defineScene((host) => {
+ *   const layout = inject(Layout);
+ *   onInit(() => {
+ *     const root = layout.root(host, { direction: 'column', padding: 16 });
+ *     const title = host.add(Label, { inputs: { text: 'Lantern Harbor' } });
+ *     root.add(title, { width: '100%' });
+ *   });
+ * });
+ * ```
+ */
 export const Layout = new InjectionToken<Layout>('Pixora layout');
 
 type Snap = (x: number, y: number) => { x: number; y: number };

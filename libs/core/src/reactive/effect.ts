@@ -32,6 +32,20 @@ export function deferEffects<T>(scope: Scope, fn: () => T): { value: T; startEff
  * from either requires an explicit `scope.run()` call.
  * Creating an effect throws unless a live scope is active. The returned function
  * disposes the effect early.
+ *
+ * @param fn - Reads the signals to track and optionally returns a cleanup.
+ * @throws If called outside a live scope.
+ *
+ * @example
+ * ```ts
+ * import { effect, Scope, signal } from 'pixora';
+ *
+ * const score = signal(0);
+ * const scope = new Scope();
+ * scope.run(() => effect(() => console.log(score.value)));
+ * score.value += 10;
+ * scope.dispose();
+ * ```
  */
 export function effect(fn: () => void | (() => void)): () => void {
   const scope = getActiveScope();

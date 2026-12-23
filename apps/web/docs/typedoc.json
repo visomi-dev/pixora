@@ -1,7 +1,9 @@
 {
-  "entryPoints": ["../../../libs/core/src/index.ts"],
+  "entryPoints": ["../../../libs/core/src/index.ts", "../../../libs/core/src/3d.ts"],
   "tsconfig": "../../../libs/core/tsconfig.lib.json",
-  "plugin": ["typedoc-plugin-markdown"],
+  "plugin": ["typedoc-plugin-markdown", "typedoc-plugin-missing-exports", "./tools/re-export-comments.mjs"],
+  "internalModule": "Referenced types",
+  "treatWarningsAsErrors": true,
   "name": "API reference",
   "readme": "none",
   "out": "./.generated/api",
@@ -12,8 +14,16 @@
   "useHTMLAnchors": true,
   "disableSources": true,
   "excludeInternal": true,
-  "exclude": ["**/node_modules/pixi.js/**", "**/node_modules/eventemitter3/**"],
+  "exclude": [
+    "**/node_modules/pixi.js/**",
+    "**/node_modules/eventemitter3/**",
+    "**/node_modules/@pixi/3d/**",
+    "**/node_modules/typescript/lib/lib.*.d.ts"
+  ],
   "externalSymbolLinkMappings": {
+    "injection-js": {
+      "ProviderToken": "https://unpkg.com/injection-js@2.6.1/provider-token.d.ts"
+    },
     "pixi.js": {
       "Application": "https://pixijs.download/v8.24.0/docs/app.Application.html",
       "Container": "https://pixijs.download/v8.24.0/docs/scene.Container.html",

@@ -5,10 +5,27 @@ import { InjectionToken } from '../di/injector';
 import type { Scope } from '../reactive/scope';
 
 /** Logical width and height in game units. */
-export type ViewportSize = Readonly<{ width: number; height: number }>;
+export type ViewportSize = Readonly<{
+  /** Horizontal extent in logical units. */
+  width: number;
+  /** Vertical extent in logical units. */
+  height: number;
+}>;
 
 /** Chooses fluid sizing or a fixed design size that fits within the mount. */
-export type ViewportOptions = { mode: 'resize' } | { mode: 'fit'; width: number; height: number };
+export type ViewportOptions =
+  | {
+      /** Follow the mount's content size in CSS pixels. */
+      mode: 'resize';
+    }
+  | {
+      /** Center the design rectangle in the mount and clip the scene at its edges. */
+      mode: 'fit';
+      /** Positive, finite design width in logical units. */
+      width: number;
+      /** Positive, finite design height in logical units. */
+      height: number;
+    };
 
 /** Frame-aligned viewport measurements. */
 export type Viewport = {
@@ -20,7 +37,19 @@ export type Viewport = {
   readonly orientation: ReadonlySignal<'landscape' | 'portrait'>;
 };
 
-/** Injects the app's viewport. */
+/**
+ * Injects the app's viewport. Measurements publish at the start of the frame.
+ *
+ * @example
+ * ```ts
+ * import { defineScene, inject, Viewport } from 'pixora';
+ *
+ * const Screen = defineScene(() => {
+ *   const viewport = inject(Viewport);
+ *   console.log(viewport.size.value);
+ * });
+ * ```
+ */
 export const Viewport = new InjectionToken<Viewport>('Pixora viewport');
 
 export function getDesignSize(options?: ViewportOptions): ViewportSize | undefined {
@@ -56,6 +85,7 @@ export function readResolution(mount: HTMLElement): number {
 }
 
 export function rendererSize({ width, height }: ViewportSize, resolution: number) {
+  // Keep at least one backing pixel even when the CSS mount is collapsed.
   return {
     width: Math.max(width, 1 / resolution),
     height: Math.max(height, 1 / resolution),

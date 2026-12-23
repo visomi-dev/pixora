@@ -13,5 +13,15 @@ export type ObjectInputs<T> = RequiredInputs<T> & {
 };
 
 export type InputOptions<T, Values extends ObjectInputs<T>> = keyof RequiredInputs<T> extends never
-  ? [options?: { inputs?: Values & Record<Exclude<keyof Values, keyof ObjectInputs<T>>, never> }]
-  : [options: { inputs: Values & Record<Exclude<keyof Values, keyof ObjectInputs<T>>, never> }];
+  ? [
+      options?: {
+        /** Supplies fixed values or source signals. Omitted inputs use their defaults. */
+        inputs?: Values & Record<Exclude<keyof Values, keyof ObjectInputs<T>>, never>;
+      },
+    ]
+  : [
+      options: {
+        /** Supplies the required inputs and any optional overrides. */
+        inputs: Values & Record<Exclude<keyof Values, keyof ObjectInputs<T>>, never>;
+      },
+    ];

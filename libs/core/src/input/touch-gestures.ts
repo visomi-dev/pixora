@@ -9,18 +9,35 @@ import { listen } from './listen';
 /** A gesture and its position in logical viewport coordinates. */
 export type Gesture = Readonly<PointData> &
   (
-    | { readonly type: 'tap' | 'longPress' }
-    | { readonly type: 'swipeLeft' | 'swipeRight' | 'swipeUp' | 'swipeDown'; readonly velocity: number }
-    | { readonly type: 'pinch' | 'spread'; readonly scale: number }
+    | {
+        /** A short release or a sustained press. */
+        readonly type: 'tap' | 'longPress';
+      }
+    | {
+        /** Dominant direction from press to release. */
+        readonly type: 'swipeLeft' | 'swipeRight' | 'swipeUp' | 'swipeDown';
+        /** Signed speed in logical units per millisecond, using an elapsed time clamped to 1–100 ms. */
+        readonly velocity: number;
+      }
+    | {
+        /** Whether the contacts are closer together or farther apart than at the start. */
+        readonly type: 'pinch' | 'spread';
+        /** Current distance divided by the initial two-contact distance. */
+        readonly scale: number;
+      }
   );
 
-/** Canvas gestures recognized from mouse, touch, or pen pointers. */
+/**
+ * Canvas gestures recognized from mouse, touch, or pen pointers.
+ * Tap releases take less than 200 ms, long presses use a 500 ms threshold,
+ * and swipes travel at least 50 logical units. The view owns the listeners and timers.
+ */
 export type TouchGestures = {
   /** Whether at least one tracked pointer is down. */
   readonly isTouching: ReadonlySignal<boolean>;
   /** Latest gesture in this view, cleared on cancellation or when input is blocked. */
   readonly lastGesture: ReadonlySignal<Gesture | null>;
-  /** Subscribes to completed single-pointer gestures and live pinch or spread steps. */
+  /** Subscribes using the explicit or active scope. Returns a function to remove the subscription early. */
   readonly onGesture: (handler: (gesture: Gesture) => void, scope?: Scope) => () => void;
 };
 
@@ -135,6 +152,7 @@ export function createTouchGestures({
       return;
     }
 
+    // Measure against the original pair, but throttle against the last published scale.
     const scale = currentDistance / initialDistance;
 
     if (!(Math.abs(scale - previousScale) > 0.1)) {

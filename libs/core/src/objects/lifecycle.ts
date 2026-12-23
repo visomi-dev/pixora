@@ -31,42 +31,71 @@ function register<Key extends HookName>(name: Key, callback: NonNullable<Hooks[K
   callbacks.push(callback);
 }
 
-/** Registers work after inputs connect and before declared effects start. */
+/**
+ * Registers synchronous work after inputs connect and before declared effects start.
+ * Register during construction after `super()` or in functional setup. Callbacks run in
+ * registration order after the class method. The same registration context applies to the other hooks.
+ * @throws If registration is outside construction or the callback returns a promise.
+ */
 export function onInit<Result>(callback: SyncHook<[], Result>): void {
   register('onInit', callback);
 }
 
-/** Registers work on each active frame, after the object's tweens advance. */
+/**
+ * Registers synchronous work after the object's tweens and class update method on active frames.
+ * @param callback - Receives the PixiJS ticker delta in milliseconds.
+ * @throws If registered outside construction, or on dispatch if the callback returns a promise.
+ */
 export function onUpdate<Result>(callback: SyncHook<[dt: number], Result>): void {
   register('onUpdate', callback);
 }
 
-/** Registers teardown for an initialized object, after its children are destroyed. */
+/**
+ * Registers synchronous teardown after an initialized object's children are destroyed.
+ * Callbacks run in reverse registration order, before the class method and scope disposal.
+ * @throws If registered outside construction, or on teardown if the callback returns a promise.
+ */
 export function onDestroy<Result>(callback: SyncHook<[], Result>): void {
   register('onDestroy', callback);
 }
 
-/** Registers offstage scene preparation with the transition's abort signal. */
+/**
+ * Registers offstage scene preparation after the class method. Callbacks run in registration
+ * order, awaiting each promise before the next. Disposal aborts the signal.
+ * @throws If registered outside scene construction.
+ */
 export function onPrepare(callback: Prepare): void {
   register('onPrepare', callback, true);
 }
 
-/** Registers work when a scene enters the stack. */
+/**
+ * Registers synchronous work after the scene enters and the stack has been published.
+ * @throws If registered outside scene construction, or on dispatch if the callback returns a promise.
+ */
 export function onEnter<Result>(callback: SyncHook<[], Result>): void {
   register('onEnter', callback, true);
 }
 
-/** Registers work after an entered scene leaves the stack. */
+/**
+ * Registers synchronous work after an entered scene leaves and before it is destroyed.
+ * @throws If registered outside scene construction, or on dispatch if the callback returns a promise.
+ */
 export function onExit<Result>(callback: SyncHook<[], Result>): void {
   register('onExit', callback, true);
 }
 
-/** Registers work when a modal first blocks a scene's updates. */
+/**
+ * Registers synchronous work when a modal first blocks the scene's updates.
+ * @throws If registered outside scene construction, or on dispatch if the callback returns a promise.
+ */
 export function onPause<Result>(callback: SyncHook<[], Result>): void {
   register('onPause', callback, true);
 }
 
-/** Registers work when a scene can update again. */
+/**
+ * Registers synchronous work when the scene can update again after a modal is removed.
+ * @throws If registered outside scene construction, or on dispatch if the callback returns a promise.
+ */
 export function onResume<Result>(callback: SyncHook<[], Result>): void {
   register('onResume', callback, true);
 }

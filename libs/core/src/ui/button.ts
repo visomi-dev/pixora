@@ -8,6 +8,7 @@ import { effect } from '../reactive/effect';
 
 import { Panel } from './panel';
 
+/** Visual state with disabled taking precedence over pressed, then hovered, then idle. */
 export type ButtonState = 'idle' | 'hovered' | 'pressed' | 'disabled';
 
 /** A pointer button with a centered caption and reactive visual states. */
@@ -19,14 +20,23 @@ export class Button extends Panel {
 
   private released = false;
 
+  /** Intrinsic and standalone width in logical units. Defaults to 160. */
   override readonly width = input(160);
+  /** Intrinsic and standalone height in logical units. Defaults to 44. */
   override readonly height = input(44);
+  /** Required caption displayed at the center of the button. */
   readonly label = input.required<string>();
+  /** Caption style. Defaults to white text at 16 logical pixels. */
   readonly textStyle = input<TextStyle | TextStyleOptions>({ fill: 0xffffff, fontSize: 16 });
+  /** Required activation callback. Runs after a qualifying tap that began and ended enabled. */
   readonly onTap = input.required<() => void>();
+  /** Blocks activation and changes the cursor and fill. Defaults to false. */
   readonly disabled = input(false);
+  /** Fill while hovered. Defaults to 0x324d69. */
   readonly hoverFill = input<FillInput>(0x324d69);
+  /** Fill while pressed. Defaults to 0x152438. */
   readonly pressedFill = input<FillInput>(0x152438);
+  /** Fill while disabled. Defaults to 0x4d535c. */
   readonly disabledFill = input<FillInput>(0x4d535c);
   /** Visual state derived from scoped pointer input. */
   readonly state = computed<ButtonState>(() => {
@@ -41,6 +51,7 @@ export class Button extends Panel {
     return this.pointer.hovered.value ? 'hovered' : 'idle';
   });
 
+  /** Creates the owned caption and gives the whole allocated box one hit area. */
   constructor() {
     super();
     this.display.hitArea = this.hit;
@@ -49,6 +60,7 @@ export class Button extends Panel {
     bindTextResolution(this.caption);
   }
 
+  /** Connects scoped drag and tap subscriptions after required inputs are available. */
   override onInit(): void {
     this.pointer.onDrag(({ phase, pointerId }) => {
       if (phase === 'start' && !this.disabled.value) {
@@ -66,6 +78,7 @@ export class Button extends Panel {
     });
   }
 
+  /** Uses the fill for the current interaction state, falling back to the panel fill when idle. */
   protected override get backgroundFill(): FillInput {
     switch (this.state.value) {
       case 'disabled':

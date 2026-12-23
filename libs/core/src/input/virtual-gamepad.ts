@@ -12,7 +12,16 @@ import { injectPointer, type PointerDrag } from './inject-pointer';
 export type GamepadButton = 'fire' | 'jump' | 'action1' | 'action2';
 
 /** Normalized axes, direction angle in radians, and distance from center between zero and one. */
-export type JoystickDirection = Readonly<{ x: number; y: number; angle: number; magnitude: number }>;
+export type JoystickDirection = Readonly<{
+  /** Horizontal axis, positive to the right. Zero inside the dead zone. */
+  x: number;
+  /** Vertical axis, positive down. Zero inside the dead zone. */
+  y: number;
+  /** Angle from the positive x-axis in radians. Zero inside the dead zone. */
+  angle: number;
+  /** Distance in joystick travel units clamped to one, including travel inside the dead zone. */
+  magnitude: number;
+}>;
 
 const neutral: JoystickDirection = Object.freeze({ x: 0, y: 0, angle: 0, magnitude: 0 });
 const buttons = ['fire', 'jump', 'action1', 'action2'] as const;
@@ -135,14 +144,29 @@ class PadButton extends GameObject<Graphics> {
   });
 }
 
-/** A touch-friendly joystick and four buttons. Add to a scene and position through its x and y inputs. */
+/**
+ * A touch-friendly joystick and four buttons. Add it to a scene and position it through its x and y inputs.
+ * Its child objects own the pointer listeners and reset when the scene loses input.
+ *
+ * @example
+ * ```ts
+ * import { Scene, VirtualGamepad } from 'pixora';
+ *
+ * class Screen extends Scene {
+ *   override onInit() {
+ *     const pad = this.add(VirtualGamepad, { inputs: { x: 12, y: 12 } });
+ *     console.log(pad.direction.value);
+ *   }
+ * }
+ * ```
+ */
 export class VirtualGamepad extends ContainerObject {
   private readonly stick = signal<Stick | undefined>(undefined);
   private readonly controls = signal<readonly PadButton[]>([]);
 
-  /** Diameter of the joystick base in logical units. */
+  /** Diameter of the joystick base in local units. Defaults to 80. */
   readonly joystickSize = input(80);
-  /** Diameter of each button in logical units. */
+  /** Diameter of each button in local units. Defaults to 50. */
   readonly buttonSize = input(50);
   /** Current joystick axes, angle, and magnitude. */
   readonly direction = computed(() => this.stick.value?.direction.value ?? neutral);
@@ -151,6 +175,7 @@ export class VirtualGamepad extends ContainerObject {
     () => new Set(buttons.filter((_, index) => this.controls.value[index]?.pointer.pressed.value)),
   );
 
+  /** Creates the joystick and buttons, with positions bound to the current size inputs. */
   override onInit(): void {
     this.stick.value = this.add(Stick, {
       inputs: {

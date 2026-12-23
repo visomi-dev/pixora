@@ -18,19 +18,19 @@ export type PointerSample = Readonly<PointData> & {
 
 /** A captured pointer interaction from press through release or cancellation. */
 export type PointerDrag = PointerSample & {
-  /** Starts on press. Move and release can occur outside the object. */
+  /** Starts on press. Move and release can occur outside the object. Whole-view resets clear silently. */
   readonly phase: 'start' | 'move' | 'end' | 'cancel';
 };
 
-/** Scoped interaction with the current object's display. */
+/** Scoped interaction with the current object's display, published before scene updates. */
 export type PointerInteraction = {
   /** Whether a mouse or pen is over the object. */
   readonly hovered: ReadonlySignal<boolean>;
   /** Whether any pointer that pressed the object is still down. */
   readonly pressed: ReadonlySignal<boolean>;
-  /** Subscribes to presses released over the object without moving more than four logical viewport units. */
+  /** Subscribes to releases over the object that stay within four logical viewport units of the press. */
   readonly onTap: (handler: (sample: PointerSample) => void, scope?: Scope) => () => void;
-  /** Subscribes to the captured pointer lifecycle, including presses that become taps. */
+  /** Subscribes to primary-button drags. A drag's end event precedes any tap from that press. */
   readonly onDrag: (handler: (sample: PointerDrag) => void, scope?: Scope) => () => void;
 };
 
@@ -58,6 +58,22 @@ function distance(a: Readonly<PointData>, b: Readonly<PointData>): number {
  * Declares pointer interaction in an object's constructor or field.
  * Uses the display's Pixi-compatible events, hit area, cursor, and local transform.
  * The object owns the listeners and any subscriptions without an explicit or active scope.
+ * Pixora restores the previous event mode on disposal.
+ *
+ * @throws If called outside object construction or if the display or scene input view is unavailable.
+ *
+ * @example
+ * ```ts
+ * import { defineObject, GraphicsObject, injectPointer, onInit } from 'pixora';
+ *
+ * const Tile = defineObject(GraphicsObject, () => {
+ *   const pointer = injectPointer();
+ *   onInit(() => {
+ *     pointer.onTap(({ x, y }) => console.log(x, y));
+ *   });
+ *   return { pointer };
+ * });
+ * ```
  */
 export function injectPointer(): PointerInteraction {
   const { object, scope } = getConstruction();

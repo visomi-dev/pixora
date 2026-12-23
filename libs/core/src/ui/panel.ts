@@ -12,17 +12,22 @@ export class Panel extends ContainerObject {
   private readonly allocated = signal<Pick<LayoutRect, 'width' | 'height'> | undefined>(undefined);
   private readonly background = this.display.addChild(new Graphics());
 
-  /** Intrinsic and standalone box width in logical units. */
+  /** Intrinsic and standalone box width in logical units. Defaults to zero. */
   readonly width = input(0);
-  /** Intrinsic and standalone box height in logical units. */
+  /** Intrinsic and standalone box height in logical units. Defaults to zero. */
   readonly height = input(0);
+  /** Corner radius in local units. Defaults to 8. */
   readonly radius = input(8);
+  /** Background fill when drawn. Defaults to 0x203044. */
   readonly fill = input<FillInput>(0x203044);
+  /** Optional outline. The default leaves the outline off. */
   readonly stroke = input<StrokeInput | undefined>(undefined);
+  /** Default inset for registered layout children in local units. Defaults to zero. */
   readonly padding = input<LayoutPadding>(0);
-  /** Current box size in logical units. */
+  /** Current size in logical units, using the last layout allocation when one is available. */
   readonly boxSize = computed(() => this.allocated.value ?? this.intrinsicSize());
 
+  /** Creates the owned background and makes its sizing available to layout. */
   constructor() {
     super();
     this.background.eventMode = 'none';
@@ -40,6 +45,7 @@ export class Panel extends ContainerObject {
     this.scope.onDestroy(() => this.background.destroy());
   }
 
+  /** Override to choose a fill from subclass state. The default uses the fill input. */
   protected get backgroundFill(): FillInput {
     return this.fill.value;
   }

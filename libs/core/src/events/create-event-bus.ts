@@ -9,11 +9,14 @@ type Handler<T> = (payload: T) => void;
 export type EventBus<Events extends object = Record<string, unknown>> = {
   /** Removes all current subscriptions. */
   clear: () => void;
-  /** Sends a message to current subscribers. Reports handler errors and continues dispatch. */
+  /** Sends a message synchronously. Skips subscribers removed during emission and reports handler errors. */
   emit: <Key extends keyof Events>(event: Key, payload: Events[Key]) => void;
-  /** Subscribes until unsubscribed or until the explicit or active scope is disposed. */
+  /**
+   * Subscribes until the returned function is called, the explicit or active scope is
+   * disposed, or the bus closes. Call the returned function yourself when there is no owner.
+   */
   on: <Key extends keyof Events>(event: Key, handler: Handler<Events[Key]>, scope?: Owner) => Unsubscribe;
-  /** Subscribes to the next message and unsubscribes before invoking the handler. */
+  /** Uses the same ownership as on(). Unsubscribes before invoking the handler, including for recursive emits. */
   once: <Key extends keyof Events>(event: Key, handler: Handler<Events[Key]>, scope?: Owner) => Unsubscribe;
 };
 
@@ -26,7 +29,21 @@ type Subscription = {
   unregister?: Unsubscribe;
 };
 
-/** Creates an independent bus. An owner, when given, clears and closes the bus on disposal. */
+/**
+ * Creates an independent bus. Disposing its owner clears subscriptions and closes the bus.
+ * @param owner - Cleanup owner. Defaults to the active scope, if any.
+ *
+ * @example
+ * ```ts
+ * import { createEventBus, Scope } from 'pixora';
+ *
+ * const scope = new Scope();
+ * const events = createEventBus<{ scored: number }>(scope);
+ * events.once('scored', (points) => console.log(points));
+ * events.emit('scored', 10);
+ * scope.dispose();
+ * ```
+ */
 export function createEventBus<Events extends object>(owner: Owner | undefined = getActiveScope()): EventBus<Events> {
   const handlers = new Map<keyof Events, Set<Subscription>>();
   let closed = false;

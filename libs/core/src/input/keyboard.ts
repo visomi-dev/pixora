@@ -7,13 +7,13 @@ import { listen } from './listen';
 
 type KeyEvents = { down: string; up: string };
 
-/** Frame-published keyboard state and transitions keyed by KeyboardEvent.code. */
+/** Frame-published keyboard state keyed by KeyboardEvent.code. Subscriptions use the explicit or active scope. */
 export type Keyboard = {
   /** Returns the same read-only signal for each code. Updates see the final held state of the frame. */
   readonly isHeld: (code: string) => ReadonlySignal<boolean>;
-  /** Subscribes to a key becoming held. */
+  /** Subscribes to a key becoming held, excluding repeats. Returns an unsubscribe function. */
   readonly onDown: (handler: (code: string) => void, scope?: Scope) => () => void;
-  /** Subscribes to a key being released. Resets clear held state silently. */
+  /** Subscribes to a key being released. Resets clear held state without emitting a release. */
   readonly onUp: (handler: (code: string) => void, scope?: Scope) => () => void;
 };
 

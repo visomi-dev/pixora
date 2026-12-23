@@ -7,6 +7,7 @@ const inputMarker = Symbol('Pixora input');
 
 /** A read-only Preact signal declared as a game object input. */
 export type InputSignal<T, Required extends boolean = false> = ReadonlySignal<T> & {
+  /** Carries whether add() requires this field in its inputs. */
   readonly [inputMarker]: Required;
 };
 
@@ -59,7 +60,25 @@ function requiredInput<T>(): InputSignal<T, true> {
 /**
  * Declares a read-only input in a game object constructor or field.
  * The default is used when the creator omits the input.
- * Call `input.required<T>()` to require a value or a source signal.
+ * Call `input.required<T>()` to require a value or a source signal. Reading a
+ * required input before connection throws. Both forms throw outside construction.
+ * A connected input follows its source until the object is disposed.
+ *
+ * @example
+ * ```ts
+ * import { defineObject, input, Scene } from 'pixora';
+ *
+ * const Actor = defineObject(() => ({
+ *   name: input.required<string>(),
+ *   speed: input(2),
+ * }));
+ *
+ * class Screen extends Scene {
+ *   override onInit() {
+ *     this.add(Actor, { inputs: { name: 'Scout' } });
+ *   }
+ * }
+ * ```
  */
 export const input = Object.assign(optionalInput, { required: requiredInput });
 

@@ -19,6 +19,7 @@ export function runObjectUpdates(roots: readonly GameObject[], dt: number, isClo
 
   const errors: unknown[] = [];
 
+  // Snapshot before any update can add children or start tweens for the next frame.
   for (const root of roots) {
     collectUpdates(root, objects);
   }
