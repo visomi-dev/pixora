@@ -4,7 +4,7 @@ description: Install the Pixora alpha in a web project.
 order: 1
 ---
 
-Pixora 1.0 alpha is not on npm yet. The versions currently on npm are older and use a different API, so these guides do not work with them. To use the alpha today, [build a local tarball](../../contributing/#build-a-local-tarball) and install it in your project.
+Pixora 1.0 is in alpha. Its API can still change.
 
 ## Requirements
 
@@ -12,9 +12,9 @@ Pixora 1.0 alpha is not on npm yet. The versions currently on npm are older and 
 - Use ES module imports. Your bundler or module setup must resolve package imports such as `pixora` and `pixi.js`. A static file server on its own does not resolve those imports.
 - TypeScript is optional. Pixora ships JavaScript and TypeScript declarations.
 
-## Install from npm after publication
+## Install from npm
 
-Once the alpha is published, run this command in your web project:
+The current release on npm is `1.0.0-alpha.0`.
 
 ```sh
 npm install pixora@next pixi.js@^8.24.0

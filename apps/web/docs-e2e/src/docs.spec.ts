@@ -1,19 +1,30 @@
 import { expect, test } from '@playwright/test';
 
 test('serves the guides, contributor setup, API reference, and text indexes', async ({ page, request }) => {
+  const alphaNotice = 'Pixora 1.0 is in alpha. Its API can still change.';
+  const installCommand = 'npm install pixora@next pixi.js@^8.24.0';
+
   await page.goto('./');
 
   await expect(page.getByRole('heading', { name: 'Build games with Pixora' })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Get started' }).click();
+  const notice = page.locator('.alpha-notice');
+
+  await expect(notice).toContainText(alphaNotice);
+
+  await notice.getByRole('link', { name: 'Install from npm' }).click();
 
   await expect(page.getByRole('heading', { name: 'Installation', level: 1 })).toBeVisible();
 
-  await expect(page.getByText('Pixora 1.0 alpha is not on npm yet.', { exact: false })).toBeVisible();
+  await expect(page.getByText(alphaNotice, { exact: true })).toBeVisible();
 
-  await expect(page.getByText('npm install pixora@next pixi.js@^8.24.0', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Install from npm', level: 2, exact: true })).toBeVisible();
 
-  await page.getByRole('link', { name: 'build a local tarball' }).click();
+  await expect(page.getByText(/^The current release on npm is \d+\.\d+\.\d+-alpha\.\d+\.$/)).toBeVisible();
+
+  await expect(page.getByText(installCommand, { exact: true })).toBeVisible();
+
+  await page.getByRole('navigation', { name: 'Footer' }).getByRole('link', { name: 'Contributing' }).click();
 
   await expect(page.getByRole('heading', { name: 'Contributing', level: 1 })).toBeVisible();
 
@@ -42,7 +53,7 @@ test('serves the guides, contributor setup, API reference, and text indexes', as
   expect(text).toContain('# Pixora');
   expect(text).toContain('[Installation]');
   expect(text).toContain('[API reference]');
-  expect(text).toContain('/contributing/#build-a-local-tarball');
+  expect(text).toContain(`${alphaNotice} Install with \`${installCommand}\`.`);
 
   const fullIndex = await request.get('./llms-full.txt');
 
@@ -50,7 +61,7 @@ test('serves the guides, contributor setup, API reference, and text indexes', as
 
   const fullText = await fullIndex.text();
 
-  expect(fullText).toContain('/contributing/#build-a-local-tarball');
+  expect(fullText).toContain(`${alphaNotice} Install with \`${installCommand}\`.`);
 });
 
 test('fills the home hero with the harbor at phone, tablet, and desktop widths', async ({ page }) => {

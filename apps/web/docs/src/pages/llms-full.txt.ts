@@ -27,7 +27,7 @@ export const GET: APIRoute = ({ site }) => {
   return new Response(
     `${[
       '# Pixora documentation',
-      `Pixora 1.0 is in alpha. Its API can still change, and the alpha is not on npm yet. The versions currently on npm are older and use a different API, so these guides do not work with them. [Build a local tarball](${new URL(sitePath('contributing/#build-a-local-tarball'), site).href}).`,
+      'Pixora 1.0 is in alpha. Its API can still change. Install with `npm install pixora@next pixi.js@^8.24.0`.',
       'Import Pixora and PixiJS names from `pixora`. Install `pixi.js@^8.24.0` as a peer and keep subpath imports on `pixi.js`. [PixiJS API reference](https://pixijs.download/v8.24.0/docs/)',
       ...guideText,
       ...reference,
