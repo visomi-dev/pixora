@@ -78,7 +78,14 @@ export type { DeviceMotion, MotionPermission } from './input/device-motion';
 export type { Keyboard } from './input/keyboard';
 export type { Gesture, TouchGestures } from './input/touch-gestures';
 export { injectPointer, type PointerDrag, type PointerInteraction, type PointerSample } from './input/inject-pointer';
-export { VirtualGamepad, type GamepadButton, type JoystickDirection } from './input/virtual-gamepad';
+export {
+  VirtualButton,
+  VirtualGamepad,
+  VirtualJoystick,
+  type GamepadButton,
+  type GamepadButtonConfig,
+  type JoystickDirection,
+} from './input/virtual-gamepad';
 
 export { tween, type Tween, type TweenEasing, type TweenStep } from './animation/tween';
 export { asset, AssetRegistry, type AssetManifest } from './assets/asset-registry';

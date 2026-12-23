@@ -8,20 +8,26 @@ import {
   signal,
   TextObject,
   tween,
-  VirtualGamepad,
+  Viewport,
+  VirtualButton,
+  VirtualJoystick,
 } from 'pixora';
 
 import { drawBody, drawShip } from '../flight-art';
 import { DragToSteer } from '../flight-controls';
 import { type Body, GameState, type PlayEvents } from '../game-state';
-import { BREACH_Y, SHIP_Y, TouchControls, WIDTH } from '../settings';
+import { BREACH_Y, HEIGHT, SHIP_Y, TouchControls, WIDTH } from '../settings';
 import { addButton, addLabel, AMBER, LINE, MINT, MUTED, textStyle } from '../ui';
 import { WAVES } from '../waves';
 
 import { HarborScene } from './harbor-scene';
 
+const footerHeight = 100;
+const footerY = HEIGHT - footerHeight;
+
 export class PlayScene extends HarborScene {
   private readonly layout = inject(Layout);
+  private readonly viewport = inject(Viewport);
   private readonly state = inject(GameState);
   private readonly events = inject<EventBus<PlayEvents>>(EventBus);
   private readonly touch = inject(TouchControls);
@@ -36,7 +42,8 @@ export class PlayScene extends HarborScene {
   private readonly shipAlpha = signal(1);
   private readonly alarmAlpha = signal(0);
 
-  private pad?: VirtualGamepad;
+  private joystick?: VirtualJoystick;
+  private fireButton?: VirtualButton;
   private drag?: DragToSteer;
   private shotRequested = false;
 
@@ -52,9 +59,9 @@ export class PlayScene extends HarborScene {
   override onUpdate(dt: number): void {
     const target = this.drag?.read();
     const keys = Number(this.right.value) - Number(this.left.value);
-    const axis = keys || (this.pad?.direction.value.x ?? 0);
+    const axis = keys || (this.joystick?.direction.value.x ?? 0);
     const fire =
-      this.shotRequested || this.fire.value || Boolean(this.pad?.buttonsPressed.value.size) || target !== undefined;
+      this.shotRequested || this.fire.value || (this.fireButton?.pressed.value ?? false) || target !== undefined;
 
     this.state.advance(dt, { axis, fire, target });
     this.shotRequested = false;
@@ -75,8 +82,12 @@ export class PlayScene extends HarborScene {
     this.add(GraphicsObject, {
       inputs: {
         draw: (g) => {
-          g.rect(0, 0, WIDTH, 101).fill(0x0b1e2d).rect(0, 640, WIDTH, 100).fill(0x0b1e2d);
-          g.moveTo(0, 100).lineTo(WIDTH, 100).moveTo(0, 640).lineTo(WIDTH, 640).stroke({ color: LINE, width: 1 });
+          g.rect(0, 0, WIDTH, 101).fill(0x0b1e2d).rect(0, footerY, WIDTH, footerHeight).fill(0x0b1e2d);
+          g.moveTo(0, 100)
+            .lineTo(WIDTH, 100)
+            .moveTo(0, footerY)
+            .lineTo(WIDTH, footerY)
+            .stroke({ color: LINE, width: 1 });
           for (let x = 12; x < WIDTH; x += 16) {
             g.moveTo(x, BREACH_Y).lineTo(x + 8, BREACH_Y);
           }
@@ -207,18 +218,20 @@ export class PlayScene extends HarborScene {
     );
 
     if (this.touch) {
-      const controls = this.add(ContainerObject);
-      const row = hud.add(controls, {
-        direction: 'row',
-        align: 'center',
-        gap: 10,
-        anchor: { y: 'end' },
-        offset: { y: -13 },
-      });
+      // Keep the touch targets at least 44 CSS pixels when the footer can accommodate them.
+      const size = computed(() => Math.min(footerHeight - 16, Math.max(72, Math.ceil(44 / this.viewport.scale.value))));
+      const offset = computed(() => ({ y: (size.value - footerHeight) / 2 }));
 
-      this.pad = controls.add(VirtualGamepad, { inputs: { joystickSize: 72, buttonSize: 34 } });
-      row.add(this.pad);
-      addLabel(controls, row, { text: 'STICK TO STEER\nHOLD A BUTTON TO FIRE', size: 10, color: MUTED });
+      this.joystick = this.add(VirtualJoystick, { inputs: { size } });
+      this.fireButton = this.add(VirtualButton, { inputs: { size, label: 'FIRE' } });
+      hud.add(this.joystick, { anchor: { y: 'end' }, offset });
+      hud.add(this.fireButton, { anchor: { x: 'end', y: 'end' }, offset });
+      addLabel(
+        this,
+        hud,
+        { text: 'STICK TO STEER\nHOLD FIRE TO SHOOT', align: 'center', size: 10, color: MUTED },
+        { anchor: { x: 'center', y: 'end' }, offset: { y: -38 } },
+      );
     } else {
       addLabel(
         this,

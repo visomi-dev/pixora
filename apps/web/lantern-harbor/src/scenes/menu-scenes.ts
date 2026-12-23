@@ -184,7 +184,7 @@ export class InstructionsScene extends HarborScene {
       controls,
       keys,
       {
-        text: 'Use the stick and hold a button to fire,\nor drag in the water to steer and fire.',
+        text: 'Use the stick and hold FIRE to shoot,\nor drag in the water to steer and fire.',
         size: 15,
         face: 'body',
       },

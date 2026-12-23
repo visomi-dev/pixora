@@ -23,7 +23,8 @@ Only the topmost modal's buttons are reachable while it is open. Tab and Shift+T
 ## Match the input to the device
 
 - Pointer samples include object-local coordinates and a `viewport` point in logical game units. Use `onDrag` to follow contact through movement and release outside the object.
-- The gesture view reports taps, swipes, long presses, pinch, and spread. For on-screen controls, add a `VirtualGamepad` and read its direction and button signals.
+- The gesture view reports taps, swipes, long presses, pinch, and spread.
+- Use the `buttons` input on `VirtualGamepad` to choose which on-screen buttons appear. Place `VirtualJoystick` and `VirtualButton` in separate layout slots to position them independently.
 - For motion, call `requestPermission()` from a native click or tap, then `start()` after approval. iOS motion sensors have yet to be verified on a device.
 
 Bus messages reach current subscribers synchronously. Use a signal for lasting state. To isolate events to one scene, provide a scene-local `EventBus` using `createEventBus` as a factory with `deps: [DestroyRef]`.
