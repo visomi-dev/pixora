@@ -1,8 +1,36 @@
 import { join } from 'node:path';
 
-import { devices, expect, test } from '@playwright/test';
+import { devices, expect, type Page, test } from '@playwright/test';
 
 let script: string;
+
+async function expectChromiumAccessibilityTree(page: Page, browserName: string): Promise<void> {
+  // CDP exposes Chromium's full native accessibility tree.
+  if (browserName !== 'chromium') {
+    return;
+  }
+
+  const session = await page.context().newCDPSession(page);
+  const { nodes } = await session.send('Accessibility.getFullAXTree');
+
+  await session.detach();
+
+  const accessibleButtons = nodes
+    .filter((node) => !node.ignored && node.role?.value === 'button')
+    .map((node) => ({
+      name: String(node.name?.value ?? ''),
+      disabled: node.properties?.some(({ name, value }) => name === 'disabled' && value.value === true) ?? false,
+    }));
+
+  expect(accessibleButtons).toHaveLength(3);
+  expect(accessibleButtons).toEqual(
+    expect.arrayContaining([
+      { name: 'Update', disabled: false },
+      { name: 'Close panel', disabled: true },
+      { name: 'Other app', disabled: false },
+    ]),
+  );
+}
 
 test.beforeAll(async () => {
   const { build, defaultClientConditions } = await import('vite');
@@ -47,7 +75,10 @@ for (const viewport of [
   test.describe(`Button API at ${width}×${height}`, () => {
     test.use({ viewport: { width, height }, ...device });
 
-    test('mirrors state and bounds, preserves pointer input and restores keyboard focus', async ({ page }) => {
+    test('mirrors state and bounds, preserves pointer input and restores keyboard focus', async ({
+      browserName,
+      page,
+    }) => {
       await page.route('**/button-fixture.html', (route) =>
         route.fulfill({
           contentType: 'text/html',
@@ -79,35 +110,22 @@ for (const viewport of [
       const fixture = page.locator('#fixture');
       const canvas = page.getByLabel('Fixture canvas');
       const update = page.getByRole('button', { name: 'Update', exact: true });
-      const close = page.getByRole('button', { name: 'Close panel' });
-      const other = page.getByRole('button', { name: 'Other app' });
+      const close = page.getByRole('button', { name: 'Close panel', exact: true });
+      const other = page.getByRole('button', { name: 'Other app', exact: true });
       const taps = () => page.evaluate(() => window.buttonFixture.taps());
       const shots = () => page.evaluate(() => window.buttonFixture.shots());
 
+      await expect(page.getByRole('button')).toHaveCount(3);
+
+      await expect(update).toBeEnabled();
+
       await expect(close).toBeDisabled();
+
+      await expect(other).toBeEnabled();
 
       await expect(other).toBeVisible();
 
-      const session = await page.context().newCDPSession(page);
-      const { nodes } = await session.send('Accessibility.getFullAXTree');
-
-      await session.detach();
-
-      const accessibleButtons = nodes
-        .filter((node) => !node.ignored && node.role?.value === 'button')
-        .map((node) => ({
-          name: String(node.name?.value ?? ''),
-          disabled: node.properties?.some(({ name, value }) => name === 'disabled' && value.value === true) ?? false,
-        }));
-
-      expect(accessibleButtons).toHaveLength(3);
-      expect(accessibleButtons).toEqual(
-        expect.arrayContaining([
-          { name: 'Update', disabled: false },
-          { name: 'Close panel', disabled: true },
-          { name: 'Other app', disabled: false },
-        ]),
-      );
+      await expectChromiumAccessibilityTree(page, browserName);
 
       await close.dispatchEvent('click');
 
