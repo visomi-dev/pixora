@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed for maintainer review.
+Accepted. Michael approved this change on 2026-12-23.
 
 ## Context
 

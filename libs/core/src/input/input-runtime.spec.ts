@@ -1,7 +1,7 @@
-import { type Container, EventBoundary, FederatedPointerEvent, Graphics } from 'pixi.js';
+import { EventBoundary, Graphics } from 'pixi.js';
 import { expect, test, vi } from 'vitest';
 
-import { mountFixture, nextFrame } from '../../test/app-fixture';
+import { mountFixture, nextFrame, pixiPointer } from '../../test/app-fixture';
 import { type App, createApp, GameObject, inject, injectPointer, Input, Scene, Scope, VirtualGamepad } from '../index';
 
 async function transition(app: Pick<App, 'pixi'>, change: Promise<void>): Promise<void> {
@@ -20,24 +20,6 @@ function key(target: EventTarget, type: string, code: string, options: object = 
 
 function touch(target: EventTarget, type: string, pointerId: number, clientX: number, clientY: number): void {
   target.dispatchEvent(Object.assign(new Event(type), { pointerId, clientX, clientY, button: 0 }));
-}
-
-function syncTransforms(display: Container): void {
-  // The node renderer double skips the transform pass Pixi hit testing depends on.
-  display.getGlobalTransform(display.worldTransform);
-
-  for (const child of display.children) {
-    syncTransforms(child);
-  }
-}
-
-function pixiPointer(boundary: EventBoundary, type: string, pointerId: number, x: number, y: number): void {
-  const event = new FederatedPointerEvent(boundary);
-
-  syncTransforms(boundary.rootTarget);
-  Object.assign(event, { pointerId, type, pointerType: pointerId === 1 ? 'mouse' : 'touch', button: 0 });
-  event.global.set(x, y);
-  boundary.mapEvent(event);
 }
 
 test('publishes transient keyboard transitions before update and suppresses canvas scroll keys only', async () => {
@@ -448,6 +430,14 @@ test('virtual gamepad clamps axes and tracks simultaneous joystick and button po
 
   expect(gamepad!.direction.value).toEqual({ x: 0, y: 0, angle: 0, magnitude: 0 });
   expect(gamepad!.buttonsPressed.value.size).toBe(0);
+  pixiPointer(boundary, 'pointerdown', 5, 261, 110);
+  pixiPointer(boundary, 'pointerdown', 6, 192, 179);
+  pixiPointer(boundary, 'pointerdown', 7, 261, 179);
+  nextFrame(app);
+  expect([...gamepad!.buttonsPressed.value]).toEqual(['jump', 'action1', 'action2']);
+  pixiPointer(boundary, 'pointerup', 5, 261, 110);
+  pixiPointer(boundary, 'pointerup', 6, 192, 179);
+  pixiPointer(boundary, 'pointerup', 7, 261, 179);
   pixiPointer(boundary, 'pointerdown', 2, 100, 130);
   pixiPointer(boundary, 'pointermove', 2, 170, 130);
   pixiPointer(boundary, 'pointerdown', 3, 192, 110);

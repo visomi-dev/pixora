@@ -2,18 +2,24 @@ import { computed } from '@preact/signals-core';
 import { type FillInput, Rectangle, Text, type TextStyle, type TextStyleOptions } from 'pixi.js';
 
 import { bindTextResolution } from '../app/text-resolution';
+import { inject } from '../di/injector';
 import { injectPointer } from '../input/inject-pointer';
 import { input } from '../objects/input';
 import { effect } from '../reactive/effect';
 
 import { Panel } from './panel';
+import { ButtonAccessibility } from './button-accessibility';
 
 /** Visual state with disabled taking precedence over pressed, then hovered, then idle. */
 export type ButtonState = 'idle' | 'hovered' | 'pressed' | 'disabled';
 
-/** A pointer button with a centered caption and reactive visual states. */
+/**
+ * A captioned button with a focus ring and support for pointer, keyboard, and screen reader activation.
+ * Only the topmost modal's buttons are reachable while it is open. Tab continues into the surrounding page.
+ */
 export class Button extends Panel {
   private readonly pointer = injectPointer();
+  private readonly registerAccessibility = inject(ButtonAccessibility);
   private readonly hit = new Rectangle();
   private readonly caption = this.display.addChild(new Text({ anchor: 0.5 }));
   private readonly armed = new Set<number>();
@@ -26,11 +32,16 @@ export class Button extends Panel {
   override readonly height = input(44);
   /** Required caption displayed at the center of the button. */
   readonly label = input.required<string>();
+  /**
+   * Name read by assistive technology. Supply a descriptive name for an icon such as “×”.
+   * Defaults to the current `label`.
+   */
+  readonly accessibleName = input<string | undefined>(undefined);
   /** Caption style. Defaults to white text at 16 logical pixels. */
   readonly textStyle = input<TextStyle | TextStyleOptions>({ fill: 0xffffff, fontSize: 16 });
-  /** Required activation callback. Runs after a qualifying tap that began and ended enabled. */
+  /** Runs after an enabled pointer tap, Enter or Space activation, or assistive technology click. */
   readonly onTap = input.required<() => void>();
-  /** Blocks activation and changes the cursor and fill. Defaults to false. */
+  /** Blocks activation, skips the button in Tab order, and changes the cursor and fill. Defaults to false. */
   readonly disabled = input(false);
   /** Fill while hovered. Defaults to 0x324d69. */
   readonly hoverFill = input<FillInput>(0x324d69);
@@ -54,14 +65,17 @@ export class Button extends Panel {
   /** Creates the owned caption and gives the whole allocated box one hit area. */
   constructor() {
     super();
+    // Pixora supplies this display's native button. Pixi accessibility stays available to other displays.
+    this.display.accessible = false;
     this.display.hitArea = this.hit;
     this.display.interactiveChildren = false;
     this.scope.onDestroy(() => this.caption.destroy());
     bindTextResolution(this.caption);
   }
 
-  /** Connects scoped drag and tap subscriptions after required inputs are available. */
+  /** Connects scoped pointer and accessible activation after required inputs are available. */
   override onInit(): void {
+    this.registerAccessibility(this);
     this.pointer.onDrag(({ phase, pointerId }) => {
       if (phase === 'start' && !this.disabled.value) {
         this.armed.add(pointerId);

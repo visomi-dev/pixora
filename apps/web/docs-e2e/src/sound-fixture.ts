@@ -2,6 +2,7 @@ import { type Sound, sound, webaudio } from '@pixi/sound';
 import {
   asset,
   AssetRegistry,
+  Button,
   ContainerObject,
   createApp,
   defineScene,
@@ -157,6 +158,7 @@ declare global {
     tone: Sound;
     before: { activated: boolean; initialState: AudioContextState; state: AudioContextState; musicInstances: number };
     menu?: Menu;
+    keyboardTap?: Promise<TapResult>;
     hasOutput: typeof hasOutput;
   };
 }
@@ -167,7 +169,12 @@ if (!(sound.context instanceof webaudio.WebAudioContext)) {
 
 const context = sound.context.audioContext;
 const initialState = context.state;
+const keyboard = location.pathname.endsWith('/vis265-keyboard/');
 let menu: Menu | undefined;
+
+if (keyboard) {
+  await context.suspend();
+}
 
 if (location.pathname.endsWith('/vis265-menu/')) {
   const heldMenu = await holdResumeUntilTap(context);
@@ -185,4 +192,19 @@ const before = {
 };
 
 window.soundFixture = { create: createSoundApp, context, first, tone, before, menu, hasOutput };
+
+if (keyboard) {
+  first.player.add(Button, {
+    inputs: {
+      label: 'Play sound',
+      onTap: () => {
+        const state = context.state;
+        const playback = first.player.audio.play(tone);
+
+        window.soundFixture.keyboardTap = observePlayback(tone, playback, state);
+      },
+    },
+  });
+}
+
 console.info('Sound fixture ready');

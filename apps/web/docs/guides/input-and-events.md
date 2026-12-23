@@ -14,10 +14,17 @@ Use `inject(Input).keyboard` for key presses and `injectPointer()` for PixiJS ob
 
 The canvas needs focus to receive keyboard input. Tab to it or click it. When focused, unmodified arrows and Space suppress scrolling. Use `keyboard.isHeld(code).value` for movement that continues while a key is down. Use `onDown` and `onUp` for transitions. Pixora publishes both before game updates if they occur in the same frame.
 
+## Navigate buttons
+
+Tab and Shift+Tab move between enabled `Button` controls in scene order. A focus ring shows which button has focus. Enter, Space, and screen reader activation call the same `onTap` as a pointer tap. Screen readers announce the current `label` and disabled state. Use `accessibleName` to give a descriptive name to a caption such as “×”.
+
+Only the topmost modal's buttons are reachable while it is open. Tab and Shift+Tab still move between the game and the surrounding page. A focused button keeps focus while it is available. If it is hidden, disabled, or removed, including when its modal closes, focus returns to the canvas without scrolling the page.
+
 ## Match the input to the device
 
 - Pointer samples include object-local coordinates and a `viewport` point in logical game units. Use `onDrag` to follow contact through movement and release outside the object.
-- The gesture view reports taps, swipes, long presses, pinch, and spread. For on-screen controls, add a `VirtualGamepad` and read its direction and button signals.
+- The gesture view reports taps, swipes, long presses, pinch, and spread.
+- Use the `buttons` input on `VirtualGamepad` to choose which on-screen buttons appear. Place `VirtualJoystick` and `VirtualButton` in separate layout slots to position them independently.
 - For motion, call `requestPermission()` from a native click or tap, then `start()` after approval. iOS motion sensors have yet to be verified on a device.
 
 Bus messages reach current subscribers synchronously. Use a signal for lasting state. To isolate events to one scene, provide a scene-local `EventBus` using `createEventBus` as a factory with `deps: [DestroyRef]`.

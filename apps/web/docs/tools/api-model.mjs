@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { Deserializer, FileRegistry, Logger, ReflectionKind as Kind, makeRecursiveVisitor } from 'typedoc';
 
-import { apiAreas, slugify } from './api-areas.mjs';
+import { apiAreas, apiRouteAliases, slugify } from './api-areas.mjs';
 import { inputDefault, omitRepeatedDefault } from './input-defaults.mjs';
 import { docsBase } from './markdown.mjs';
 
@@ -616,7 +616,9 @@ function renderPage({ node, token, route, aliases = [], area, kind, source, isPu
   };
 }
 
-const pages = declarations.filter(({ redirect }) => !redirect).map(renderPage);
+const pages = declarations
+  .filter(({ redirect }) => !redirect)
+  .map((entry) => renderPage({ aliases: apiRouteAliases.get(entry.route), ...entry }));
 const data = { pages, areas, modules };
 
 writeFileSync(new URL('../.generated/reference.json', import.meta.url), `${JSON.stringify(data)}\n`);

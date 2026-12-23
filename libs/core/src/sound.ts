@@ -3,10 +3,12 @@
  * @packageDocumentation
  * @experimental
  */
-import { type PlayOptions, type Sound, webaudio } from '@pixi/sound';
+import { type PlayOptions, type Sound, sound as pixiSound, webaudio } from '@pixi/sound';
 import { signal } from '@preact/signals-core';
 
+import { DestroyRef } from './di/destroy-ref';
 import { inject, type Provider } from './di/injector';
+import { listen } from './input/listen';
 import { getConstruction } from './objects/construction';
 import { effect } from './reactive/effect';
 import type { Scope } from './reactive/scope';
@@ -132,7 +134,36 @@ export class SoundMixer {
  * ```
  */
 export function provideSound(options?: MixerOptions): Provider[] {
-  return [{ provide: SoundMixer, useFactory: () => new SoundMixer(options) }];
+  return [
+    {
+      provide: SoundMixer,
+      deps: [DestroyRef],
+      useFactory: (scope: Scope) => {
+        // Native keyboard activation sends a trusted click with no pointer click count.
+        listen<MouseEvent>(scope, document, 'click', resumeOnKeyboardClick, true);
+
+        return new SoundMixer(options);
+      },
+    },
+  ];
+}
+
+function resumeOnKeyboardClick(event: MouseEvent): void {
+  if (!event.isTrusted || event.detail !== 0) {
+    return;
+  }
+
+  const context = pixiSound.context;
+
+  if (!(context instanceof webaudio.WebAudioContext) || context.paused) {
+    return;
+  }
+
+  const audio = context.audioContext;
+
+  if (audio && audio.state !== 'running' && audio.state !== 'closed') {
+    void audio.resume().catch(() => undefined);
+  }
 }
 
 /**

@@ -23,6 +23,7 @@ export type SceneEntry<Key extends string> = {
   services: Scope;
   preparation: AbortController;
   modal: boolean;
+  entered: boolean;
   paused: Signal<boolean>;
   input: ReturnType<typeof createInputView>;
   blockedDisplay?: Container;
@@ -59,6 +60,7 @@ export function createSceneEntry<Key extends string>(
       services,
       preparation: new AbortController(),
       modal: options.modal,
+      entered: false,
       paused,
       input,
     };

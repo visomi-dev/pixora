@@ -432,7 +432,13 @@ test('shows defaults once and uses the required input color in both themes', asy
 
   await expect(page.locator('#disabled .flag')).toHaveText('Default false');
 
-  await expect(page.locator('#disabled dd')).toHaveText('Blocks activation and changes the cursor and fill.');
+  await expect(page.locator('#disabled dd')).toHaveText(
+    'Blocks activation, skips the button in Tab order, and changes the cursor and fill.',
+  );
+
+  await expect(page.locator('#accessiblename dd')).toContainText(
+    'Supply a descriptive name for an icon such as “×”. Defaults to the current label.',
+  );
 
   await expect(page.locator('#textstyle dd')).toHaveText('Caption style.');
 
@@ -462,6 +468,16 @@ test('links exact inline exports in guide prose with a dotted underline', async 
   );
 
   await expect(page.locator('main .doc-body pre a')).toHaveCount(0);
+
+  await page.goto('./guides/input-and-events/#navigate-buttons');
+
+  await expect(page.getByText(/Tab and Shift\+Tab still move between the game and the surrounding page/)).toBeVisible();
+
+  await page.locator('main .doc-body').getByRole('link', { name: 'Button', exact: true }).click();
+
+  await expect(page).toHaveURL(/api\/classes\/Button\/$/);
+
+  await expect(page.getByText(/Tab continues into the surrounding page/)).toBeVisible();
 });
 
 test('keeps referenced types accessible by URL and out of discovery', async ({ page, request }) => {

@@ -59,7 +59,7 @@ test.beforeEach(async ({ page }) => {
 
   await page.route('**/vis265-fixture.js', (route) => route.fulfill({ contentType: 'text/javascript', body: script }));
 
-  await page.route(/\/vis265-(?:sound|menu)\/$/, (route) =>
+  await page.route(/\/vis265-(?:sound|menu|keyboard)\/$/, (route) =>
     route.fulfill({
       contentType: 'text/html',
       body: '<!doctype html><button>Unlock sound</button><script type="module" src="./vis265-fixture.js"></script>',
@@ -67,10 +67,10 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-async function openFixture(page: Page, menu = false) {
+async function openFixture(page: Page, variant: 'sound' | 'menu' | 'keyboard' = 'sound') {
   await Promise.all([
     page.waitForEvent('console', (message) => message.text() === 'Sound fixture ready'),
-    page.goto(menu ? './vis265-menu/' : './vis265-sound/'),
+    page.goto(`./vis265-${variant}/`),
   ]);
 }
 
@@ -80,7 +80,7 @@ for (const gesture of ['mouse', 'touch'] as const) {
     const interact = gesture === 'touch' ? (target: Locator) => target.tap() : (target: Locator) => target.click();
 
     test('unlocks menu music and plays the sound requested by the first tap', async ({ page }) => {
-      await openFixture(page, true);
+      await openFixture(page, 'menu');
 
       const start = page.getByRole('button', { name: 'Start' });
 
@@ -119,6 +119,26 @@ for (const gesture of ['mouse', 'touch'] as const) {
     });
   });
 }
+
+test('unlocks audio on the first keyboard activation of a Button', async ({ page }) => {
+  await openFixture(page, 'keyboard');
+
+  await page.getByRole('button', { name: 'Play sound' }).press('Enter');
+
+  await page.waitForFunction(() => window.soundFixture.keyboardTap !== undefined);
+
+  const activation = await page.evaluate(async () => {
+    const { before, keyboardTap } = window.soundFixture;
+    const tap = await keyboardTap;
+
+    return { before, tap };
+  });
+
+  expect(activation).toMatchObject({
+    before: { activated: false, initialState: 'suspended', state: 'suspended' },
+    tap: { result: 'completed', heard: true },
+  });
+});
 
 test('expires locked one-shots before unlock without playing them later', async ({ page }) => {
   await openFixture(page);
