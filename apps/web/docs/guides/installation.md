@@ -1,16 +1,10 @@
 ---
 title: Installation
-description: Install the Pixora alpha or run it from a local checkout.
+description: Run the Pixora alpha from a local checkout and build the package.
 order: 1
 ---
 
-## Install the alpha
-
-Once the 1.0 alpha is published, run `pnpm add pixora@next pixi.js@^8.24.0` to install it with PixiJS **8.24.0 or a compatible later v8 release**.
-
-## Migrating from 0.7
-
-There is no automatic migration path from 0.7. Replace declarative components with [game object classes](../objects/) composed in [scenes](../scenes-and-overlays/). Move mutable and derived state to [signals](../signals/) and pass reactive values to objects through signal inputs. The [first game guide](../first-game/) shows how these pieces fit together.
+Pixora 1.0 is in alpha. Its API can still change, and the alpha is not on npm yet.
 
 ## Set up the repository
 
@@ -24,3 +18,7 @@ There is no automatic migration path from 0.7. Replace declarative components wi
 Run `pnpm nx build core` to produce ESM and declarations in `dist/libs/core/`. For a separate project, pack that directory with `pnpm pack` from inside it, then add the resulting local tarball to your project. Pixora requires PixiJS **8.24.0 or a compatible later v8 release**.
 
 Use the [first game guide](../first-game/) to try the API in the checkout.
+
+## Install from npm after publication
+
+Once the alpha is published to npm, run `pnpm add pixora@next pixi.js@^8.24.0`.

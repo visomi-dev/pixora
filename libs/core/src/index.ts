@@ -1,9 +1,11 @@
+import { version as packageVersion } from '../package.json';
+
 export { batch, computed, signal, untracked, type ReadonlySignal, type Signal } from '@preact/signals-core';
 
 export { effect } from './reactive/effect';
 export { Scope } from './reactive/scope';
 
-export const version = '0.7.0';
+export const version: string = packageVersion;
 
 export { DestroyRef } from './di/destroy-ref';
 export { createInjector, inject, InjectionToken, Injector, runInInjectionContext } from './di/injector';

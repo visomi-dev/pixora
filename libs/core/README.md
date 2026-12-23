@@ -2,9 +2,7 @@
 
 Pixora is a TypeScript library for building web games with PixiJS 8.24.0 or a compatible later v8 release. The 1.0 alpha API is built around signals and game objects.
 
-## Migrating from 0.7
-
-There is no automatic migration path from 0.7. Replace declarative component definitions with game object definitions and compose them in scenes. Use signals for mutable and derived state, and signal inputs to pass reactive values to objects. Start with the [first game guide](https://github.com/visomi-dev/pixora/blob/main/apps/web/docs/guides/first-game.md), then see the [game objects](https://github.com/visomi-dev/pixora/blob/main/apps/web/docs/guides/objects.md) and [signals](https://github.com/visomi-dev/pixora/blob/main/apps/web/docs/guides/signals.md) guides.
+Pixora 1.0 is in alpha. Its API can still change, and the alpha is not on npm yet. [Run it from the repository](https://github.com/visomi-dev/pixora/blob/main/apps/web/docs/guides/installation.md#set-up-the-repository).
 
 ## Reactive core
 
@@ -159,8 +157,6 @@ Register lifecycle callbacks during setup or class construction. Class methods r
 Signal fields named `x`, `y`, `rotation`, `scale`, `alpha`, `visible`, and `tint` queue writes to the corresponding display properties. The built-in sprite and text objects also queue their own property writes. `GraphicsObject` redraws in a scoped effect using its `draw` callback.
 
 Children added in `onInit` finish initializing and start their effects before the parent's `onInit` continues. Children attach in insertion order. Updates visit the frame's starting tree in parent-first order. Destroyed objects are skipped, and additions first update on the next frame. Destroy a game object to release its descendants, effects, registered cleanup, and display. Shared textures remain owned by their caller.
-
-See the [Pixora repository](https://github.com/visomi-dev/pixora) for development instructions and project history.
 
 ## Layout and UI
 

@@ -29,7 +29,7 @@ export const messages = {
     agentIndex: 'Índice de documentación para agentes',
     notFound: {
       title: 'Página no encontrada · Pixora',
-      description: 'No encontramos la página de Pixora que solicitaste.',
+      description: 'No encontramos la página que buscas.',
       heading: 'Página no encontrada',
       detail: 'Revisa la dirección o vuelve al sitio de Pixora.',
       back: 'Volver a Pixora',
