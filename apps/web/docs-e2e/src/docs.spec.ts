@@ -3,14 +3,13 @@ import { expect, test } from '@playwright/test';
 test('serves the guides, contributor setup, API reference, and text indexes', async ({ page, request }) => {
   const alphaNotice = 'Pixora 1.0 is in alpha. Its API can still change.';
   const installCommand = 'npm install pixora@next pixi.js@^8.24.0';
+  const nextTagNotice = 'The next tag installs the latest alpha.';
 
   await page.goto('./');
 
   await expect(page.getByRole('heading', { name: 'Pixora documentation' })).toBeVisible();
 
-  await expect(page.locator('main .note')).toContainText(alphaNotice);
-
-  await expect(page.locator('main .note')).toContainText('The current release on npm is 1.0.0-alpha.0.');
+  await expect(page.locator('main .note')).toHaveText(`${alphaNotice} ${nextTagNotice}`);
 
   await expect(page.getByText(installCommand, { exact: true })).toBeVisible();
 
@@ -22,7 +21,7 @@ test('serves the guides, contributor setup, API reference, and text indexes', as
 
   await expect(page.getByRole('heading', { name: 'Install from npm', level: 2, exact: true })).toBeVisible();
 
-  await expect(page.getByText(/^The current release on npm is \d+\.\d+\.\d+-alpha\.\d+\.$/)).toBeVisible();
+  await expect(page.getByText(nextTagNotice, { exact: true })).toBeVisible();
 
   await expect(page.getByText(installCommand, { exact: true })).toBeVisible();
 
