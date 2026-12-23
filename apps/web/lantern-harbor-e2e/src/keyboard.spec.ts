@@ -102,7 +102,19 @@ for (const viewport of [
 
       await expect(pause).toHaveCount(0);
 
+      await expect(page.locator('#game').getByRole('button')).toHaveCount(2);
+
       await expect(canvas).toBeFocused();
+
+      await page.evaluate(() => {
+        const link = document.createElement('a');
+
+        link.href = '#after-game';
+        link.textContent = 'After the game';
+        document.querySelector('#game')!.after(link);
+      });
+
+      const afterGame = page.getByRole('link', { name: 'After the game' });
 
       await page.keyboard.press('Tab');
 
@@ -110,9 +122,25 @@ for (const viewport of [
 
       await page.keyboard.press('Shift+Tab');
 
+      await expect(canvas).toBeFocused();
+
+      await page.keyboard.press('Tab');
+
+      await expect(resume).toBeFocused();
+
+      await page.keyboard.press('Tab');
+
       await expect(exit).toBeFocused();
 
       await page.keyboard.press('Tab');
+
+      await expect(afterGame).toBeFocused();
+
+      await page.keyboard.press('Shift+Tab');
+
+      await expect(exit).toBeFocused();
+
+      await page.keyboard.press('Shift+Tab');
 
       await expect(resume).toBeFocused();
 

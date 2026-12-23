@@ -10,8 +10,6 @@ import type { Button } from './button';
 
 export const ButtonAccessibility = new InjectionToken<(button: Button) => void>('Pixora button accessibility');
 
-type ButtonScenes = { modal: boolean; displays: readonly Container[] };
-
 function isVisible(display: Container): boolean {
   return !display.destroyed && display.visible && display.renderable && display.alpha > 0;
 }
@@ -48,7 +46,7 @@ function isAttached(scene: Container, stage: Container): boolean {
 export function createButtonAccessibility(
   pixi: Application,
   owner: Scope,
-  getScenes: () => ButtonScenes,
+  getScenes: () => readonly Container[],
   fitBounds?: () => Bounds,
 ) {
   const { canvas, stage } = pixi;
@@ -57,12 +55,10 @@ export function createButtonAccessibility(
   const matrix = new Matrix();
   const bounds = new Bounds();
   let layer: HTMLDivElement | undefined;
-  let order: HTMLButtonElement[] = [];
 
   owner.onDestroy(() => {
     layer?.remove();
     layer = undefined;
-    order = [];
   });
 
   function focusCanvas(): void {
@@ -72,7 +68,7 @@ export function createButtonAccessibility(
   }
 
   function* sceneButtons() {
-    for (const scene of getScenes().displays) {
+    for (const scene of getScenes()) {
       if (!isAttached(scene, stage)) {
         continue;
       }
@@ -148,15 +144,13 @@ export function createButtonAccessibility(
     }
 
     if (!layer || !buttons.size) {
-      order = [];
-
       return;
     }
 
     const focused = document.activeElement;
     const ownedFocus = focused !== null && layer.contains(focused);
 
-    order = arrange(layer);
+    const order = arrange(layer);
     const visible = new Set(order);
 
     for (const { element } of buttons.values()) {
@@ -181,34 +175,12 @@ export function createButtonAccessibility(
     }
   }
 
-  function onTab(event: KeyboardEvent): void {
-    if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey || !getScenes().modal) {
-      return;
-    }
-
-    sync();
-    const enabled = order.filter((element) => !element.disabled);
-    const index = enabled.findIndex((element) => element === document.activeElement);
-    const next = event.shiftKey
-      ? enabled[index <= 0 ? enabled.length - 1 : index - 1]
-      : enabled[(index + 1) % enabled.length];
-
-    if (!next) {
-      return;
-    }
-
-    event.preventDefault();
-    next.focus({ preventScroll: true });
-  }
-
   function register(button: Button): void {
     if (!layer) {
       layer = document.createElement('div');
       Object.assign(layer.style, { position: 'fixed', inset: '0', pointerEvents: 'none', zIndex: '1' });
       canvas.after(layer);
       canvas.tabIndex = 0;
-      listen(owner, canvas, 'keydown', onTab);
-      listen(owner, layer, 'keydown', onTab);
     }
 
     const { scope, display } = button;

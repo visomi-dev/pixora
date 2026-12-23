@@ -14,9 +14,11 @@ Use `inject(Input).keyboard` for key presses and `injectPointer()` for PixiJS ob
 
 The canvas needs focus to receive keyboard input. Tab to it or click it. When focused, unmodified arrows and Space suppress scrolling. Use `keyboard.isHeld(code).value` for movement that continues while a key is down. Use `onDown` and `onUp` for transitions. Pixora publishes both before game updates if they occur in the same frame.
 
-Pixora `Button` supports Tab and Shift+Tab in scene order and shows a focus ring. Enter, Space, and screen reader activation call the same `onTap` as a pointer tap. The accessible name follows `label`. Use `accessibleName` for a caption such as “×”. Disabled buttons are announced as disabled and skipped by Tab.
+## Navigate buttons
 
-Only the topmost modal's buttons are available while it is open. Tab wraps among its enabled buttons. A focused button keeps focus while it remains available. If it is hidden, disabled, or removed, including when its modal closes, focus goes back to the canvas without scrolling the page. Game keyboard shortcuts and movement still use canvas focus.
+Tab and Shift+Tab move between enabled `Button` controls in scene order. A focus ring shows which button has focus. Enter, Space, and screen reader activation call the same `onTap` as a pointer tap. Screen readers announce the current `label` and disabled state. Use `accessibleName` to give a descriptive name to a caption such as “×”.
+
+Only the topmost modal's buttons are reachable while it is open. Tab and Shift+Tab still move between the game and the surrounding page. A focused button keeps focus while it is available. If it is hidden, disabled, or removed, including when its modal closes, focus returns to the canvas without scrolling the page.
 
 ## Match the input to the device
 

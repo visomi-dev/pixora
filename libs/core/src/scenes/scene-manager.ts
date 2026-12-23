@@ -349,10 +349,7 @@ export function createSceneManager<Scenes extends object>(
     const modal = [...entries].reverse().find((entry) => entry.modal);
     const candidates = modal ? [modal] : entries;
 
-    return {
-      modal: Boolean(modal),
-      displays: candidates.filter((entry) => entry.entered).map((entry) => entry.scene.display),
-    };
+    return candidates.filter((entry) => entry.entered).map((entry) => entry.scene.display);
   }
 
   return { manager, advance, update, destroy, buttonScenes };

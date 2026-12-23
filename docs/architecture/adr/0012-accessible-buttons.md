@@ -12,7 +12,7 @@ A published Pixora game had to overlay its own HTML controls to make canvas butt
 
 Each `Button` owns a native button in a layer beside its app's canvas. It exposes the current caption or optional `accessibleName` and the native disabled state. Enter, Space, and assistive technology clicks call `onTap`. The layer ignores pointer hit tests. Pixora applies positioning and the focus ring through CSSOM, which works with the gateway's CSP.
 
-Buttons follow scene order. The topmost modal supplies the app's buttons and wraps Tab among its enabled controls. When a focused button becomes unavailable, focus returns to that app's canvas so its keyboard input can resume. Activation that leaves the button available keeps focus on it.
+Buttons follow scene order. Only buttons in the topmost modal are reachable while it is open. The browser's Tab order lets users leave the game and return without relying on game shortcuts. When a focused button becomes unavailable, focus returns to that app's canvas so its keyboard input can resume. Activation that leaves the button available keeps focus on it. [WCAG 2.1.2 No Keyboard Trap](https://www.w3.org/WAI/WCAG22/Understanding/no-keyboard-trap.html)
 
 ## Alternatives considered
 

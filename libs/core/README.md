@@ -192,7 +192,9 @@ Inject `Layout` and call `layout.root(host)` in setup or `layout.root(this)` in 
 
 Use `anchor` and `offset` for overlays, or `direction: 'row'` or `'column'` with padding, gap, and alignment. A size can be a number of logical pixels, `'intrinsic'`, or a percentage of the immediate parent's padded content area. Each option accepts a signal. Handles provide `update`, `invalidate`, `detach`, and the last applied `rect`.
 
-`Panel` is a rounded box and layout container. `Button` connects a caption and pointer tap handler through signal inputs. `Label` wraps to its allocated width. See the [layout guide](../../apps/web/docs/guides/layout.md) for a complete scene.
+`Panel` is a rounded box and layout container. `Label` wraps to its allocated width. See the [layout guide](../../apps/web/docs/guides/layout.md) for a complete scene.
+
+`Button` calls `onTap` for a pointer tap, Enter, Space, or screen reader activation. Its accessible name follows `label` unless you supply `accessibleName`. Tab skips disabled buttons and reaches only the topmost modal's buttons while it is open. Browser Tab order continues into the surrounding page. See the [input guide](../../apps/web/docs/guides/input-and-events.md#navigate-buttons).
 
 ## Events
 

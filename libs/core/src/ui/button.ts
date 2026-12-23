@@ -13,7 +13,10 @@ import { ButtonAccessibility } from './button-accessibility';
 /** Visual state with disabled taking precedence over pressed, then hovered, then idle. */
 export type ButtonState = 'idle' | 'hovered' | 'pressed' | 'disabled';
 
-/** A button with a centered caption, pointer input, and native keyboard and screen reader support. */
+/**
+ * A captioned button with a focus ring and support for pointer, keyboard, and screen reader activation.
+ * Only the topmost modal's buttons are reachable while it is open. Tab continues into the surrounding page.
+ */
 export class Button extends Panel {
   private readonly pointer = injectPointer();
   private readonly registerAccessibility = inject(ButtonAccessibility);
@@ -29,7 +32,10 @@ export class Button extends Panel {
   override readonly height = input(44);
   /** Required caption displayed at the center of the button. */
   readonly label = input.required<string>();
-  /** Accessible name for an icon or abbreviated caption. Defaults to the current label. */
+  /**
+   * Name read by assistive technology. Supply a descriptive name for an icon such as “×”.
+   * Defaults to the current `label`.
+   */
   readonly accessibleName = input<string | undefined>(undefined);
   /** Caption style. Defaults to white text at 16 logical pixels. */
   readonly textStyle = input<TextStyle | TextStyleOptions>({ fill: 0xffffff, fontSize: 16 });
