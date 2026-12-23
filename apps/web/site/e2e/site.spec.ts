@@ -134,6 +134,16 @@ for (const locale of ['es', 'en'] as const) {
   });
 }
 
+test('calls the ship nave on the Spanish landing page', async ({ page }) => {
+  await page.goto('/es/');
+
+  await expect(page.locator('.hud span')).toHaveText('Mueve la nave y toca para disparar');
+
+  const markup = await page.content();
+
+  expect(markup).not.toMatch(/barco/i);
+});
+
 for (const locale of ['es', 'en'] as const) {
   test(`keeps header spacing and touch targets on narrow phones in ${locale}`, async ({ page }) => {
     await page.goto(`/${locale}/`);
