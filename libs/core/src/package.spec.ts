@@ -2,18 +2,35 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { preProcessFile } from 'typescript';
+import { createProgram, ModuleResolutionKind, preProcessFile } from 'typescript';
 import { expect, test } from 'vitest';
 
 const dist = new URL('../../../dist/libs/core/', import.meta.url);
+const sourceManifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
 test('exports built JavaScript and declarations from the published manifest', () => {
   const manifest = JSON.parse(readFileSync(new URL('package.json', dist), 'utf8'));
 
+  expect(manifest.version).toBe(sourceManifest.version);
   expect(manifest.exports).toEqual({
     '.': { types: './index.d.ts', import: './index.js' },
     './3d': { types: './3d.d.ts', import: './3d.js' },
   });
+});
+
+test('declares the built version export as a string', () => {
+  const declaration = fileURLToPath(new URL('index.d.ts', dist));
+  const program = createProgram([declaration], {
+    moduleResolution: ModuleResolutionKind.Bundler,
+    noLib: true,
+    types: [],
+  });
+  const entry = program.getSourceFile(declaration);
+  const checker = program.getTypeChecker();
+  const module = entry && checker.getSymbolAtLocation(entry);
+  const version = module && checker.getExportsOfModule(module).find((symbol) => symbol.name === 'version');
+
+  expect(version && checker.typeToString(checker.getTypeOfSymbol(version))).toBe('string');
 });
 
 function entryImports(entry: string, extension: '.js' | '.d.ts'): Set<string> {
@@ -68,14 +85,18 @@ test('ships an independent core JS and declaration graph', () => {
         if (loadingCore) {
           assert.doesNotMatch(specifier, /^(?:@pixi\\/3d|pixora\\/3d)(?:\\/|$)/);
         }
-        if (context.parentURL?.startsWith(${JSON.stringify(dist.href)}) && !specifier.startsWith('.')) {
-          // Resolve dependencies from the library's pnpm importer for this unpacked build.
-          return nextResolve(specifier, { ...context, parentURL: import.meta.url });
+        if (context.parentURL?.startsWith(${JSON.stringify(dist.href)})) {
+          assert.ok(!specifier.endsWith('.json'), 'The built package must inline its version');
+          if (!specifier.startsWith('.')) {
+            // Resolve dependencies from the library's pnpm importer for this unpacked build.
+            return nextResolve(specifier, { ...context, parentURL: import.meta.url });
+          }
         }
         return nextResolve(specifier, context);
       },
     });
     const core = await import(${JSON.stringify(new URL('index.js', dist).href)});
+    assert.equal(core.version, ${JSON.stringify(sourceManifest.version)});
     assert.equal(core.signal(42).value, 42);
     assert.ok(core.defineObject(() => ({})).prototype instanceof core.ContainerObject);
     assert.ok(core.defineScene(() => undefined).prototype instanceof core.Scene);

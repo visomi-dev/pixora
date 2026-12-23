@@ -1,6 +1,6 @@
 # Releasing Pixora
 
-Michael publishes the reviewed Pixora library from `main` using the manual **Release Pixora** workflow. The first rewrite release is `1.0.0-alpha.0`. The Nx project is `core`. Alphas publish the `pixora` package from `dist/libs/core` under the npm dist-tag `next`.
+Michael publishes the reviewed Pixora library from `main` using the manual **Release Pixora** workflow. The first alpha, `1.0.0-alpha.0`, is not on npm yet and its API can still change. [Run it from the repository](../apps/web/docs/guides/installation.md#set-up-the-repository). The Nx project is `core`. The release workflow publishes alphas from `dist/libs/core` under the npm dist-tag `next`.
 
 ## One-time setup
 
@@ -16,7 +16,7 @@ Michael publishes the reviewed Pixora library from `main` using the manual **Rel
 
 ## Prepare the next alpha
 
-On the release PR branch, run the Nx versioning subcommand to increment the alpha on disk and generate the changelog from commits since the previous release tag. Substitute the actual previous tag for `pixora@1.0.0-alpha.0`.
+After the first alpha is published, use the release PR branch to run the Nx versioning subcommand to increment the alpha on disk and generate the changelog from commits since the previous release tag. Substitute the actual previous tag for `pixora@1.0.0-alpha.0`.
 
 ```sh
 pnpm nx release version prerelease --preid=alpha --git-commit=false --git-tag=false --stage-changes=false
