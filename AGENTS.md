@@ -24,7 +24,7 @@
 ## Releases
 
 - Review the Pixora version in `libs/core/package.json` and its conventional-commit changelog in a pull request.
-- Only Michael dispatches a live release from `main`. The manual workflow defaults to a dry run and is the only place that publishes the library and pushes its release tag. Follow the [release procedure](docs/releasing.md).
+- The manual **Release Pixora** workflow defaults to a dry run. From `main`, users with GitHub write access can stage the tarball with provenance. Michael approves the stage on npm with 2FA, then a second live dispatch creates the Git tag and GitHub prerelease from the published artifact. Follow the [release procedure](docs/releasing.md).
 
 ## Architecture and runtime boundaries
 

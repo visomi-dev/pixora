@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       dry-run:
-        description: Preview the release without publishing or tagging
+        description: Preview the package without staging or creating a release
         type: boolean
         default: true
 
@@ -15,88 +15,289 @@ concurrency:
   group: pixora-npm-release
   cancel-in-progress: false
 
+defaults:
+  run:
+    shell: bash
+
 env:
+  PACKAGE: pixora
+  NPM_DIST_TAG: next
+  NPM_REGISTRY: https://registry.npmjs.org
   NX_DAEMON: 'false'
   HUSKY: '0'
 
 jobs:
-  preview:
-    if: ${{ inputs.dry-run }}
+  check:
+    if: github.repository == 'visomi-dev/pixora' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      tag-exists: ${{ steps.status.outputs.tag-exists }}
+      npm-exists: ${{ steps.status.outputs.npm-exists }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - &setup-pnpm
-        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.1.0
       - &setup-node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
-          registry-url: https://registry.npmjs.org
           package-manager-cache: false
+      - name: Read the reviewed alpha version
+        id: version
+        run: |
+          set -euo pipefail
+          version=$(node -p 'require("./libs/core/package.json").version')
+          if [[ ! "$version" =~ ^1\.0\.0-alpha\.(0|[1-9][0-9]*)$ ]] ||
+            ! grep -Fxq "## $version" libs/core/CHANGELOG.md; then
+            echo "::error::Expected a reviewed 1.0.0-alpha.N version in the source manifest and changelog."
+            exit 1
+          fi
+          printf 'version=%s\ntag=%s@%s\n' "$version" "$PACKAGE" "$version" >> "$GITHUB_OUTPUT"
+      - name: Check the npm version and Git tag
+        id: status
+        working-directory: libs/core
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code --refs origin "refs/tags/$TAG" >/dev/null; then
+            tag_exists=true
+          elif [[ "$?" -eq 2 ]]; then
+            tag_exists=false
+          else
+            echo "::error::Could not check the Git tag $TAG."
+            exit 1
+          fi
+
+          if result=$(npm view "$PACKAGE@$VERSION" version --json --loglevel=silent --prefer-online --registry="$NPM_REGISTRY"); then
+            if ! jq -e --arg version "$VERSION" '. == $version or . == [$version]' <<< "$result" >/dev/null; then
+              echo "::error::npm view returned an unexpected version for $PACKAGE@$VERSION."
+              exit 1
+            fi
+            npm_exists=true
+          elif jq -e '.error.code == "E404"' <<< "$result" >/dev/null; then
+            npm_exists=false
+          else
+            echo "::error::Could not check $PACKAGE@$VERSION on npm."
+            exit 1
+          fi
+
+          if [[ "$tag_exists" == true ]]; then
+            if [[ "$npm_exists" == false ]]; then
+              echo "::error::$TAG exists but $PACKAGE@$VERSION is missing on npm. Resolve the release state before continuing."
+              exit 1
+            fi
+            printf '%s is public on npm and tagged as %s. Nothing is left to do.\n' "$PACKAGE@$VERSION" "$TAG" |
+              tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+          printf 'tag-exists=%s\nnpm-exists=%s\n' "$tag_exists" "$npm_exists" >> "$GITHUB_OUTPUT"
+
+  preview:
+    needs: check
+    if: inputs.dry-run && needs.check.outputs.tag-exists == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      TAG: ${{ needs.check.outputs.tag }}
+    steps:
+      - *checkout
+      - &setup-pnpm
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.1.0
+      - *setup-node
       - &install
         run: pnpm install --frozen-lockfile
       - &verify
+        name: Lint, typecheck, test the built package, and build core
         run: pnpm nx run-many -t lint typecheck test build --projects=core --skip-nx-cache
-      - name: Preview release
+      - &pack
+        name: Validate and pack the release tarball
+        id: pack
         run: |
-          version=$(node -p 'require("./libs/core/package.json").version')
-          pnpm nx release "$version" --preid=alpha --dry-run --yes
+          set -euo pipefail
+          if ! jq -e --arg package "$PACKAGE" --arg version "$VERSION" \
+            '.name == $package and .version == $version' dist/libs/core/package.json >/dev/null; then
+            echo "::error::Expected $PACKAGE@$VERSION in dist/libs/core/package.json."
+            exit 1
+          fi
 
-  publish:
-    if: ${{ !inputs.dry-run }}
+          pack_dir=$(mktemp -d "$RUNNER_TEMP/pixora-pack.XXXXXX")
+          tarball="$pack_dir/$PACKAGE-$VERSION.tgz"
+          pnpm --dir dist/libs/core pack --pack-destination "$pack_dir"
+
+          if ! tar -xOzf "$tarball" package/package.json | jq -e '
+            [.dependencies, .optionalDependencies, .peerDependencies, .devDependencies]
+            | map(. // {} | .[])
+            | all(startswith("workspace:") | not)
+          ' >/dev/null; then
+            echo "::error::Could not verify that the tarball has no workspace dependencies."
+            exit 1
+          fi
+          if ! tar -xOzf "$tarball" package/CHANGELOG.md | grep -Fx "## $VERSION" >/dev/null; then
+            echo "::error::Expected the $VERSION changelog heading in the tarball."
+            exit 1
+          fi
+
+          printf 'Version: %s\nDist-tag: %s\nGit tag: %s\nTarball: %s\n' "$VERSION" "$NPM_DIST_TAG" "$TAG" "$tarball"
+          tar -tzf "$tarball"
+          printf 'tarball=%s\n' "$tarball" >> "$GITHUB_OUTPUT"
+
+  stage:
+    needs: check
+    if: "!inputs.dry-run && needs.check.outputs.npm-exists == 'false'"
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: npm-release
+    environment: npm
     permissions:
-      contents: write
+      contents: read
       id-token: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      TAG: ${{ needs.check.outputs.tag }}
     steps:
-      - name: Verify publisher and branch
-        env:
-          RELEASE_ACTOR: ${{ vars.PIXORA_RELEASE_ACTOR }}
-          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
-        run: |
-          if [[ "$GITHUB_REPOSITORY" != visomi-dev/pixora || "$GITHUB_REF" != refs/heads/main ]]; then
-            echo "::error::Publish from main in visomi-dev/pixora."
-            exit 1
-          fi
-          if [[ -z "$RELEASE_ACTOR" || "$GITHUB_ACTOR" != "$RELEASE_ACTOR" || "$TRIGGERING_ACTOR" != "$RELEASE_ACTOR" ]]; then
-            echo "::error::Only the configured Pixora release maintainer can publish."
-            exit 1
-          fi
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
+      - *checkout
       - *setup-pnpm
       - *setup-node
       - *install
       - *verify
-      - name: Publish reviewed alpha and push its tag
+      - *pack
+      - name: Stage on npm
+        working-directory: dist/libs/core
         env:
-          PNPM_CONFIG_PROVENANCE: 'true'
+          NPM_TARBALL: ${{ steps.pack.outputs.tarball }}
         run: |
-          version=$(node -p 'require("./libs/core/package.json").version')
-          built_version=$(node -p 'require("./dist/libs/core/package.json").version')
-          if [[ ! "$version" =~ ^1\.0\.0-alpha\.(0|[1-9][0-9]*)$ || "$version" != "$built_version" ]] ||
-            ! grep -Fxq "## $version" libs/core/CHANGELOG.md; then
-            echo "::error::Expected a reviewed 1.0.0-alpha.N version in the source manifest, built manifest, and changelog."
+          set -euo pipefail
+          npm_version=$(npm --version)
+          if dpkg --compare-versions "$npm_version" lt 11.15.0; then
+            npm_tools=$(mktemp -d "$RUNNER_TEMP/pixora-npm.XXXXXX")
+            npm install --prefix "$npm_tools" --ignore-scripts --no-audit --no-fund npm@11.15.0 --registry="$NPM_REGISTRY"
+            export PATH="$npm_tools/node_modules/.bin:$PATH"
+          fi
+
+          stage_log=$(mktemp "$RUNNER_TEMP/pixora-stage.XXXXXX")
+          if result=$(npm stage publish "$NPM_TARBALL" --access public --tag "$NPM_DIST_TAG" \
+            --provenance --json --registry="$NPM_REGISTRY" 2>"$stage_log"); then
+            stage_id=$(jq -er --arg package "$PACKAGE" '.[$package].stageId | strings | select(test("\\A[0-9a-fA-F-]{36}\\z"))' <<< "$result")
+            printf 'Staged %s@%s with dist-tag %s. Stage ID: %s\n' "$PACKAGE" "$VERSION" "$NPM_DIST_TAG" "$stage_id" |
+              tee -a "$GITHUB_STEP_SUMMARY"
+          elif jq -e --arg version "$VERSION" '
+            .error.code == "E409" and (.error.summary | endswith("Cannot stage previously published version \"\($version)\"") or
+              endswith("Cannot publish over previously staged version \"\($version)\""))
+          ' <<< "$result" >/dev/null; then
+            printf 'npm reports a version conflict for %s@%s. Check Staged Packages or run %s as the owner.\n' \
+              "$PACKAGE" "$VERSION" "\`npm stage list pixora\`" | tee -a "$GITHUB_STEP_SUMMARY"
+            printf 'If the version is already public, dispatch again. If neither a pending stage nor a public version exists, investigate the conflict before retrying.\n' |
+              tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            cat "$stage_log" >&2
+            echo "::error::Could not stage $PACKAGE@$VERSION on npm."
             exit 1
           fi
 
-          tag="pixora@$version"
-          if git show-ref --verify --quiet "refs/tags/$tag"; then
-            if [[ "$(git rev-parse "refs/tags/$tag^{commit}")" != "$GITHUB_SHA" ]]; then
-              echo "::error::$tag points to a different commit."
-              exit 1
-            fi
-            echo "$tag already exists for this commit."
-            exit 0
+          {
+            printf '\nReview any pending stage on npmjs.com or with %s.\n' "\`npm stage view <stage-id>\`"
+            printf 'Approve it with 2FA on npmjs.com or with %s, then dispatch this workflow again from %s with dry-run unchecked.\n' \
+              "\`npm stage approve <stage-id>\`" "\`main\`"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+  github-release:
+    needs: check
+    if: >-
+      !inputs.dry-run &&
+      needs.check.outputs.npm-exists == 'true' &&
+      needs.check.outputs.tag-exists == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      TAG: ${{ needs.check.outputs.tag }}
+    steps:
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Resolve the published source commit
+        id: provenance
+        env:
+          SOURCE_REPOSITORY: https://github.com/visomi-dev/pixora
+          SOURCE_WORKFLOW: .github/workflows/release.yml
+        run: |
+          set -euo pipefail
+          if ! dist=$(npm view "$PACKAGE@$VERSION" dist --json --registry="$NPM_REGISTRY" |
+            jq -ce 'if type == "array" then select(length == 1) | .[0] else . end | objects'); then
+            echo "::error::Could not read npm dist metadata for $PACKAGE@$VERSION."
+            exit 1
+          fi
+          if ! url=$(jq -er '
+            .attestations
+            | select(.provenance.predicateType == "https://slsa.dev/provenance/v1")
+            | .url | strings
+            | select(startswith("https://registry.npmjs.org/-/npm/v1/attestations/"))
+          ' <<< "$dist"); then
+            echo "::error::No npm SLSA provenance for $PACKAGE@$VERSION from $SOURCE_WORKFLOW."
+            exit 1
           fi
 
-          pnpm nx release publish --projects=core --tag=next --output-style=static
-          git tag "$tag" "$GITHUB_SHA"
-          git push origin "refs/tags/$tag"
+          integrity=$(jq -er '.integrity | strings | select(test("\\Asha512-[A-Za-z0-9+/]{86}==\\z"))' <<< "$dist")
+          digest=$(node -p 'Buffer.from(process.argv[1].slice("sha512-".length), "base64").toString("hex")' "$integrity")
+          if ! commit=$(
+            curl --fail --silent --show-error "$url" |
+              jq -er --arg repository "$SOURCE_REPOSITORY" --arg workflow "$SOURCE_WORKFLOW" --arg digest "$digest" '
+                [
+                  .attestations[]
+                  | select(.predicateType == "https://slsa.dev/provenance/v1")
+                  | .bundle.dsseEnvelope
+                  | select(.payloadType == "application/vnd.in-toto+json")
+                  | .payload | @base64d | fromjson
+                  | select(.predicateType == "https://slsa.dev/provenance/v1" and any(.subject[]; .digest.sha512 == $digest))
+                  | .predicate.buildDefinition
+                  | select(.externalParameters.workflow.repository == $repository and
+                    .externalParameters.workflow.path == $workflow and .externalParameters.workflow.ref == "refs/heads/main")
+                  | .resolvedDependencies[]
+                  | select(.uri == "git+\($repository)@refs/heads/main")
+                  | .digest.gitCommit
+                ]
+                | select(length == 1) | .[0] | strings | select(test("\\A[0-9a-f]{40}\\z"))
+              '
+          ); then
+            echo "::error::Expected npm provenance for $PACKAGE@$VERSION from $SOURCE_REPOSITORY ($SOURCE_WORKFLOW on main) with one source commit."
+            exit 1
+          fi
+          printf 'commit=%s\nintegrity=%s\n' "$commit" "$integrity" >> "$GITHUB_OUTPUT"
+      - name: Create the GitHub prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_COMMIT: ${{ steps.provenance.outputs.commit }}
+          REGISTRY_INTEGRITY: ${{ steps.provenance.outputs.integrity }}
+        run: |
+          set -euo pipefail
+          download=$(mktemp -d "$RUNNER_TEMP/pixora-release.XXXXXX")
+          tarball="$download/$PACKAGE-$VERSION.tgz"
+          notes="$download/release-notes.md"
+          npm pack "$PACKAGE@$VERSION" --ignore-scripts --registry="$NPM_REGISTRY" --pack-destination="$download"
+          integrity=$(node -p '"sha512-" + require("node:crypto").createHash("sha512").update(require("node:fs").readFileSync(process.argv[1])).digest("base64")' "$tarball")
+          if [[ "$integrity" != "$REGISTRY_INTEGRITY" ]]; then
+            echo "::error::Downloaded tarball does not match npm dist.integrity for $PACKAGE@$VERSION."
+            exit 1
+          fi
+
+          if ! tar -xOzf "$tarball" package/CHANGELOG.md | awk -v version="$VERSION" '
+            /^## / { in_section = ($0 == "## " version); next }
+            in_section { print; if (NF) has_notes = 1 }
+            END { if (!has_notes) exit 1 }
+          ' > "$notes"; then
+            echo "::error::Could not extract the $VERSION release notes from the published changelog."
+            exit 1
+          fi
+
+          gh release create "$TAG" "$tarball" --target "$SOURCE_COMMIT" --title "$PACKAGE $VERSION" \
+            --notes-file "$notes" --prerelease --latest=false
