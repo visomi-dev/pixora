@@ -44,6 +44,6 @@ export function mountHarbor(element: HTMLElement, lifetime: AbortSignal): Promis
     );
     element.dataset['shots'] = '0';
 
-    return { element, copyBounds, reduced, score };
+    return { element, copyBounds, reduced, redraw, score };
   });
 }

@@ -274,6 +274,63 @@ test('idle play hits a lantern and updates the score signal', async ({ page }) =
   await expect(page.locator('#score')).toHaveText(/^score\.value = [1-9]\d*$/, { timeout: 15_000 });
 });
 
+test('harbor stars twinkle and return to a steady sky with reduced motion', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({
+    baseURL,
+    viewport: { width: 390, height: 844 },
+    reducedMotion: 'reduce',
+  });
+
+  try {
+    const page = await context.newPage();
+    const harbor = page.locator('[data-scene=harbor]');
+    // Sample the sky above the landscape, with the header and copy out of the capture.
+    const sky = () =>
+      page.screenshot({
+        clip: { x: 0, y: 80, width: 390, height: 45 },
+        style: 'header, .hero .wrap { visibility: hidden }',
+      });
+    const skyMatches = async (reference: Buffer) => {
+      const frame = await sky();
+
+      return frame.equals(reference);
+    };
+
+    await page.goto('/es/');
+
+    await expect(harbor).toHaveAttribute('data-running', 'false');
+
+    await expect(harbor.locator('.scene-mount')).toHaveCSS('opacity', '1');
+
+    const restingSky = await sky();
+
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+    await expect(harbor).toHaveAttribute('data-running', 'true');
+
+    await expect.poll(() => skyMatches(restingSky)).toBe(false);
+
+    const liveSky = await sky();
+
+    await expect.poll(() => skyMatches(liveSky)).toBe(false);
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+
+    await expect(harbor).toHaveAttribute('data-running', 'false');
+
+    await expect.poll(() => skyMatches(restingSky)).toBe(true);
+
+    // Observe across enough time to see a live alpha change in this patch of sky.
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 1000)));
+
+    const still = await skyMatches(restingSky);
+
+    expect(still).toBe(true);
+  } finally {
+    await context.close();
+  }
+});
+
 test('reduced motion freezes the signal scene and controls redraw on demand', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 
