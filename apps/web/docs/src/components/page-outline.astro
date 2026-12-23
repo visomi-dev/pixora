@@ -1,0 +1,16 @@
+---
+import type { MarkdownHeading } from 'astro';
+
+type Props = { headings: MarkdownHeading[] };
+const { headings } = Astro.props;
+---
+
+<nav aria-label="On this page">
+  <ul class="page-outline" role="list">
+    {headings.map(({ slug, text, depth }) => (
+      <li class:list={{ 'outline-subheading': depth === 3 }}>
+        <a href={`#${slug}`}>{text}</a>
+      </li>
+    ))}
+  </ul>
+</nav>

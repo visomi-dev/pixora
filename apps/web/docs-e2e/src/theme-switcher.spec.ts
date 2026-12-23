@@ -131,44 +131,68 @@ test('moves both icons and interpolates the page and syntax colors together', as
   await expect(page.locator('body')).toHaveCSS('background-color', initialBackground);
 });
 
-test('lets the icons and home gradient finish before clearing the transition', async ({ page }) => {
+test('raises the moon as the sun sets and keeps the harbor in sync with the switcher', async ({ page }) => {
   await page.goto('./');
 
   const switcher = page.getByRole('button', { name: 'Dark theme' });
+  const sun = page.locator('.day.harbor-orbit');
+  const moon = page.locator('.night.harbor-orbit');
+  const stars = page.locator('.harbor-stars');
 
   await expect(switcher).toBeEnabled();
 
-  const completed = await switcher.evaluate(async (button: HTMLButtonElement) => {
-    const gradient = document.querySelector('.bg-linear-to-l')!;
-    const before = getComputedStyle(gradient).backgroundImage;
+  await expect(sun).toHaveCSS('opacity', '1');
+
+  await expect(stars).toHaveCSS('opacity', '0');
+
+  const motion = await switcher.evaluate(async (button: HTMLButtonElement) => {
+    const orbits = [...document.querySelectorAll('.harbor-orbit')];
+    const positions = () => orbits.map((element) => new DOMMatrix(getComputedStyle(element).transform).m42);
+    const before = positions();
 
     button.click();
 
     await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 
-    const icons = [...button.querySelectorAll('svg')].flatMap((icon) =>
-      icon.getAnimations().filter((animation) => animation instanceof CSSAnimation),
+    const transitions = orbits.flatMap((orbit) =>
+      orbit.getAnimations().filter((animation) => animation instanceof CSSTransition),
     );
-    const stops = document.documentElement
-      .getAnimations()
-      .filter(
-        (animation) =>
-          animation instanceof CSSTransition &&
-          ['--docs-canvas', '--docs-accent-soft'].includes(animation.transitionProperty),
-      );
+    const timing = transitions.map((animation) => animation.effect!.getTiming());
 
-    await Promise.all([...icons, ...stops].map((animation) => animation.finished));
+    for (const animation of transitions) {
+      animation.pause();
+      animation.currentTime = 200;
+    }
 
-    return {
-      icons: icons.length,
-      stops: stops.length,
-      gradientChanged: getComputedStyle(gradient).backgroundImage !== before,
-    };
+    const middle = positions();
+
+    for (const animation of transitions) {
+      animation.finish();
+    }
+
+    return { before, middle, durations: timing.map(({ duration }) => duration) };
   });
 
-  expect(completed).toEqual({ icons: 2, stops: 2, gradientChanged: true });
+  expect(motion.before).toEqual([0, 150]);
+  expect(motion.middle).toEqual([75, 75]);
+  expect(motion.durations).toEqual([400, 400, 400, 400]);
 
   await expect(page.locator('[data-theme-transition]')).toHaveCount(0);
+
+  await expect(moon).toHaveCSS('opacity', '1');
+
+  await expect(sun).toHaveCSS('opacity', '0');
+
+  await expect(stars).toHaveCSS('opacity', '1');
+
+  const cycles = await stars
+    .locator('circle')
+    .evaluateAll((elements) => elements.map((star) => Number.parseFloat(getComputedStyle(star).animationDuration)));
+
+  expect(cycles).toHaveLength(14);
+  expect(new Set(cycles).size).toBe(cycles.length);
+  expect(Math.min(...cycles)).toBeGreaterThanOrEqual(5);
+  expect(Math.max(...cycles)).toBeLessThanOrEqual(10);
 });
 
 test('restores the choice without animation on reload and across docs pages', async ({ page }) => {
@@ -304,7 +328,7 @@ test('fits the header at phone, tablet and desktop widths and shows keyboard foc
   const header = page.getByRole('banner');
   const logo = header.getByRole('link', { name: 'Pixora', exact: true });
   const switcher = header.getByRole('button', { name: 'Dark theme' });
-  const visibleMenu = header.locator('summary:visible');
+  const links = header.getByRole('navigation').getByRole('link');
 
   await page.keyboard.press('Tab');
 
@@ -314,11 +338,17 @@ test('fits the header at phone, tablet and desktop widths and shows keyboard foc
 
   await expect(logo).toBeFocused();
 
+  for (const name of ['Docs', 'Play', 'GitHub']) {
+    await page.keyboard.press('Tab');
+
+    await expect(header.getByRole('link', { name, exact: true })).toBeFocused();
+  }
+
   await page.keyboard.press('Tab');
 
   await expect(switcher).toBeFocused();
 
-  await expect(switcher).toHaveCSS('outline-width', '2px');
+  await expect(switcher).toHaveCSS('outline-width', '3px');
 
   await expect(switcher).not.toHaveCSS('outline-color', 'rgba(0, 0, 0, 0)');
 
@@ -326,34 +356,28 @@ test('fits the header at phone, tablet and desktop widths and shows keyboard foc
 
   await expect(switcher).toHaveAttribute('aria-pressed', 'true');
 
-  for (const [width, menuCount] of [
-    [360, 1],
-    [390, 1],
-    [768, 0],
-    [1440, 0],
-  ]) {
+  for (const width of [360, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 800 });
 
     const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     const logoBox = await logo.boundingBox();
     const switcherBox = await switcher.boundingBox();
-    const menus = await visibleMenu.evaluateAll((elements) =>
-      elements.map((menu) => menu.getBoundingClientRect().toJSON()),
+    const linkBoxes = await links.evaluateAll((elements) =>
+      elements.map((link) => link.getBoundingClientRect().toJSON()),
     );
 
     expect(scrollWidth).toBe(width);
     expect(logoBox!.height).toBeGreaterThanOrEqual(44);
-    expect(logoBox!.x + logoBox!.width).toBeLessThanOrEqual(switcherBox!.x);
     expect(switcherBox!.width).toBe(44);
     expect(switcherBox!.height).toBe(44);
     expect(switcherBox!.x + switcherBox!.width).toBeLessThanOrEqual(width);
-    expect(menus).toHaveLength(menuCount);
+    expect(linkBoxes).toHaveLength(3);
 
-    for (const menuBox of menus) {
-      expect(menuBox.width).toBeGreaterThanOrEqual(44);
-      expect(menuBox.height).toBeGreaterThanOrEqual(44);
-      expect(switcherBox!.x + switcherBox!.width).toBeLessThanOrEqual(menuBox.x);
-      expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(width);
+    for (const link of linkBoxes) {
+      expect(link.width).toBeGreaterThanOrEqual(44);
+      expect(link.height).toBeGreaterThanOrEqual(44);
+      expect(link.x).toBeGreaterThanOrEqual(logoBox!.x + logoBox!.width);
+      expect(link.x + link.width).toBeLessThanOrEqual(switcherBox!.x);
     }
   }
 });
@@ -371,5 +395,15 @@ test.describe('without JavaScript', () => {
     await expect(page.getByRole('button', { name: 'Dark theme' })).toBeHidden();
 
     await expect(page.getByRole('heading', { name: 'Build games with Pixora' })).toBeVisible();
+
+    await expect(page.locator('.night.harbor-orbit')).toHaveCSS('opacity', '1');
+
+    await page.getByRole('link', { name: 'Get started' }).click();
+
+    await page.getByText('On this page', { exact: true }).filter({ visible: true }).click();
+
+    await expect(
+      page.getByRole('navigation', { name: 'On this page' }).getByRole('link', { name: 'Requirements' }),
+    ).toBeVisible();
   });
 });

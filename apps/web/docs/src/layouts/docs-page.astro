@@ -1,5 +1,9 @@
 ---
-import { guides, sitePath } from '../navigation';
+import type { MarkdownHeading } from 'astro';
+
+import GuideNav from '../components/guide-nav.astro';
+import PageOutline from '../components/page-outline.astro';
+import { guideGroups, readingPath, sitePath } from '../navigation';
 
 import Site from './site.astro';
 
@@ -9,70 +13,93 @@ type Props = {
   section: 'guides' | 'api' | 'contributing';
   slug?: string;
   label?: string;
+  headings?: MarkdownHeading[];
 };
 
-const { title, description, section, slug, label } = Astro.props;
-
-const links = [
-  { name: 'All guides', href: sitePath('guides/') },
-  ...guides.map((guide) => ({ name: guide.title, href: sitePath(`guides/${guide.slug}/`) })),
-  { name: 'API reference', href: sitePath('api/') },
-  { name: 'Contributing', href: sitePath('contributing/') },
-];
-const current = guides.findIndex((guide) => guide.slug === slug);
-const next = current === -1 ? undefined : guides[current + 1];
+const { title, description, section, slug, label, headings = [] } = Astro.props;
+const group = guideGroups.find(({ guides }) => guides.some((guide) => guide.slug === slug));
+const position = group ? group.guides.findIndex((guide) => guide.slug === slug) + 1 : 0;
+const current = readingPath.findIndex((guide) => guide.slug === slug);
+const neighbors =
+  current === -1
+    ? []
+    : [
+        { label: 'Previous', guide: readingPath[current - 1], arrow: '←' },
+        { label: 'Next', guide: readingPath[current + 1], arrow: '→' },
+      ];
 ---
 
-<Site title={title} description={description}>
-  <div class="shell grid gap-8 pt-6 pb-14 md:grid-cols-[12rem_minmax(0,1fr)] md:gap-12 md:pt-12 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-16">
-    <aside class="min-w-0 md:border-r md:border-line md:pr-6">
-      <details class="rounded-lg border border-line p-2 md:hidden">
-        <summary class="cursor-pointer rounded-md px-3 py-2 text-sm font-semibold">Documentation</summary>
+<Site {title} {description}>
+  <div class="shell reader">
+    <div class="reader-navigation">
+      <details class="reader-disclosure reader-nav-mobile">
+        <summary>Browse documentation</summary>
 
-        <nav aria-label="Documentation" class="grid gap-1">
-          {links.map(({ name, href }) => (
-            <a class="nav-link" href={href} aria-current={Astro.url.pathname === href ? 'page' : undefined}>
-              {name}
-            </a>
-          ))}
-        </nav>
+        <GuideNav />
       </details>
 
-      <nav aria-label="Documentation" class="hidden gap-1 md:grid">
-        {links.map(({ name, href }) => (
-          <a class="nav-link" href={href} aria-current={Astro.url.pathname === href ? 'page' : undefined}>
-            {name}
-          </a>
-        ))}
-      </nav>
-    </aside>
+      <div class="reader-nav-wide">
+        <GuideNav />
+      </div>
+    </div>
 
-    <article class="min-w-0 max-w-3xl">
-      {(slug || label) && (
-        <p class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-          <a href={sitePath(`${section}/`)} class="text-link">
-            {section === 'api' ? 'API reference' : 'Guides'}
-          </a>
+    <article class:list={['reader-article', { 'api-article': section === 'api' }]}>
+      {(group || label) && (
+        <p class="reader-location">
+          <a href={sitePath(`${section}/`)}>{section === 'api' ? 'API reference' : 'Guides'}</a>
 
-          {label && <span>{label}</span>}
+          <span aria-hidden="true">/</span>
+
+          {group ? (
+            <span>
+              {group.title} · {position} of {group.guides.length}
+            </span>
+          ) : (
+            <span>{label}</span>
+          )}
         </p>
       )}
 
-      <h1 class="page-title break-words">{title}</h1>
+      <h1 class="page-title">{title}</h1>
 
-      <p class="mt-4 mb-7 text-lg leading-7 text-muted">{description}</p>
+      <p class="reader-intro">{description}</p>
+
+      {headings.length > 0 && (
+        <details class="reader-disclosure reader-outline-mobile">
+          <summary>On this page</summary>
+
+          <PageOutline {headings} />
+        </details>
+      )}
 
       <div class="prose-docs">
         <slot />
       </div>
 
-      {next && (
-        <nav aria-label="Next guide" class="mt-9 border-t border-line pt-5">
-          <a class="text-link" href={sitePath(`guides/${next.slug}/`)}>
-            Next · {next.title}
-          </a>
+      {neighbors.length > 0 && (
+        <nav class="guide-pagination" aria-label="Guide sequence">
+          {neighbors.map(
+            ({ guide, label, arrow }) =>
+              guide && (
+                <a href={sitePath(`guides/${guide.slug}/`)} class:list={['guide-neighbor', label.toLowerCase()]}>
+                  <span>
+                    <span aria-hidden="true">{arrow}</span> {label}
+                  </span>
+
+                  <strong>{guide.title}</strong>
+                </a>
+              ),
+          )}
         </nav>
       )}
     </article>
+
+    {headings.length > 0 && (
+      <div class="reader-outline-wide">
+        <p>On this page</p>
+
+        <PageOutline {headings} />
+      </div>
+    )}
   </div>
 </Site>

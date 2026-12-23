@@ -6,25 +6,33 @@ import DocsPage from '../../layouts/docs-page.astro';
 export function getStaticPaths() {
   return Object.entries(
     import.meta.glob<MarkdownInstance<Record<string, never>>>('../../../.generated/api/**/*.md', { eager: true }),
-  ).map(([file, { Content }]) => {
+  ).map(([file, { Content, getHeadings }]) => {
     const entry = file.slice('../../../.generated/api/'.length, -3);
-    const [group, name] = entry.split('/');
-    const title = name?.replace(/-\d+$/, '') ?? 'API reference';
+    const parts = entry.split('/');
+    const name = parts.pop();
+    const title =
+      name === 'index' ? (parts.at(-1)?.replaceAll('-', ' ') ?? 'API reference') : name?.replace(/-\d+$/, '');
+    const group = parts.join(' / ').replaceAll('-', ' ');
 
     return {
       params: { entry: entry === 'index' ? undefined : entry },
-      props: { Content, title, group: name ? group.replaceAll('-', ' ') : undefined },
+      props: {
+        Content,
+        title: title ?? 'API reference',
+        group,
+        headings: getHeadings().filter(({ depth }) => depth === 2),
+      },
     };
   });
 }
 
-const { title, Content, group } = Astro.props;
+const { title, Content, group, headings } = Astro.props;
 const description = group
   ? `Pixora API reference for ${title}.`
   : 'Exports from the Pixora public entry. The reference includes the signals and injection utilities re-exported by Pixora.';
 ---
 
-<DocsPage {title} {description} section="api" label={group}>
+<DocsPage {title} {description} section="api" label={group} {headings}>
   {!group && (
     <p>
       Pixora also re-exports PixiJS. See the <a href="https://pixijs.download/v8.24.0/docs/">PixiJS API reference</a>{' '}

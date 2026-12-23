@@ -1,0 +1,30 @@
+---
+import { guideGroups, sitePath } from '../navigation';
+
+type Props = { groups?: typeof guideGroups; showDescriptions?: boolean };
+const { groups = guideGroups, showDescriptions = false } = Astro.props;
+---
+
+<div class="guide-groups">
+  {groups.map(({ title, color, guides }) => (
+    <section class:list={['guide-group', `guide-group-${color}`]}>
+      <h3>{title}</h3>
+
+      <ul role="list">
+        {guides.map((guide) => (
+          <li>
+            <a href={sitePath(`guides/${guide.slug}/`)}>
+              <span>
+                {guide.title}
+
+                {showDescriptions && <small class="block py-1 leading-snug">{guide.description}</small>}
+              </span>
+
+              <span aria-hidden="true">→</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))}
+</div>

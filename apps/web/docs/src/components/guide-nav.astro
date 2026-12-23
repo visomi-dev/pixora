@@ -1,0 +1,51 @@
+---
+import { guideGroups, sitePath } from '../navigation';
+
+const links = [
+  { name: 'API reference', href: sitePath('api/') },
+  { name: 'Contributing', href: sitePath('contributing/') },
+];
+---
+
+<nav aria-label="Documentation" class="guide-nav">
+  <a
+    class="nav-link"
+    href={sitePath('guides/')}
+    aria-current={Astro.url.pathname === sitePath('guides/') ? 'page' : undefined}
+  >
+    All guides
+  </a>
+
+  {guideGroups.map(({ title, guides }) => (
+    <div class="guide-nav-group">
+      <p>{title}</p>
+
+      <ul role="list">
+        {guides.map((guide) => {
+          const href = sitePath(`guides/${guide.slug}/`);
+          return (
+            <li>
+              <a class="nav-link" href={href} aria-current={Astro.url.pathname === href ? 'page' : undefined}>
+                {guide.title}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  ))}
+
+  <div class="guide-nav-group">
+    {links.map(({ name, href }) => (
+      <a
+        class="nav-link"
+        href={href}
+        aria-current={
+          Astro.url.pathname.startsWith(href) ? (Astro.url.pathname === href ? 'page' : 'location') : undefined
+        }
+      >
+        {name}
+      </a>
+    ))}
+  </div>
+</nav>

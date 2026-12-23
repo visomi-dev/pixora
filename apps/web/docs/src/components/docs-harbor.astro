@@ -1,0 +1,388 @@
+---
+const stars = [
+  [21, 68, 1.4],
+  [72, 102, 2],
+  [116, 34, 1.3],
+  [154, 142, 1.5],
+  [210, 74, 2],
+  [253, 111, 1],
+  [294, 46, 2],
+  [346, 130, 1.5],
+  [383, 32, 1.2],
+  [546, 50, 1.6],
+  [594, 151, 1],
+  [628, 86, 2],
+  [676, 42, 1.4],
+  [724, 119, 1.8],
+];
+---
+
+<div class="docs-harbor" aria-hidden="true">
+  <svg class="harbor-sky" focusable="false">
+    <defs>
+      <linearGradient id="night-sky" x2="0%" y2="100%">
+        <stop stop-color="#050d1a" />
+
+        <stop offset=".48" stop-color="#10294a" />
+
+        <stop offset=".8" stop-color="#2b5a78" />
+      </linearGradient>
+
+      <linearGradient id="dawn-sky" x2="0%" y2="100%">
+        <stop stop-color="#daeae6" />
+
+        <stop offset=".38" stop-color="#daeae6" />
+
+        <stop offset=".8" stop-color="#f7d8ab" />
+      </linearGradient>
+
+      <linearGradient id="night-water" x2="0%" y2="100%">
+        <stop stop-color="#2c6072" />
+
+        <stop offset="1" stop-color="#071827" />
+      </linearGradient>
+
+      <linearGradient id="dawn-water" x2="0%" y2="100%">
+        <stop stop-color="#8dada7" />
+
+        <stop offset="1" stop-color="#315e6b" />
+      </linearGradient>
+
+      <linearGradient id="moon-face" x2="0%" y2="100%">
+        <stop stop-color="#ffe9bd" />
+
+        <stop offset="1" stop-color="#f5bd72" />
+      </linearGradient>
+
+      <radialGradient id="harbor-glow">
+        <stop stop-color="#ffdd9e" stop-opacity=".5" />
+
+        <stop offset="1" stop-color="#ffdd9e" stop-opacity="0" />
+      </radialGradient>
+
+      <linearGradient id="harbor-beam">
+        <stop stop-color="#ffdea0" stop-opacity="0" />
+
+        <stop offset="1" stop-color="#ffdea0" stop-opacity=".62" />
+      </linearGradient>
+
+      <path
+        id="far-shore"
+        class="harbor-far-shore"
+        d="M0 240 49 216 104 222 163 196 225 213 287 177 343 199 401 187 469 203 529 180 604 209 660 186 760 222V270H0Z"
+      />
+
+      <path
+        id="near-shore"
+        class="harbor-near-shore"
+        d="M0 258 67 239 135 252 218 226 291 239 355 218 413 238 479 222 551 243 630 214 700 237 760 231V270H0Z"
+      />
+
+      <path id="lantern-shape" d="M-10-10 0-16 10-10 10 10 0 16-10 10Z M0-16V16" />
+
+      <clipPath id="moon-disc">
+        <circle cx="473" cy="116" r="59" />
+      </clipPath>
+    </defs>
+
+    <rect width="100%" height="100%" fill="url(#dawn-sky)" />
+
+    <rect class="night" width="100%" height="100%" fill="url(#night-sky)" />
+  </svg>
+
+  <svg class="harbor-art harbor-sky-details" viewBox="0 0 760 440" focusable="false">
+    <g class="night harbor-stars" fill="#eafaf6">
+      {stars.map(([cx, cy, r]) => (
+        <circle {cx} {cy} {r} />
+      ))}
+    </g>
+
+    <g class="day harbor-orbit">
+      <circle cx="473" cy="116" r="137" fill="url(#harbor-glow)" />
+
+      <circle cx="473" cy="116" r="59" fill="#ffb86b" />
+
+      <path d="M422 145h102m-97 8h92m-80 10h68" stroke="#d48653" stroke-width="2" opacity=".55" />
+    </g>
+
+    <g class="night harbor-orbit">
+      <circle cx="473" cy="116" r="167" fill="url(#harbor-glow)" />
+
+      <circle cx="473" cy="116" r="59" fill="url(#moon-face)" />
+
+      <path
+        d="M410 131h127m-127 11h127m-127 13h127m-127 13h127"
+        clip-path="url(#moon-disc)"
+        stroke="#c98f58"
+        stroke-width="2.5"
+      />
+    </g>
+  </svg>
+
+  <svg class="harbor-landscape" viewBox="0 0 760 440" preserveAspectRatio="none" focusable="false">
+    <path class="day harbor-clouds" d="M53 167h91m-63 6h98m468-17h61m-81 7h52" stroke="#fff3d9" stroke-opacity=".5" />
+
+    <use class="harbor-ridge" href="#far-shore" fill="#88a5a6" />
+
+    <use class="harbor-ridge" href="#near-shore" fill="#587c87" />
+
+    <rect y="270" width="760" height="170" fill="url(#dawn-water)" />
+
+    <g class="night">
+      <use href="#far-shore" fill="#2a5870" />
+
+      <use href="#near-shore" fill="#10303f" />
+
+      <rect y="270" width="760" height="170" fill="url(#night-water)" />
+    </g>
+
+    <g fill="none" stroke-linecap="round">
+      <path
+        d="M9 278h31m18 4h23m27 7h56m78-9h88m18 7h34m-124 7h52m-260 6h71m541-18h40m11 6h37m-159 23h53m-458 4h62m78 8h47m-345 5h54m75 12h35m460-13h48m-99 16h75m31 3h36m-502 9h54m-247 9h67m14 9h31m173 0h58m231 11h45m18 15h52m-599-11h54m72 26h62m322 0h38"
+        stroke="#b8e1dc"
+        opacity=".31"
+      />
+    </g>
+  </svg>
+
+  <svg class="harbor-art" viewBox="0 0 760 440" focusable="false">
+    <path
+      d="M421 278h106m-92 5h78m-92 6h107m-108 8h91m-66 6h75m-89 10h63m-53 8h75m-67 11h48m-57 17h29m20 9h23m-62 24h34"
+      fill="none"
+      stroke="#ffc97e"
+      stroke-linecap="round"
+      opacity=".69"
+    />
+
+    <path class="night" d="M678 205 425 146 430 181 678 211Z" fill="url(#harbor-beam)" />
+
+    <path d="M586 293 629 266 664 257 704 257 735 268 753 287 744 297 702 302Z" fill="#0b2232" />
+
+    <path d="m670 260 5-52h13l6 52Z" fill="#17445a" />
+
+    <path d="m672 241 2-14h16l2 14Z" fill="#eafaf6" />
+
+    <path d="M674 197h15v13h-15Z" fill="#ffc97e" />
+
+    <path d="m670 197 12-11 11 11Zm0 13h23v4h-23ZM709 246l17-12 14 12v29h-31Z" fill="#071827" />
+
+    <path d="M714 252h6v7h-6Zm11 0h6v7h-6Z" fill="#ffc97e" />
+
+    <g class="harbor-lanterns">
+      <g transform="translate(170 225) rotate(-13)" fill="#ffc97e" stroke="#ffdbaa">
+        <circle r="47" fill="url(#harbor-glow)" stroke="none" />
+
+        <use href="#lantern-shape" fill-opacity=".35" />
+
+        <circle r="2" fill="#fff3d9" />
+      </g>
+
+      <g transform="translate(236 173) rotate(12)" fill="#f3a9e0" stroke="#f3a9e0">
+        <use href="#lantern-shape" fill-opacity=".29" />
+
+        <circle r="2" fill="#fff3d9" />
+      </g>
+
+      <g transform="translate(311 208) rotate(-11) scale(.75)" fill="#91dafa" stroke="#91dafa">
+        <use href="#lantern-shape" fill-opacity=".35" />
+
+        <circle r="2" fill="#fff3d9" />
+      </g>
+    </g>
+
+    <g transform="translate(277 359)">
+      <path d="M-6 16 6 16 20 63-20 63Z" fill="#88ead2" opacity=".14" />
+
+      <path d="M0-22 13-5 27 11 10 7 0 16-10 7-27 11-13-5Z" fill="#123a4e" stroke="#88ead2" stroke-width="2" />
+
+      <path d="M0-12 6 3 0 7-6 3Z" fill="#eafaf6" />
+    </g>
+  </svg>
+</div>
+
+<style>
+  .docs-harbor {
+    position: absolute;
+    z-index: -2;
+    inset: 0;
+    overflow: clip;
+  }
+
+  .harbor-sky {
+    width: 100%;
+    height: 100%;
+  }
+
+  .harbor-landscape,
+  .harbor-art {
+    position: absolute;
+    bottom: 0;
+    height: var(--harbor-height);
+  }
+
+  .harbor-landscape {
+    left: 0;
+    width: 100%;
+  }
+
+  .harbor-art {
+    right: var(--harbor-inset);
+    width: var(--harbor-width);
+  }
+
+  .harbor-sky-details {
+    overflow: visible;
+  }
+
+  @media (min-width: 58rem) {
+    .harbor-far-shore {
+      d: path(
+        'M0 247 49 230 104 239 163 225 225 240 287 227 343 242 401 230 469 216 529 180 604 209 660 186 760 222V270H0Z'
+      );
+    }
+
+    .harbor-near-shore {
+      d: path('M0 258 67 249 135 255 218 243 291 253 355 244 413 252 479 232 551 243 630 214 700 237 760 231V270H0Z');
+    }
+
+    /* Paint each ridge once so its light fill cannot show along the dark edge. */
+    .harbor-ridge[href='#far-shore'] {
+      fill: light-dark(#88a5a6, #2a5870);
+    }
+
+    .harbor-ridge[href='#near-shore'] {
+      fill: light-dark(#587c87, #10303f);
+    }
+
+    .harbor-landscape .night use {
+      display: none;
+    }
+
+    .harbor-clouds {
+      d: path('M647 156h61m-81 7h52');
+    }
+
+    .harbor-sky-details {
+      bottom: clamp(36px, 4.5vw, 64px);
+    }
+
+    .harbor-stars {
+      transform: translateX(26px);
+    }
+
+    .harbor-lanterns {
+      transform: translateX(152px);
+    }
+  }
+
+  .night {
+    opacity: var(--harbor-night);
+  }
+
+  .day {
+    opacity: var(--harbor-day);
+  }
+
+  .night.harbor-orbit {
+    transform: translateY(var(--moon-offset));
+  }
+
+  .day.harbor-orbit {
+    transform: translateY(var(--sun-offset));
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :global([data-theme-transition]) :is(.night, .day) {
+      transition:
+        opacity var(--theme-time) var(--ui-theme-easing),
+        transform var(--theme-time) var(--ui-theme-easing);
+    }
+
+    @media (min-width: 58rem) {
+      :global([data-theme-transition]) .harbor-ridge {
+        transition: fill var(--theme-time) var(--ui-theme-easing);
+      }
+    }
+
+    .harbor-stars circle {
+      opacity: 0.34;
+      animation: twinkle var(--cycle, 7s) ease-in-out var(--phase, 0s) infinite;
+    }
+
+    .harbor-stars circle:nth-child(1) {
+      --cycle: 6.2s;
+      --phase: -1s;
+    }
+    .harbor-stars circle:nth-child(2) {
+      --cycle: 8.1s;
+      --phase: -3s;
+    }
+    .harbor-stars circle:nth-child(3) {
+      --cycle: 9.4s;
+      --phase: -2s;
+    }
+    .harbor-stars circle:nth-child(4) {
+      --cycle: 5.6s;
+      --phase: -3s;
+    }
+    .harbor-stars circle:nth-child(5) {
+      --cycle: 7.4s;
+      --phase: -1.2s;
+    }
+    .harbor-stars circle:nth-child(6) {
+      --cycle: 5.2s;
+      --phase: -4s;
+    }
+    .harbor-stars circle:nth-child(7) {
+      --cycle: 8.8s;
+      --phase: -2s;
+    }
+    .harbor-stars circle:nth-child(8) {
+      --cycle: 6.4s;
+      --phase: -5s;
+    }
+    .harbor-stars circle:nth-child(9) {
+      --cycle: 9.8s;
+      --phase: -2s;
+    }
+    .harbor-stars circle:nth-child(10) {
+      --cycle: 6.9s;
+      --phase: -3.1s;
+    }
+    .harbor-stars circle:nth-child(11) {
+      --cycle: 9.1s;
+      --phase: -1s;
+    }
+    .harbor-stars circle:nth-child(12) {
+      --cycle: 5.9s;
+      --phase: -4s;
+    }
+    .harbor-stars circle:nth-child(13) {
+      --cycle: 7.8s;
+      --phase: -1s;
+    }
+    .harbor-stars circle:nth-child(14) {
+      --cycle: 8.5s;
+      --phase: -6s;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .harbor-stars circle {
+      opacity: 0.5;
+    }
+  }
+
+  @keyframes twinkle {
+    0%,
+    20%,
+    92%,
+    100% {
+      opacity: 0.18;
+    }
+    47%,
+    65% {
+      opacity: 0.88;
+    }
+  }
+</style>

@@ -3,16 +3,16 @@ import Site from '../layouts/site.astro';
 ---
 
 <Site title="Shared world" description="Move around a small Pixora world with another player.">
-  <div class="shell py-9 md:py-12">
+  <div class="shell demo-page">
     <h1 class="page-title">Shared world</h1>
 
-    <p class="mt-4 text-muted">Join from two windows with the same room name. Focus the game and use the arrow keys.</p>
+    <p class="demo-intro">Join from two windows with the same room name. Focus the game and use the arrow keys.</p>
 
-    <form class="my-5 flex flex-wrap items-center gap-3" data-join>
-      <label>
+    <form class="my-5 flex flex-wrap items-end gap-3" data-join hidden>
+      <label class="grid min-w-0 gap-1 text-sm font-semibold">
         Room
         <input
-          class="rounded border border-line px-2 py-1"
+          class="min-h-11 w-44 max-w-full rounded-lg border border-line bg-canvas px-3 font-mono"
           name="room"
           value="plaza"
           pattern="[a-z0-9\-]{1,32}"
@@ -26,11 +26,16 @@ import Site from '../layouts/site.astro';
     </form>
 
     <div
-      class="aspect-video max-w-2xl overflow-hidden rounded border border-line"
+      class="demo-stage aspect-video max-w-3xl"
       data-world
       tabindex="0"
+      role="region"
       aria-label="Shared world game"
     ></div>
+
+    <noscript>
+      <p class="mt-4">Enable JavaScript to join the shared world.</p>
+    </noscript>
 
     <p class="mt-3 text-muted" role="status" data-status></p>
 
@@ -39,7 +44,7 @@ import Site from '../layouts/site.astro';
 </Site>
 
 <script>
-  import { startSharedWorld } from '../../samples/shared-world';
+  import { config } from 'zod/v4/core';
 
   const form = document.querySelector<HTMLFormElement>('[data-join]');
   const mount = document.querySelector<HTMLElement>('[data-world]');
@@ -72,6 +77,11 @@ import Site from '../layouts/site.astro';
         try {
           observer.observe(mount, { attributeFilter: ['data-connection'] });
 
+          // The gateway disallows eval. Configure Zod before the demo constructs its schemas.
+          config({ jitless: true });
+
+          const { startSharedWorld } = await import('../../samples/shared-world');
+
           const app = await startSharedWorld(mount, players, room);
 
           if (lifetime.signal.aborted) {
@@ -100,5 +110,6 @@ import Site from '../layouts/site.astro';
       { signal: lifetime.signal },
     );
     window.addEventListener('pagehide', () => lifetime.abort(), { once: true });
+    form.hidden = false;
   }
 </script>

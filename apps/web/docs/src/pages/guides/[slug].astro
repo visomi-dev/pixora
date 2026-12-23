@@ -6,9 +6,9 @@ export function getStaticPaths() {
   return guides.map((guide) => ({ params: { slug: guide.slug }, props: guide }));
 }
 
-const { title, description, slug, Content } = Astro.props;
+const { title, description, slug, Content, headings } = Astro.props;
 ---
 
-<DocsPage {title} {description} {slug} section="guides">
+<DocsPage {title} {description} {slug} {headings} section="guides">
   <Content />
 </DocsPage>
