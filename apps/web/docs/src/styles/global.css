@@ -2,16 +2,96 @@
 @source '../';
 @source '../../.generated';
 
+@property --docs-canvas {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: white;
+}
+
+@property --docs-panel {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: white;
+}
+
+@property --docs-ink {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: black;
+}
+
+@property --docs-muted {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: black;
+}
+
+@property --docs-line {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --docs-accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: blue;
+}
+
+@property --docs-accent-soft {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --docs-focus {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: blue;
+}
+
+@property --docs-code-ink {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: black;
+}
+
+@property --docs-code-background {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
+
+@theme inline {
+  --color-canvas: var(--docs-canvas);
+  --color-panel: var(--docs-panel);
+  --color-ink: var(--docs-ink);
+  --color-muted: var(--docs-muted);
+  --color-line: var(--docs-line);
+  --color-accent: var(--docs-accent);
+  --color-accent-soft: var(--docs-accent-soft);
+}
+
 @layer base {
   :root {
+    --ui-theme-duration-ms: 400;
+    --ui-theme-easing: ease-in-out;
+    --docs-canvas: light-dark(var(--color-white), var(--color-zinc-950));
+    --docs-panel: light-dark(var(--color-zinc-50), var(--color-zinc-900));
+    --docs-ink: light-dark(var(--color-zinc-950), var(--color-zinc-50));
+    --docs-muted: light-dark(var(--color-zinc-600), var(--color-zinc-400));
+    --docs-line: light-dark(var(--color-zinc-200), var(--color-zinc-800));
+    --docs-accent: light-dark(var(--color-blue-700), var(--color-blue-400));
+    --docs-accent-soft: light-dark(var(--color-blue-50), var(--color-blue-950));
+    --docs-focus: light-dark(var(--color-blue-600), var(--color-blue-400));
     color-scheme: light dark;
   }
 
-  :root[data-theme='light'] {
+  :root.light {
     color-scheme: light;
   }
 
-  :root[data-theme='dark'] {
+  :root.dark {
     color-scheme: dark;
   }
 
@@ -20,7 +100,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid light-dark(var(--color-blue-600), var(--color-blue-400));
+    outline: 2px solid var(--docs-focus);
     outline-offset: 3px;
   }
 
@@ -29,6 +109,68 @@
   h3,
   h4 {
     @apply font-heading font-bold;
+  }
+}
+
+/* Transition each color at its source so inherited text and its descendants share the same value on every frame. */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-theme-transition] {
+    transition-property:
+      --docs-canvas, --docs-panel, --docs-ink, --docs-muted, --docs-line, --docs-accent, --docs-accent-soft,
+      --docs-focus;
+    transition-duration: calc(var(--ui-theme-duration-ms) * 1ms);
+    transition-timing-function: var(--ui-theme-easing);
+
+    .astro-code,
+    .astro-code span {
+      transition-property: --docs-code-ink, --docs-code-background;
+      transition-duration: calc(var(--ui-theme-duration-ms) * 1ms);
+      transition-timing-function: var(--ui-theme-easing);
+    }
+
+    .ui-theme-switcher {
+      transition-property: none;
+
+      .ui-theme-sun {
+        animation: ui-theme-enter calc(var(--ui-theme-duration-ms) * 1ms) var(--ui-theme-easing);
+      }
+
+      .ui-theme-moon {
+        animation: ui-theme-leave calc(var(--ui-theme-duration-ms) * 1ms) var(--ui-theme-easing);
+      }
+    }
+
+    &.dark .ui-theme-switcher {
+      .ui-theme-sun {
+        animation-name: ui-theme-leave;
+      }
+
+      .ui-theme-moon {
+        animation-name: ui-theme-enter;
+      }
+    }
+  }
+}
+
+@keyframes ui-theme-enter {
+  from {
+    translate: 0 4rem;
+    opacity: 0;
+  }
+  to {
+    translate: 0 0;
+    opacity: 1;
+  }
+}
+
+@keyframes ui-theme-leave {
+  from {
+    translate: 0 0;
+    opacity: 1;
+  }
+  to {
+    translate: 0 -4rem;
+    opacity: 0;
   }
 }
 
@@ -136,7 +278,9 @@
 
   .astro-code,
   .astro-code span {
-    color: light-dark(var(--shiki-light), var(--shiki-dark));
-    background-color: light-dark(var(--shiki-light-bg), var(--shiki-dark-bg));
+    --docs-code-ink: light-dark(var(--shiki-light), var(--shiki-dark));
+    --docs-code-background: light-dark(var(--shiki-light-bg), var(--shiki-dark-bg));
+    color: var(--docs-code-ink);
+    background-color: var(--docs-code-background);
   }
 }
