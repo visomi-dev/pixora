@@ -646,6 +646,7 @@ button.cp {
 .st pre {
   font-size: 15px;
   padding: 24px 24px 8px;
+  white-space: pre-wrap;
 }
 .st figure button {
   margin: 0 24px 24px;

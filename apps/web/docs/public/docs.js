@@ -94,16 +94,18 @@
       }
 
       function renderResults() {
-        const query = input.value.trim().toLowerCase();
+        const text = input.value.trim();
+        const query = text.toLowerCase();
         const words = query.split(/\s+/);
 
-        hits =
-          query && index
-            ? index
-                .filter(({ t, d, s }) => words.every((word) => `${t} ${d} ${s}`.toLowerCase().includes(word)))
-                .sort((a, b) => rank(b, query) - rank(a, query))
-                .slice(0, 14)
-            : [];
+        const entries = index ?? [];
+
+        hits = query
+          ? entries
+              .filter(({ t, d, s }) => words.every((word) => `${t} ${d} ${s}`.toLowerCase().includes(word)))
+              .sort((a, b) => rank(b, query) - rank(a, query))
+              .slice(0, 14)
+          : entries.filter(({ s }) => s === 'Guide');
         results.replaceChildren(
           ...hits.map(({ t, d, s, api }, i) => {
             const option = document.createElement('li');
@@ -125,13 +127,14 @@
         );
         input.setAttribute('aria-expanded', String(hits.length > 0));
         selectHit(hits.length ? 0 : -1);
+        search.scrollTop = 0;
 
-        if (!index) {
-          status.textContent = 'Loading search…';
-        } else if (query) {
-          status.textContent = hits.length ? '' : 'No results found.';
+        if (index) {
+          status.textContent = hits.length
+            ? ''
+            : `Nothing matches “${text}”. Try a class name such as Button, or a topic such as layout.`;
         } else {
-          status.textContent = 'Search guides, headings, and the API reference.';
+          status.textContent = 'Loading search…';
         }
       }
 

@@ -9,6 +9,10 @@ const locales = {
     alternateLocale: 'en',
     guide: 'Crea tu primer juego',
     play: 'Juega Lantern Harbor',
+    install: 'Instálalo hoy desde npm',
+    installDetail: 'Pixora 1.0 está en alfa y su API todavía puede cambiar. Se instala junto con PixiJS 8.',
+    copy: 'Copiar',
+    copied: 'Copiado',
   },
   en: {
     heading: 'Draw with PixiJS. Build the game with Pixora.',
@@ -18,6 +22,10 @@ const locales = {
     alternateLocale: 'es',
     guide: 'Build your first game',
     play: 'Play Lantern Harbor',
+    install: 'Install it today from npm',
+    installDetail: 'Pixora 1.0 is in alpha, so its API can still change. It installs alongside PixiJS 8.',
+    copy: 'Copy',
+    copied: 'Copied',
   },
 };
 
@@ -63,9 +71,9 @@ for (const locale of ['es', 'en'] as const) {
 
     await expect(page.getByRole('link', { name: 'llms.txt' })).toHaveAttribute('href', '/docs/llms.txt');
 
-    await expect(page.getByText('pnpm nx serve web-lantern-harbor', { exact: false })).toBeVisible();
-
-    await expect(page.getByText(/pnpm add pixora|npm install pixora/)).toHaveCount(0);
+    await expect(
+      page.getByText(/git clone https:\/\/github\.com\/visomi-dev\/pixora|pnpm nx serve web-lantern-harbor/),
+    ).toHaveCount(0);
 
     await expect(page).toHaveTitle(copy.title);
 
@@ -131,6 +139,56 @@ for (const locale of ['es', 'en'] as const) {
     await page.getByRole('link', { name: copy.alternate }).click();
 
     await expect(page).toHaveURL(`/${copy.alternateLocale}/?from=example`);
+  });
+
+  test(`shows and copies the npm install command on narrow phones in ${locale}`, async ({ page }) => {
+    const copy = locales[locale];
+    const command = 'npm install pixora@next pixi.js@^8.24.0';
+
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator.clipboard, 'writeText', {
+        value: async (text: string) => {
+          document.documentElement.dataset['copiedCommand'] = text;
+        },
+      });
+    });
+
+    await page.goto(`/${locale}/`);
+
+    const heading = page.getByRole('heading', { name: copy.install });
+    const panel = page.locator('figure').filter({ has: page.locator('#commands') });
+    const snippet = panel.locator('pre');
+
+    await expect(heading).toBeVisible();
+
+    await expect(page.getByText(copy.installDetail, { exact: true })).toBeVisible();
+
+    await expect(snippet).toHaveText(command);
+
+    await page.evaluate(() => document.fonts.ready);
+
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+
+      await snippet.scrollIntoViewIfNeeded();
+
+      await expect(snippet).toBeInViewport({ ratio: 1 });
+
+      const { scrollWidth, clientWidth } = await snippet.evaluate((element) => ({
+        scrollWidth: element.scrollWidth,
+        clientWidth: element.clientWidth,
+      }));
+      const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+
+      expect(scrollWidth).toBe(clientWidth);
+      expect(pageWidth).toBe(width);
+    }
+
+    await panel.getByRole('button', { name: copy.copy }).click();
+
+    await expect(panel.getByRole('status')).toHaveText(copy.copied);
+
+    await expect(page.locator('html')).toHaveAttribute('data-copied-command', command);
   });
 }
 
