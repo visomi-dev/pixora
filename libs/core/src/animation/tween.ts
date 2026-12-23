@@ -36,6 +36,7 @@ type Value = number | Record<string, number>;
 
 const ownedTweens = new WeakMap<Scope, Set<RunningTween>>();
 const bySignal = new WeakMap<object, RunningTween>();
+const noTweens: readonly RunningTween[] = [];
 
 export function enableTweens(scope: Scope): void {
   ownedTweens.set(scope, new Set());
@@ -44,7 +45,7 @@ export function enableTweens(scope: Scope): void {
 export function snapshotTweens(scope: Scope): readonly RunningTween[] {
   const tweens = ownedTweens.get(scope);
 
-  return tweens?.size ? [...tweens] : [];
+  return tweens?.size ? [...tweens] : noTweens;
 }
 
 function snapshotValue(value: unknown): Value {

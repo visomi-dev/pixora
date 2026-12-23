@@ -83,7 +83,10 @@ export function createSceneManager<Scenes extends object>(
   root: Container,
   getInjector: () => Injector,
   isClosing: () => boolean,
-  runtime: Parameters<typeof createSceneEntry>[3] & { setAppInputActive: (active: boolean) => void },
+  runtime: Parameters<typeof createSceneEntry>[3] & {
+    setAppInputActive: (active: boolean) => void;
+    requestRender: () => void;
+  },
 ) {
   type Key = SceneKey<Scenes>;
 
@@ -201,6 +204,7 @@ export function createSceneManager<Scenes extends object>(
     if (entry) {
       // Attachment can run Pixi display listeners. Keep the old stack intact if it fails.
       root.addChild(entry.scene.display);
+      runtime.requestRender();
     }
 
     if (request.kind === 'goTo') {
@@ -213,6 +217,7 @@ export function createSceneManager<Scenes extends object>(
       }
 
       runFrameStep(removeTop);
+      runtime.requestRender();
     }
 
     if (entry) {
@@ -296,6 +301,7 @@ export function createSceneManager<Scenes extends object>(
       entries.filter((entry) => !entry.paused).map(({ scene }) => scene),
       dt,
       isClosing,
+      runtime.requestRender,
     );
   }
 

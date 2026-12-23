@@ -11,10 +11,12 @@ import { FrameWriteQueue } from '../reactive/frame-write-queue';
 import { Scope } from '../reactive/scope';
 import { createSceneManager, SceneManager } from '../scenes/scene-manager';
 
-import { BeforeRender, type BeforeRenderCallback } from './before-render';
+import { requestRenderOnHtmlTextReady } from './html-text-render';
 import { initPixiApplication, type AppRendererOptions } from './pixi-application';
-import { runFrameStep } from './report-frame-error';
+import { createRenderRequest, RenderRequest } from './render-request';
+import { reportFrameError, runFrameStep } from './report-frame-error';
 import { TextResolution } from './text-resolution';
+import { type AnchorUpdate, UpdateAnchors } from './update-anchors';
 import {
   createViewport,
   getDesignSize,
@@ -38,6 +40,8 @@ export type AppOptions = {
   viewport?: ViewportOptions;
   /** Options that affect renderer selection and appearance. */
   renderer?: AppRendererOptions;
+  /** Defaults to 'on-demand'. Use 'always' to draw on every visible tick. */
+  render?: 'on-demand' | 'always';
 };
 
 /** An initialized Pixora app mounted in the browser. */
@@ -51,6 +55,22 @@ export type App<Scenes extends object = Record<string, unknown>> = {
   /** The underlying PixiJS Application for renderer and display interop. */
   readonly pixi: Application;
   /**
+   * Requests a draw on the next frame. Multiple requests share one draw.
+   * Calls before the draw phase can draw in the current frame.
+   * Call after changing PixiJS displays or textures directly outside an update or tween.
+   * Requests after destruction have no effect.
+   *
+   * @example
+   * ```ts
+   * import { createApp } from 'pixora';
+   *
+   * const app = await createApp({ mount: document.body });
+   * app.pixi.stage.alpha = 0.5;
+   * app.requestRender();
+   * ```
+   */
+  requestRender: () => void;
+  /**
    * Stops the ticker and disposes scenes, services, the renderer, and the canvas.
    * Calls during a frame defer teardown to the end of that frame. Safe to call again.
    */
@@ -63,10 +83,11 @@ export const AppTicker = new InjectionToken<Ticker>('Pixora app ticker');
 /**
  * Initializes PixiJS, mounts an owned canvas, and starts the app's ticker.
  * Each frame applies viewport changes, advances one scene transition, publishes input,
- * updates active objects, flushes display bindings and layout, then renders.
+ * updates active objects, and flushes display bindings and layout. By default it draws
+ * when needed, including during active updates and tweens. The ticker keeps running between draws.
  * Call `destroy()` on the returned app to release the canvas and its resources.
  *
- * @param options - The mount and optional renderer, viewport, asset, and service configuration.
+ * @param options - The mount and optional render mode, renderer, viewport, assets, and services.
  * @throws Rejects if initialization fails, including an invalid mount, fit size, or asset manifest.
  * If cleanup also fails, rejects with an `AggregateError` containing both failures.
  *
@@ -125,7 +146,7 @@ export async function createApp<Scenes extends object = Record<string, unknown>>
 }
 
 function mountApp<Scenes extends object>(
-  { mount, providers, assets }: AppOptions,
+  { mount, providers, assets, render: renderMode = 'on-demand' }: AppOptions,
   pixi: Application,
   scope: Scope,
   design?: ViewportSize,
@@ -136,12 +157,21 @@ function mountApp<Scenes extends object>(
 
   const root = pixi.stage.addChild(new Container());
   const { viewport, textResolution, apply } = createViewport(mount, pixi, root, scope, design);
-  const queue = new FrameWriteQueue();
-  const beforeRender = new Set<BeforeRenderCallback>();
-  const layout = createLayoutRuntime(pixi.stage, viewport, mount.ownerDocument, services, () => readResolution(mount));
-  let closing = false;
+  const draw = createRenderRequest();
+  const requestRender = draw.request;
   let inFrame = false;
-  const isClosing = () => closing;
+  let wasHidden = pixi.canvas.hidden;
+  const queue = new FrameWriteQueue(requestRender);
+  const updateAnchors = new Set<AnchorUpdate>();
+  const layout = createLayoutRuntime({
+    stage: pixi.stage,
+    viewport,
+    document: mount.ownerDocument,
+    scope: services,
+    resolution: () => readResolution(mount),
+    requestRender,
+  });
+  const isClosing = () => draw.closing;
   const toViewport = (point: PointData) => root.toLocal(point);
   const inputRuntime = createInputRuntime(
     {
@@ -173,6 +203,7 @@ function mountApp<Scenes extends object>(
     input: inputRuntime,
     setAppInputActive: appInput.setActive,
     createAssets,
+    requestRender,
   });
   const injector = createInjector([
     ...(providers ?? []),
@@ -184,31 +215,83 @@ function mountApp<Scenes extends object>(
     { provide: TextResolution, useValue: textResolution ?? null },
     { provide: Layout, useValue: layout.layout },
     { provide: AppTicker, useValue: pixi.ticker },
-    { provide: BeforeRender, useValue: beforeRender },
+    { provide: UpdateAnchors, useValue: updateAnchors },
+    { provide: RenderRequest, useValue: requestRender },
     { provide: SceneManager, useValue: scenes.manager },
     { provide: ObjectWriteQueue, useValue: queue },
   ]);
-  const { ticker } = pixi;
+  const { ticker, canvas, renderer } = pixi;
 
+  if (renderMode === 'on-demand') {
+    requestRenderOnHtmlTextReady(renderer, scope, requestRender);
+  }
+
+  const document = mount.ownerDocument;
+  // Pixi replaces the public WebGPU device when restoration completes.
+  const readDevice = () => ('gpu' in renderer ? renderer.gpu.device : undefined);
+  let device = readDevice();
+  const onVisibilityChange = () => {
+    if (!document.hidden) {
+      requestRender();
+    }
+  };
+
+  renderer.on('resize', requestRender);
+  canvas.addEventListener('webglcontextrestored', requestRender);
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  scope.onDestroy(() => {
+    renderer.off('resize', requestRender);
+    canvas.removeEventListener('webglcontextrestored', requestRender);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+  });
   services.onDestroy(inputRuntime.clear);
   scope.onDestroy(scenes.destroy);
 
   function render(): void {
-    for (const callback of beforeRender) {
-      if (closing) {
-        return;
-      }
+    draw.pending = false;
 
-      runFrameStep(() => callback(pixi.stage));
+    try {
+      pixi.render();
+    } catch (error) {
+      requestRender();
+      reportFrameError(error);
+    }
+  }
+
+  function drawFrame(): void {
+    const hidden = canvas.hidden;
+    const nextDevice = readDevice();
+
+    if ((wasHidden && !hidden) || device !== nextDevice) {
+      requestRender();
     }
 
-    if (!closing) {
-      runFrameStep(() => pixi.render());
+    wasHidden = hidden;
+    device = nextDevice;
+
+    if (draw.closing || hidden) {
+      return;
+    }
+
+    for (const update of updateAnchors) {
+      try {
+        update(pixi.stage);
+      } catch (error) {
+        reportFrameError(error);
+      }
+
+      if (draw.closing) {
+        return;
+      }
+    }
+
+    if (renderMode === 'always' || draw.pending) {
+      render();
     }
   }
 
   function frame(): void {
-    if (closing || inFrame) {
+    if (draw.closing || inFrame) {
       return;
     }
 
@@ -219,9 +302,13 @@ function mountApp<Scenes extends object>(
 
       runFrameStep(() => {
         viewportChanged = apply();
+
+        if (viewportChanged) {
+          requestRender();
+        }
       });
 
-      if (closing) {
+      if (draw.closing) {
         return;
       }
 
@@ -230,23 +317,21 @@ function mountApp<Scenes extends object>(
       runFrameStep(inputRuntime.flush);
       runFrameStep(() => scenes.update(ticker.deltaMS));
 
-      if (closing) {
+      if (draw.closing) {
         return;
       }
 
       runFrameStep(() => queue.flush());
 
-      if (!closing) {
+      if (!draw.closing) {
         runFrameStep(() => layout.flush(viewportChanged));
       }
 
-      if (!closing && !pixi.canvas.hidden) {
-        render();
-      }
+      drawFrame();
     } finally {
       inFrame = false;
 
-      if (closing) {
+      if (draw.closing) {
         runFrameStep(() => scope.dispose());
       }
     }
@@ -266,12 +351,13 @@ function mountApp<Scenes extends object>(
     viewport,
     scenes: scenes.manager,
     injector,
+    requestRender,
     destroy() {
-      if (closing) {
+      if (draw.closing) {
         return;
       }
 
-      closing = true;
+      draw.closing = true;
 
       if (!inFrame) {
         scope.dispose();

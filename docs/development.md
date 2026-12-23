@@ -24,13 +24,16 @@ The development container bind-mounts the checkout to watch source edits. Depend
 
 ## Workspace checks
 
-Use Nx to run the same project checks as CI.
+Run the workspace checks from the repository root.
 
 ```sh
+pnpm exec stack-check
 pnpm nx sync:check
 pnpm nx run-many -t lint typecheck build test-ci
 pnpm nx run-many -t e2e
 ```
+
+`stack.json` selects the Stack profiles and lists the repository's deployables and exceptions. The baseline in `stack-baseline.json` is empty and may only shrink. Each exception requires a reason and a link to an architecture decision record (ADR).
 
 The Playwright suites build their dependencies first. Docs and Lantern Harbor run standalone previews on loopback ports 14321 and 15173. Run `pnpm nx e2e web-site` for the localized site suite. It boots the compiled gateway on port 14322, and the gateway suite uses port 13000. They use `/usr/bin/chromium` locally. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use another Chromium binary.
 

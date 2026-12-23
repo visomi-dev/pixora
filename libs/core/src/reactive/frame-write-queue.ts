@@ -20,6 +20,8 @@ export class FrameWriteQueue {
   private pending = createFrame();
   private flushing = false;
 
+  constructor(private readonly requestRender?: () => void) {}
+
   enqueue<T extends object, K extends keyof T>(scope: Scope, target: T, property: K, value: T[K]): void {
     if (scope.disposed) {
       return;
@@ -51,12 +53,13 @@ export class FrameWriteQueue {
   }
 
   flush(): void {
-    if (this.flushing) {
+    if (this.flushing || this.pending.writes.size === 0) {
       return;
     }
 
     const { writes } = this.pending;
     const errors: unknown[] = [];
+    let applied = false;
 
     this.pending = createFrame();
     this.flushing = true;
@@ -65,12 +68,17 @@ export class FrameWriteQueue {
       for (const write of writes.values()) {
         try {
           write();
+          applied = true;
         } catch (error) {
           errors.push(error);
         }
       }
     } finally {
       this.flushing = false;
+    }
+
+    if (applied) {
+      this.requestRender?.();
     }
 
     throwCollectedErrors(errors, 'Pixora frame writes failed.');

@@ -23,10 +23,13 @@ vi.mock('pixi.js', async (importOriginal) => {
   class TestApplication {
     readonly stage = new pixi.Container();
     readonly ticker = new pixi.Ticker();
+    readonly rendererEvents = new pixi.Container();
 
     renderer?: {
       canvas: HTMLCanvasElement;
-      resize: typeof pixiCalls.resize;
+      resize: (width: number, height: number, resolution: number) => void;
+      on: Pixi.Container['on'];
+      off: Pixi.Container['off'];
       events: Pick<Pixi.EventSystem, 'mapPositionToPoint'>;
     };
 
@@ -38,7 +41,12 @@ vi.mock('pixi.js', async (importOriginal) => {
       pixiCalls.init(options);
       this.renderer = {
         canvas: options.canvas as HTMLCanvasElement,
-        resize: pixiCalls.resize,
+        resize: (width, height, resolution) => {
+          pixiCalls.resize(width, height, resolution);
+          this.rendererEvents.emit('resize', width, height, resolution);
+        },
+        on: this.rendererEvents.on.bind(this.rendererEvents),
+        off: this.rendererEvents.off.bind(this.rendererEvents),
         events: {
           mapPositionToPoint(point, x, y) {
             Object.assign(point, { x, y });
@@ -61,6 +69,7 @@ vi.mock('pixi.js', async (importOriginal) => {
 
     destroy() {
       this.ticker.destroy();
+      this.rendererEvents.destroy();
       this.stage.destroy({ children: true });
       this.canvas?.remove();
       pixiCalls.destroy();

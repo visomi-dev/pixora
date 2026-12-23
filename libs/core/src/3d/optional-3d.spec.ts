@@ -364,3 +364,59 @@ test('routes overlapping HUD, 3D mesh, and empty view taps by draw order', async
   options.geometry.destroy();
   options.material.destroy();
 });
+
+test('draws a static View3D only when an input, selected camera, or anchor changes', async () => {
+  const width = signal(400);
+  const fov = signal(42);
+  const z = signal(-5);
+  let x = 0;
+
+  class Play extends Scene {
+    view!: View3D;
+    camera!: Camera3DObject;
+    label!: ContainerObject;
+
+    override onInit() {
+      this.view = this.add(View3D, { inputs: { width, height: 300 } });
+      this.camera = this.view.add(Camera3DObject, { inputs: { fov } });
+      this.label = this.add(ContainerObject);
+    }
+  }
+
+  const { app, scene, entering } = await enter(Play);
+
+  await entering;
+
+  function redraw(change: () => void) {
+    pixiCalls.render.mockClear();
+    change();
+    nextFrame(app);
+    expect(pixiCalls.render).toHaveBeenCalledOnce();
+    nextFrame(app);
+    expect(pixiCalls.render).toHaveBeenCalledOnce();
+  }
+
+  redraw(() => {
+    width.value = 320;
+  });
+  expect(scene.view.display.width).toBe(320);
+  redraw(() => scene.view.useCamera(scene.camera));
+  redraw(() => {
+    fov.value = 65;
+  });
+  expect(scene.view.display.camera.fov).toBe(65);
+
+  redraw(() => scene.view.anchor(scene.label, () => ({ x, y: 0, z: z.value })));
+
+  const left = scene.label.display.x;
+
+  redraw(() => {
+    x = 1;
+  });
+  expect(scene.label.display.x).toBeGreaterThan(left);
+
+  redraw(() => {
+    z.value = 5;
+  });
+  expect(scene.label.display.visible).toBe(false);
+});

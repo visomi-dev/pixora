@@ -94,6 +94,8 @@ await app.scenes.pop();
 
 Fit mode centers a fixed logical size and clips the scene to its bounds. The default resize mode tracks the mount's content area. Read `app.viewport.size.value`, `scale.value`, and `orientation.value` for viewport state. The app tries WebGPU, then WebGL with WebGL2 preferred. Set `renderer.preference` to select a backend.
 
+The ticker runs continuously. The default `render: 'on-demand'` draws the first frame and redraws when Pixora applies visual changes or runs active `onUpdate` hooks or tweens. Prefer signal-bound inputs for display changes. After direct PixiJS mutations from timers, promises, or DOM or PixiJS event handlers, call `app.requestRender()` to schedule one draw on the next frame. Use `render: 'always'` to draw every visible tick, such as when shared-ticker sprites, 3D model clips, video, or canvas textures update independently.
+
 Scene transitions run at frame boundaries. An optional `onPrepare(signal)` hook can load data before entry. A modal overlay pauses updates below it and keeps the underlying scenes visible. Use `onEnter`, `onExit`, `onPause`, and `onResume` for scene lifecycle work. Read `app.scenes.stack.value` for the keys in drawing order.
 
 Pass `providers` to `createApp` for shared services or to `register` for services created per entry. Inject `Viewport`, `AppTicker`, and `SceneManager` from scenes and objects. The underlying PixiJS application is available through `app.pixi`.

@@ -20,6 +20,8 @@ The sample can register a class or a function scene. It uses `defineObject(Model
 
 Bind `position` in metres, `rotation` as Euler angles in radians, and `scale` as a number or per-axis vector. Select a `Camera3DObject` with `view.useCamera(camera)` after adding it to the view. Its projection inputs include `mode`, `fov` in degrees, `zoom`, `near`, `far`, and `orthographicSize`. The default far plane is 1000 metres. Dispose the game objects or exit the scene to release the view and its nodes. Shared glTF resources stay alive as long as a registry view retains the source.
 
+Bound inputs, camera selection, and changes to projected HUD positions trigger draws in the default on-demand mode. The glTF loader waits for model textures before returning the source. Model clips start when you play them or enable autoplay in PixiJS 3D. Playing clips can advance on PixiJS's shared ticker. For those clips or independently changing material textures, request a draw after each change or use `render: 'always'`. You can also advance a model's player yourself in an active `onUpdate` hook with its `autoUpdate` disabled.
+
 ## Place a HUD and route pointer input
 
 `view.anchor(label, worldPoint)` runs after updates, tweens, queued display bindings, and layout. It uses `worldToScreen` and converts the result to the label parent's coordinates, so resizing, fit scaling, and layout placement take effect in the same render. Use a node's `toGlobal` to turn an offset in node-local coordinates into a world point. Anchoring manages the label's position and visibility, including hiding it behind a perspective camera. Place anchored objects as overlays with independent positions. The binding ends when the view or label is disposed, or when you call the returned cleanup function.

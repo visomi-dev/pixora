@@ -251,6 +251,9 @@ importers:
       '@typescript-eslint/parser':
         specifier: ^8.76.0
         version: 8.76.0(eslint@10.17.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
+      '@visomi/stack':
+        specifier: 0.1.1
+        version: 0.1.1
       astro:
         specifier: 7.5.2
         version: 7.5.2(patch_hash=6bfa716886371b07ec5eb7ad7f1f9c82be8bbf5da5ba916d1c2bc8da7c03cebb)(@types/node@24.19.5)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(ioredis@6.2.0(supports-color@7.2.0))(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
@@ -3277,6 +3280,11 @@ packages:
     resolution: {integrity: sha512-DpLMlAqlrk4zBVK3DiDjwKD0oq7pZNy+8BiIBRuByqb6dm5jsdoLMhIiyh/xR7+WejaW/1Ui+XgbgMNa4+zWJg==}
     cpu: [x64]
     os: [win32]
+
+  '@visomi/stack@0.1.1':
+    resolution: {integrity: sha512-lYEX7qSCIoTdYQF+7sAU3UW5DRv68FJ4uwEr3Etx7iVfFNX+qD3SPK6I9sH4RTpbaO8KdAOXDQigHcTzmLpKNA==}
+    engines: {node: 24.x}
+    hasBin: true
 
   '@vitest/mocker@5.1.2':
     resolution: {integrity: sha512-UGc97wUIy0Ji2+9GxzHEJiOhiwkaukgE7VYcUNnjpX3sWnwQ8XogmNXX4WyOukxYgKb8Nh2XFa7KId0ZjpmVhQ==}
@@ -6694,6 +6702,9 @@ packages:
       '@yuku-toolchain/wasm':
         optional: true
 
+  zod@4.6.6:
+    resolution: {integrity: sha512-4UmzQUF5fxvfcYHlbjBmejU+w+hbDnWFx4aS8kBx7nPBHcO2SqPbpAG8snbdg+Xse4pRefR98hgjFgIMCI/UhA==}
+
   zod@4.6.7:
     resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
@@ -9553,6 +9564,12 @@ snapshots:
 
   '@unrs/resolver-binding-win32-x64-msvc@1.13.0':
     optional: true
+
+  '@visomi/stack@0.1.1':
+    dependencies:
+      typescript: 6.0.3
+      yaml: 2.9.0
+      zod: 4.6.6
 
   '@vitest/mocker@5.1.2(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))':
     dependencies:
@@ -13194,6 +13211,8 @@ snapshots:
       '@yuku-toolchain/linux-x64': 0.30.2
       '@yuku-toolchain/win32-arm64': 0.30.2
       '@yuku-toolchain/win32-x64': 0.30.2
+
+  zod@4.6.6: {}
 
   zod@4.6.7: {}
 
