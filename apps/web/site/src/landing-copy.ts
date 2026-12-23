@@ -9,7 +9,7 @@ export const landing = {
     cta1: 'Crea tu primer juego',
     cta2: 'Juega Lantern Harbor',
     note: 'Código abierto con licencia MIT. La 1.0 está en alfa.',
-    hint: 'Mueve el barco y toca para disparar',
+    hint: 'Mueve la nave y toca para disparar',
     sigH: 'Cambia una señal y el juego responde',
     sigP: 'Mueve los controles. El farol lee cada valor y se actualiza solo.',
     styH: 'Escríbelo con funciones o con clases',
@@ -19,19 +19,19 @@ export const landing = {
     boxH: 'Las piezas de un juego, ya resueltas',
     tiles: [
       ['Escenas', 'Pasa de una a otra, o pon la pausa encima sin perder la partida.'],
-      ['Controles', 'Lee teclado, puntero, gestos y un gamepad virtual.'],
+      ['Controles', 'Lee el teclado, el puntero, los gestos y un gamepad virtual.'],
       ['Interfaz', 'Ancla marcadores y menús a la ventana del juego.'],
       ['Recursos y animación', 'Carga imágenes y fuentes por escena, y anima el valor de una señal.'],
       ['Mundos compartidos', 'Varios jugadores en una sala, con el servidor a cargo de las posiciones.', 'Ejemplo'],
-      ['3D', 'Suma modelos glTF y etiquetas 2D ancladas a ellos.', 'Experimental'],
+      ['3D', 'Agrega modelos glTF y ánclales etiquetas 2D.', 'Experimental'],
     ],
     agH: 'Tu agente también puede leer la documentación',
     agP: 'Las guías y la API están en texto plano. Copia esta instrucción y dásela a tu agente.',
     prompt:
-      'Lee https://pixora.visomi.dev/docs/llms.txt y crea un juego con Pixora: un barco que esquiva faroles de vidrio.',
+      'Lee https://pixora.visomi.dev/docs/llms.txt y crea un juego con Pixora: una nave que esquiva faroles de vidrio.',
     copy: 'Copiar',
     copied: 'Copiado',
-    stH: 'Pruébalo hoy desde el código',
+    stH: 'Pruébalo hoy desde el código fuente',
     stP: 'La API de la 1.0 todavía puede cambiar. Necesitas Node 24.15 y pnpm 12.15.',
     faq: [
       [
@@ -47,7 +47,7 @@ export const landing = {
         'Todavía no lo recomendamos. Es una versión alfa y su API puede cambiar.',
       ],
     ],
-    seaA: 'Un puerto de noche. Faroles de vidrio bajan hacia el agua y un barco les dispara.',
+    seaA: 'Un puerto de noche. Faroles de vidrio bajan hacia el agua y una nave les dispara.',
     stageA: 'Un farol de vidrio que cambia con los controles.',
   },
   en: {
