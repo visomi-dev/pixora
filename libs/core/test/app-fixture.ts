@@ -1,4 +1,10 @@
-import type { ApplicationOptions, Container, Ticker } from 'pixi.js';
+import {
+  type ApplicationOptions,
+  type Container,
+  type EventBoundary,
+  FederatedPointerEvent,
+  type Ticker,
+} from 'pixi.js';
 import type * as Pixi from 'pixi.js';
 import 'pixi.js/events';
 import { afterEach, beforeEach, type Mock, vi } from 'vitest';
@@ -149,6 +155,24 @@ export function nextFrame(app: { pixi: { ticker: Ticker } }, dt?: number): void 
 
 export function rootOf(app: { pixi: { stage: Container } }): Container {
   return app.pixi.stage.children[0];
+}
+
+export function syncTransforms(display: Container): void {
+  // The node renderer double skips the transform pass Pixi hit testing depends on.
+  display.getGlobalTransform(display.worldTransform);
+
+  for (const child of display.children) {
+    syncTransforms(child);
+  }
+}
+
+export function pixiPointer(boundary: EventBoundary, type: string, pointerId: number, x: number, y: number): void {
+  const event = new FederatedPointerEvent(boundary);
+
+  syncTransforms(boundary.rootTarget);
+  Object.assign(event, { pointerId, type, pointerType: pointerId === 1 ? 'mouse' : 'touch', button: 0 });
+  event.global.set(x, y);
+  boundary.mapEvent(event);
 }
 
 beforeEach(() => {

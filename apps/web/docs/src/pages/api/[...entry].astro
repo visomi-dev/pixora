@@ -48,8 +48,12 @@ const memberIds = sections.flatMap(({ members = [], groups = [] }) => [
 const contentIds = new Set([...memberIds, ...headings.map(({ slug }) => slug)]);
 const anchorAliases = new Map<string, string[]>();
 const signatureTarget = contentIds.has('signature') ? 'signature' : (headings[0]?.slug ?? '');
+const anchors = new Set(page?.anchors);
+if (page?.kind === 'Class' && contentIds.has('signature')) {
+  anchors.add('constructor');
+}
 let anchorTarget = '';
-for (const anchor of page?.anchors ?? []) {
+for (const anchor of anchors) {
   if (contentIds.has(anchor)) {
     anchorTarget = anchor;
   } else {

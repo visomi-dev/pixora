@@ -1,14 +1,21 @@
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 
-import { mountFixture, nextFrame, rootOf, stubTextCanvas } from '../../../../libs/core/test/app-fixture';
+import {
+  mountFixture,
+  nextFrame,
+  pixiPointer,
+  rootOf,
+  stubTextCanvas,
+  syncTransforms,
+} from '../../../../libs/core/test/app-fixture';
 
 // eslint-disable-next-line import-x/order -- Register the renderer fixture before importing Pixora.
-import { type App, Assets, Container, DOMAdapter, Texture } from 'pixora';
+import { type App, Assets, Circle, Container, DOMAdapter, EventBoundary, Texture } from 'pixora';
 
 import { createGame } from '../src/game';
 import { GameState } from '../src/game-state';
 import { type Screens } from '../src/navigation';
-import { BestScore, STARTING_LIVES } from '../src/settings';
+import { BestScore, HEIGHT, STARTING_LIVES, WIDTH } from '../src/settings';
 
 let app: App<Screens> | undefined;
 
@@ -20,7 +27,7 @@ afterEach(() => {
   app?.destroy();
 });
 
-async function openGame() {
+async function openGame(touch = false, viewportWidth?: number, viewportHeight?: number) {
   stubTextCanvas();
   // Only the renderer and browser asset decoding need substitutes in Node.
   vi.spyOn(DOMAdapter.get(), 'createCanvas').mockImplementation(
@@ -40,8 +47,8 @@ async function openGame() {
   );
   vi.spyOn(Assets, 'unload').mockResolvedValue(undefined);
 
-  const fixture = mountFixture();
-  const game = await createGame(fixture.mount, false);
+  const fixture = mountFixture(viewportWidth, viewportHeight);
+  const game = await createGame(fixture.mount, touch);
 
   app = game;
   void game.scenes.goTo('menu');
@@ -114,6 +121,63 @@ test('pauses the existing play scene modally and resumes its updates', async () 
 
   expect(rootOf(game).children[0]).toBe(scene);
   expect(advance.mock.calls.length).toBeGreaterThan(updates);
+});
+
+test.each([
+  [390, 844],
+  [844, 390],
+])('fits touch controls and keeps drag steering at %i × %i', async (width, height) => {
+  const advance = vi.spyOn(GameState.prototype, 'advance');
+  const { game } = await openGame(true, width, height);
+
+  press(game, 'Enter');
+
+  await show(game, ['play']);
+
+  const boundary = new EventBoundary(game.pixi.stage);
+  const scale = Math.min(width / WIDTH, height / HEIGHT);
+  const left = (width - WIDTH * scale) / 2;
+  const top = (height - HEIGHT * scale) / 2;
+
+  syncTransforms(game.pixi.stage);
+
+  const centerOf = (x: number) => {
+    const display = boundary.hitTest(left + x * scale, top + 690 * scale);
+    const hit = display.hitArea as Circle;
+
+    expect(hit).toBeInstanceOf(Circle);
+    const center = display.toGlobal(hit);
+    const radius = hit.radius * scale;
+
+    expect(radius * 2).toBeGreaterThanOrEqual(44);
+    expect(center.x - radius).toBeGreaterThan(left);
+    expect(center.x + radius).toBeLessThan(left + WIDTH * scale);
+    expect(center.y - radius).toBeGreaterThan(top + 640 * scale);
+    expect(center.y + radius).toBeLessThan(top + HEIGHT * scale);
+
+    return center;
+  };
+
+  const stick = centerOf(60);
+  const fire = centerOf(360);
+
+  pixiPointer(boundary, 'pointerdown', 2, stick.x, stick.y);
+  pixiPointer(boundary, 'pointermove', 2, stick.x + 32, stick.y);
+  pixiPointer(boundary, 'pointerdown', 3, fire.x, fire.y);
+  nextFrame(game);
+  expect(advance).toHaveBeenLastCalledWith(expect.any(Number), { axis: 1, fire: true, target: undefined });
+  pixiPointer(boundary, 'pointerup', 2, stick.x, stick.y);
+  pixiPointer(boundary, 'pointerup', 3, fire.x, fire.y);
+  nextFrame(game);
+  expect(advance).toHaveBeenLastCalledWith(expect.any(Number), { axis: 0, fire: false, target: undefined });
+
+  pixiPointer(boundary, 'pointerdown', 4, left + 200 * scale, top + 300 * scale);
+  pixiPointer(boundary, 'pointermove', 4, left + 300 * scale, top + 300 * scale);
+  nextFrame(game);
+  expect(advance).toHaveBeenLastCalledWith(expect.any(Number), { axis: 0, fire: true, target: expect.closeTo(300) });
+  pixiPointer(boundary, 'pointerup', 4, left + 300 * scale, top + 300 * scale);
+  nextFrame(game);
+  expect(advance).toHaveBeenLastCalledWith(expect.any(Number), { axis: 0, fire: false, target: undefined });
 });
 
 test('an idle patrol reaches game over and retry gets fresh lives and objects', async () => {
