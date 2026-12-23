@@ -58,23 +58,39 @@ const defaultDescriptions = new Map([
   ['""', 'an empty string'],
 ]);
 
-const entities = { '&#39;': "'", '&quot;': '"', '&lt;': '<', '&gt;': '>', '&amp;': '&' };
-
-export function omitRepeatedDefault(summary, value) {
+export function omitRepeatedDefault(parts, value) {
   if (value === undefined) {
-    return summary;
+    return parts;
   }
 
-  const unquoted = value.replace(/^(['"])(.*)\1$/, '$2');
-  const equivalent = defaultDescriptions.get(value);
+  const defaults = [value, value.replace(/^(['"])(.*)\1$/, '$2'), defaultDescriptions.get(value)];
+  const summary = parts.map(({ text }) => text).join('');
+  const kept = [];
+  let start = 0;
 
-  return summary
-    .replaceAll(/(^|(?<=[.!?])\s+)Defaults to (.*?)\.(?=\s|$)/gs, (sentence, _, phrase) => {
-      const described = phrase
-        .replace(/^<code>(.*)<\/code>$/, '$1')
-        .replaceAll(/&(?:#39|quot|lt|gt|amp);/g, (entity) => entities[entity]);
+  for (const match of summary.matchAll(/(?:^|(?<=[.!?])\s+)Defaults to (.*?)\.(?=\s|$)/gs)) {
+    if (defaults.includes(match[1])) {
+      kept.push([start, match.index]);
+      start = match.index + match[0].length;
+    }
+  }
 
-      return [value, unquoted, equivalent].includes(described) ? '' : sentence;
-    })
-    .trim();
+  if (kept.length === 0) {
+    return parts;
+  }
+
+  kept.push([start, summary.length]);
+  let offset = 0;
+
+  // Slice the original parts so retained code and links keep their formatting.
+  return parts.flatMap((part) => {
+    const from = offset;
+
+    offset += part.text.length;
+    const text = kept
+      .map(([rangeStart, rangeEnd]) => summary.slice(Math.max(from, rangeStart), Math.min(offset, rangeEnd)))
+      .join('');
+
+    return text ? [{ ...part, text }] : [];
+  });
 }

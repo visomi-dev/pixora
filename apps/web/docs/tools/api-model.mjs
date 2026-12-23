@@ -147,11 +147,17 @@ function link(label, href) {
   return href ? `<a href="${escape(href)}">${label}</a>` : label;
 }
 
-function render(parts = []) {
+function partText({ kind, text }) {
+  return kind === 'code' ? text.replaceAll(/^`+|`+$/g, '') : text;
+}
+
+function render(parts = [], textOf = partText) {
   return parts
     .map((part) => {
+      const text = escape(textOf(part));
+
       if (part.kind === 'code') {
-        return `<code>${escape(part.text.replaceAll(/^`+|`+$/g, ''))}</code>`;
+        return `<code>${text}</code>`;
       }
 
       if (part.kind === 'inline-tag') {
@@ -160,10 +166,10 @@ function render(parts = []) {
             ? part.target
             : reflectionUrl(part.target);
 
-        return link(escape(part.text), url);
+        return link(text, url);
       }
 
-      return escape(part.text);
+      return text;
     })
     .join('')
     .trim();
@@ -327,7 +333,11 @@ function membersFor(node) {
 
 function memberDetail(member, signatures, defaultValue) {
   const comments = [member.comment, member.getSignature?.comment, ...signatures.map(({ comment }) => comment)];
-  const summaries = comments.map((comment) => omitRepeatedDefault(render(comment?.summary), defaultValue));
+  const summaries = comments.map((comment) => {
+    const parts = (comment?.summary ?? []).map((part) => ({ ...part, text: partText(part) }));
+
+    return render(omitRepeatedDefault(parts, defaultValue), ({ text }) => text);
+  });
   const params = signatures.flatMap(({ parameters = [] }) =>
     parameters.flatMap((parameter) => {
       const description = render(parameter.comment?.summary);
@@ -573,17 +583,13 @@ function sectionsFor({ node, token, info, comments, summaries, options }) {
 function renderPage({ node, token, route, aliases = [], area, kind, source, isPublic }) {
   const info = signatureInfo(node);
   const comments = [node.comment, ...info.topSignatures.map(({ comment }) => comment), token?.comment].filter(Boolean);
-  const [lead = '', ...remarks] = unique(comments.map((comment) => render(comment.summary)));
+  const summaries = comments.map(({ summary }) => summary);
+  const leadParts = summaries.find((parts) => parts.some((part) => partText(part).trim())) ?? [];
+  const lead = render(leadParts);
+  const remarks = unique(summaries.map((parts) => render(parts))).filter((text) => text !== lead);
   const options = resolvedOptions(node);
   const summary = options ? lead.replace(' Each field accepts a value or a read-only signal.', '') : lead;
-  const description = summary
-    .replaceAll(/<[^>]+>/g, '')
-    .replaceAll('&#39;', "'")
-    .replaceAll('&quot;', '"')
-    .replaceAll('&amp;', '&')
-    .replaceAll('&lt;', '<')
-    .replaceAll('&gt;', '>')
-    .replaceAll(/\s+/g, ' ');
+  const description = leadParts.map(partText).join('').trim().replaceAll(/\s+/g, ' ');
   const sections = sectionsFor({ node, token, info, comments, summaries: remarks, options });
   const anchors = [route, ...aliases].flatMap((path) => legacy[`api/${path}/index.html`] ?? []);
   const examples = examplesFor([...comments, ...info.constructors.map(({ comment }) => comment)]);
