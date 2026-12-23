@@ -5,6 +5,6 @@ import DocsPage from '../layouts/docs-page.astro';
 const { title, description } = frontmatter;
 ---
 
-<DocsPage {title} {description} section="contributing" headings={getHeadings().filter(({ depth }) => depth === 2)}>
+<DocsPage {title} {description} headings={getHeadings().filter(({ depth }) => depth === 2)}>
   <Content />
 </DocsPage>

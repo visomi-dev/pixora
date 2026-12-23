@@ -10,31 +10,28 @@ export function sitePath(path = ''): string {
 type Guide = MarkdownInstance<{ title: string; description: string; order: number }>;
 
 const markdown = import.meta.glob<Guide>('../.generated/guides/*.md', { eager: true });
-const guideSources = import.meta.glob<string>('../.generated/guides/*.md', {
-  eager: true,
-  query: '?raw',
-  import: 'default',
-});
+const [guideSources = {}] = Object.values(
+  import.meta.glob<Record<string, string>>('../.generated/guide-text.json', { eager: true, import: 'default' }),
+);
 
 export const guides = Object.entries(markdown)
   .map(([file, { frontmatter, Content, getHeadings }]) => ({
     ...frontmatter,
     slug: file.slice('../.generated/guides/'.length, -3),
-    body: guideSources[file]?.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').trim(),
+    body: guideSources[file.slice('../.generated/guides/'.length, -3)],
     Content,
     headings: getHeadings(),
   }))
   .sort((first, second) => first.order - second.order);
 
 export const guideGroups = [
-  { title: 'Start', color: 'teal', slugs: ['installation', 'first-game'] },
-  { title: 'Core ideas', color: 'mint', slugs: ['signals', 'objects', 'dependency-injection'] },
+  { title: 'Start', slugs: ['installation', 'first-game'] },
+  { title: 'Core ideas', slugs: ['signals', 'objects', 'dependency-injection'] },
   {
     title: 'Build your game',
-    color: 'pink',
     slugs: ['scenes-and-overlays', 'input-and-events', 'assets-and-tweens', 'layout'],
   },
-  { title: 'Go further', color: 'amber', slugs: ['optional-3d', 'server-backed-games'] },
-].map(({ title, color, slugs }) => ({ title, color, guides: guides.filter(({ slug }) => slugs.includes(slug)) }));
+  { title: 'Go further', slugs: ['optional-3d', 'server-backed-games'] },
+].map(({ title, slugs }) => ({ title, guides: guides.filter(({ slug }) => slugs.includes(slug)) }));
 
 export const readingPath = guideGroups.flatMap((group) => group.guides);

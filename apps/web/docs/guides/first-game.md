@@ -34,15 +34,7 @@ Create `index.html` with a mount element for the game's canvas. Use `./main.js` 
 
 Save either sample below as `main.ts` next to `index.html`. If your build emits a JavaScript file, point the script tag to that output file.
 
-### Function definition
-
-```ts include=first-game-functional
-
-```
-
-### Class definition
-
-```ts include=first-game
+```ts include=first-game forms
 
 ```
 

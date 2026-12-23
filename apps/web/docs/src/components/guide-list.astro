@@ -1,30 +1,42 @@
 ---
 import { guideGroups, sitePath } from '../navigation';
 
-type Props = { groups?: typeof guideGroups; showDescriptions?: boolean };
-const { groups = guideGroups, showDescriptions = false } = Astro.props;
+type Props = { groups?: typeof guideGroups; reference?: boolean };
+const { groups = guideGroups, reference = false } = Astro.props;
 ---
 
-<div class="guide-groups">
-  {groups.map(({ title, color, guides }) => (
-    <section class:list={['guide-group', `guide-group-${color}`]}>
+<div class="cols">
+  {groups.map(({ title, guides }) => (
+    <section>
       <h3>{title}</h3>
 
-      <ul role="list">
-        {guides.map((guide) => (
+      <ul class="rows">
+        {guides.map(({ title, slug, description }) => (
           <li>
-            <a href={sitePath(`guides/${guide.slug}/`)}>
-              <span>
-                {guide.title}
+            <a href={sitePath(`guides/${slug}/`)}>
+              <b>{title}</b>
 
-                {showDescriptions && <small class="block py-1 leading-snug">{guide.description}</small>}
-              </span>
-
-              <span aria-hidden="true">→</span>
+              <small>{description}</small>
             </a>
           </li>
         ))}
       </ul>
     </section>
   ))}
+
+  {reference && (
+    <section>
+      <h3 id="reference-title">API reference</h3>
+
+      <ul class="rows">
+        <li>
+          <a href={sitePath('api/')}>
+            <b>Browse by area</b>
+
+            <small>Look up Pixora exports by topic.</small>
+          </a>
+        </li>
+      </ul>
+    </section>
+  )}
 </div>

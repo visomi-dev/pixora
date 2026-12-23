@@ -2,23 +2,29 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 import { docsBase, expandSamples, rewriteApiLinks } from './markdown.mjs';
 
-const guides = new URL('../guides/', import.meta.url);
-const generated = new URL('../.generated/', import.meta.url);
-const renderedGuides = new URL('guides/', generated);
-const api = new URL('api/', generated);
+const api = new URL('../.generated/api/', import.meta.url);
 const base = docsBase(process.env.DOCS_BASE_PATH);
 
-mkdirSync(renderedGuides, { recursive: true });
+const guideDir = new URL('../guides/', import.meta.url);
+const rendered = new URL('../.generated/guides/', import.meta.url);
 
-for (const file of readdirSync(guides).filter((name) => name.endsWith('.md'))) {
-  const source = readFileSync(new URL(file, guides), 'utf8');
+mkdirSync(rendered, { recursive: true });
 
-  writeFileSync(new URL(file, renderedGuides), expandSamples(source));
+const guideSources = {};
+
+for (const file of readdirSync(guideDir).filter((name) => name.endsWith('.md'))) {
+  const source = readFileSync(new URL(file, guideDir), 'utf8');
+
+  writeFileSync(new URL(file, rendered), expandSamples(source, { interactive: true }));
+  guideSources[file.slice(0, -3)] = expandSamples(source)
+    .replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '')
+    .trim();
 }
+
+writeFileSync(new URL('../.generated/guide-text.json', import.meta.url), JSON.stringify(guideSources));
 
 for (const file of readdirSync(api, { recursive: true }).filter((name) => name.endsWith('.md'))) {
   const path = new URL(file, api);
-  const source = readFileSync(path, 'utf8');
 
-  writeFileSync(path, rewriteApiLinks(source, file, base));
+  writeFileSync(path, rewriteApiLinks(readFileSync(path, 'utf8'), file, base));
 }

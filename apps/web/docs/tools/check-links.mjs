@@ -16,6 +16,7 @@ const files = new Set(
 );
 const html = new Map();
 const errors = [];
+const publicRoutes = JSON.parse(readFileSync(new URL('./public-routes.json', import.meta.url), 'utf8'));
 let checked = 0;
 
 function check(href, source) {
@@ -56,6 +57,13 @@ for (const file of files) {
   const ids = new Set([...body.matchAll(/<[^>]*?\sid="([^"]+)"/g)].map((match) => match[1]));
 
   html.set(file, { body, ids });
+}
+
+for (const [route, anchors] of Object.entries(publicRoutes)) {
+  assert.ok(html.has(route), `Public route is missing: ${route}`);
+  for (const id of anchors) {
+    assert.ok(html.get(route).ids.has(id), `Public anchor is missing: ${route}#${id}`);
+  }
 }
 
 for (const [file, { body }] of html) {
