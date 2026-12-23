@@ -494,7 +494,7 @@ test('redirects to English and serves localized 404 pages through the gateway', 
 test('serves the docs and game through the gateway', async ({ page }) => {
   await page.goto('/docs/');
 
-  await expect(page.getByRole('heading', { name: 'Build games with Pixora' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pixora documentation' })).toBeVisible();
 
   await page.goto('/play/');
 

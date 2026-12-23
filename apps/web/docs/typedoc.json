@@ -7,6 +7,7 @@
   "name": "API reference",
   "readme": "none",
   "out": "./.generated/api",
+  "json": "./.generated/model.json",
   "entryFileName": "index",
   "hidePageHeader": true,
   "hideBreadcrumbs": true,

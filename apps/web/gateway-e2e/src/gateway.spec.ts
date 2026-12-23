@@ -39,7 +39,7 @@ test('serves the site, docs and playable game without browser errors', async ({ 
 
   await page.goto('/docs/');
 
-  await expect(page.getByRole('heading', { name: 'Build games with Pixora' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pixora documentation' })).toBeVisible();
 
   const switcher = page.getByRole('button', { name: 'Dark theme' });
 

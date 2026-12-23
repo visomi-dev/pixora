@@ -1,13 +1,26 @@
 ---
-import headlineFont from '@fontsource/unbounded/files/unbounded-latin-700-normal.woff2?url';
+import type { MarkdownHeading } from 'astro';
 
+import GuideNav from '../components/guide-nav.astro';
+import Icon from '../components/icon.astro';
+import PageOutline from '../components/page-outline.astro';
 import ThemeToggle from '../components/theme-toggle.astro';
 import { repository, sitePath } from '../navigation';
 
 import '../styles/global.css';
 
-type Props = { title: string; description: string };
-const { title, description } = Astro.props;
+type Props = {
+  title: string;
+  description: string;
+  headings?: MarkdownHeading[];
+  section?: 'guides' | 'api';
+  apiArea?: string;
+};
+const { title, description, headings = [], section = 'guides', apiArea } = Astro.props;
+const tabs = [
+  { id: 'guides', label: 'Guides', href: sitePath('guides/') },
+  { id: 'api', label: 'API reference', href: sitePath('api/') },
+] as const;
 ---
 
 <!doctype html>
@@ -23,60 +36,157 @@ const { title, description } = Astro.props;
 
     <link rel="icon" href="data:," />
 
-    <link rel="preload" href={headlineFont} as="font" type="font/woff2" crossorigin="anonymous" />
-
     <link rel="stylesheet" href={sitePath('_astro/highlight.css')} />
 
     <script is:inline src={sitePath('theme.js')}></script>
+
+    <script is:inline src={sitePath('docs.js')} data-index={sitePath('search-index.json')}></script>
   </head>
 
-  <body class="flex min-h-screen flex-col">
-    <a class="skip-link action action-primary" href="#main">
+  <body>
+    <a class="skip-link" href="#main">
       Skip to content
     </a>
 
-    <header class="site-header">
-      <div class="shell site-bar">
-        <a class="wordmark" href="/">
-          Pixora
-        </a>
+    <header class="top">
+      <button class="icon burger" type="button" aria-label="Open the docs menu" aria-haspopup="dialog" data-menu-open>
+        <Icon name="menu" />
+      </button>
 
-        <nav aria-label="Main navigation">
-          <a href={sitePath()} aria-current={Astro.url.pathname === sitePath() ? 'page' : 'location'}>
-            Docs
+      <a class="brand" href={sitePath()}>
+        Pixora <span>Docs</span>
+      </a>
+
+      <nav class="tabs" aria-label="Sections">
+        {tabs.map(({ id, label, href }) => (
+          <a {href} aria-current={section === id ? 'location' : undefined}>
+            {label}
           </a>
+        ))}
+      </nav>
 
-          <a href="/play/">Play</a>
+      <button class="icon find" type="button" aria-label="Search the docs" aria-haspopup="dialog" data-search-open>
+        <Icon name="search" />
 
-          <a href={repository}>GitHub</a>
-        </nav>
+        <b>Search</b>
 
-        <ThemeToggle />
-      </div>
+        <kbd aria-hidden="true">/</kbd>
+      </button>
+
+      <a class="icon gh" href={repository} aria-label="Pixora on GitHub">
+        <Icon name="github" />
+      </a>
+
+      <ThemeToggle />
     </header>
 
-    <main id="main" tabindex="-1" class="min-w-0 flex-1">
-      <slot />
-    </main>
+    {headings.length > 0 && (
+      <details class="here">
+        <summary>
+          <Icon name="chevron" />
 
-    <footer class="site-footer">
-      <div class="shell site-footer-inner">
-        <a class="wordmark" href="/">
-          Pixora
-        </a>
+          <b>On this page</b>
 
-        <nav aria-label="Footer">
-          <a href={sitePath('guides/')}>Guides</a>
+          <span data-current-heading>Overview</span>
+        </summary>
 
-          <a href={sitePath('api/')}>API reference</a>
+        <PageOutline {headings} />
+      </details>
+    )}
 
-          <a href={sitePath('contributing/')}>Contributing</a>
+    <details class="native-menu">
+      <summary>Browse documentation</summary>
 
-          <a href={sitePath('llms.txt')}>llms.txt</a>
+      <nav aria-label="Sections">
+        {tabs.map(({ label, href }) => (
+          <a {href}>{label}</a>
+        ))}
+      </nav>
 
-          <a href={sitePath('llms-full.txt')}>llms-full.txt</a>
-        </nav>
+      <GuideNav {section} {apiArea} />
+    </details>
+
+    <div class:list={['wrap', { 'has-outline': headings.length > 0 }]}>
+      <nav class="rail" aria-label="Documentation">
+        <GuideNav {section} {apiArea} />
+      </nav>
+
+      <main id="main" tabindex="-1">
+        <article>
+          <slot />
+
+          <footer class="foot" aria-label="Documentation links">
+            <a href={sitePath('contributing/')}>Contributing</a>
+
+            <a href={sitePath('llms.txt')}>llms.txt</a>
+
+            <a href={sitePath('llms-full.txt')}>llms-full.txt</a>
+          </footer>
+        </article>
+      </main>
+
+      {headings.length > 0 && (
+        <aside class="right">
+          <p>On this page</p>
+
+          <PageOutline {headings} />
+        </aside>
+      )}
+    </div>
+
+    <dialog id="menu" aria-label="Docs menu" data-section={section}>
+      <div class="mhead">
+        <div class="menu-tabs" role="tablist" aria-label="Sections">
+          {tabs.map(({ id, label }) => (
+            <button
+              id={`menu-tab-${id}`}
+              role="tab"
+              type="button"
+              aria-selected={section === id}
+              aria-controls={`menu-panel-${id}`}
+              tabindex={section === id ? 0 : -1}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <button type="button" class="icon" data-close aria-label="Close menu" autofocus>
+          <Icon name="close" />
+        </button>
       </div>
-    </footer>
+
+      {tabs.map(({ id }) => (
+        <div id={`menu-panel-${id}`} role="tabpanel" aria-labelledby={`menu-tab-${id}`} hidden={section !== id}>
+          <GuideNav section={id} {apiArea} />
+        </div>
+      ))}
+    </dialog>
+
+    <dialog id="search" aria-label="Search documentation">
+      <div class="search-bar">
+        <input
+          type="search"
+          aria-label="Search documentation"
+          placeholder="Search documentation…"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-controls="search-results"
+          aria-expanded="false"
+          autocomplete="off"
+          autofocus
+        />
+
+        <button type="button" data-close>
+          Close
+        </button>
+      </div>
+
+      <p class="none" role="status"></p>
+
+      <ul class="hits" id="search-results" role="listbox" aria-label="Search results"></ul>
+    </dialog>
+
+    <p class="sr-only" aria-live="polite" data-copy-status></p>
   </body>
 </html>

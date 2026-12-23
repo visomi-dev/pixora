@@ -10,15 +10,7 @@ Install `@pixi/sound@^6.2.0` and import `pixora/sound` before loading assets so 
 
 Serve `laser.mp3` from your game, then pass `manifest` as `assets` and `providers` as `providers` to `createApp`. Register `Play` with the scene manager. Each sample prepares the effect and plays it on a canvas tap.
 
-### Function definition
-
-```ts include=sound-functional
-
-```
-
-### Class definition
-
-```ts include=sound
+```ts include=sound forms
 
 ```
 

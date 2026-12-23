@@ -5,23 +5,27 @@ import { fileURLToPath } from 'node:url';
 
 const shikiStyle = /(<(?:pre|span)\b[^>]*?) style="(--shiki-[^"]+)"/g;
 
-// Keep Shiki's token scopes and use harbor colors for their foregrounds and surfaces.
-const harborColors = {
-  '#6a737d': '#506a70',
-  '#e36209': '#99501b',
-  '#ffab70': '#ffc97e',
-  '#005cc5': '#09564c',
-  '#79b8ff': '#88ead2',
-  '#032f62': '#154362',
-  '#9ecbff': '#91dafa',
-  '#6f42c1': '#67408f',
-  '#b392f0': '#cbb4fa',
-  '#24292e': '#102635',
-  '#e1e4e8': '#eafaf6',
-  '#d73a49': '#802b66',
-  '#f97583': '#f3a9e0',
-  '#22863a': '#23643d',
-  '#85e89d': '#a5dfac',
+const syntaxColors = {
+  light: {
+    '6a737d': '#53656e',
+    e36209: '#9a4a12',
+    '005cc5': '#0a6a5d',
+    '032f62': '#1d5a8a',
+    '6f42c1': '#6a3fa0',
+    '24292e': '#17252d',
+    d73a49: '#9b2f73',
+    '22863a': '#0a6a5d',
+  },
+  dark: {
+    '6a737d': '#9fb0b7',
+    ffab70: '#f7bd7f',
+    '79b8ff': '#7edcc6',
+    '9ecbff': '#93cdf2',
+    b392f0: '#c9b3f7',
+    e1e4e8: '#e4ecee',
+    f97583: '#f0a3d9',
+    '85e89d': '#8ee3cf',
+  },
 };
 
 async function moveStyles(dir) {
@@ -33,15 +37,9 @@ async function moveStyles(dir) {
     const path = join(file.parentPath, file.name);
     const html = await readFile(path, 'utf8');
     const updated = html.replaceAll(shikiStyle, (_match, tag, original) => {
-      const style = original
-        .replace('--shiki-light-bg:#fff', '--shiki-light-bg:#f2f8f5')
-        .replace('--shiki-dark-bg:#24292e', '--shiki-dark-bg:#04101b')
-        .replaceAll(/(--shiki-(light|dark):)(#[\da-f]{6})/gi, (_color, property, theme, hex) => {
-          const color =
-            theme === 'dark' && hex.toLowerCase() === '#6a737d' ? '#b3d0d2' : harborColors[hex.toLowerCase()];
-
-          return property + (color ?? hex);
-        });
+      const style = original.replaceAll(/(--shiki-(light|dark):)#([a-f0-9]{6})/gi, (color, property, theme, hex) =>
+        syntaxColors[theme][hex.toLowerCase()] ? `${property}${syntaxColors[theme][hex.toLowerCase()]}` : color,
+      );
       const id = createHash('sha256').update(style).digest('hex').slice(0, 12);
 
       rules.set(id, `[data-shiki="${id}"]{${style}}`);
