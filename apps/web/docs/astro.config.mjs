@@ -2,7 +2,6 @@ import { cp } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'astro/config';
 import { defaultClientConditions, defaultServerConditions } from 'vite';
 
@@ -25,7 +24,6 @@ export default defineConfig({
   server: { host: '127.0.0.1', port: resolvePorts().docs },
   devToolbar: { enabled: false },
   vite: {
-    plugins: [tailwindcss()],
     build: { assetsInlineLimit: 0, sourcemap: 'hidden' },
     resolve: {
       alias: [

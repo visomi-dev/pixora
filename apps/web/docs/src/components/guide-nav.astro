@@ -1,51 +1,76 @@
 ---
-import { guideGroups, sitePath } from '../navigation';
+import { areas, pagesByRoute } from '../api-data';
+import { guideGroups, repository, sitePath } from '../navigation';
 
-const links = [
-  { name: 'API reference', href: sitePath('api/') },
-  { name: 'Contributing', href: sitePath('contributing/') },
-];
+import Icon from './icon.astro';
+
+type Props = { section: 'guides' | 'api'; apiArea?: string };
+const { section, apiArea } = Astro.props;
+const current = (path: string) => (Astro.url.pathname === sitePath(path) ? 'page' : undefined);
 ---
 
-<nav aria-label="Documentation" class="guide-nav">
-  <a
-    class="nav-link"
-    href={sitePath('guides/')}
-    aria-current={Astro.url.pathname === sitePath('guides/') ? 'page' : undefined}
-  >
-    All guides
-  </a>
-
-  {guideGroups.map(({ title, guides }) => (
-    <div class="guide-nav-group">
-      <p>{title}</p>
-
-      <ul role="list">
-        {guides.map((guide) => {
-          const href = sitePath(`guides/${guide.slug}/`);
-          return (
-            <li>
-              <a class="nav-link" href={href} aria-current={Astro.url.pathname === href ? 'page' : undefined}>
-                {guide.title}
-              </a>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  ))}
-
-  <div class="guide-nav-group">
-    {links.map(({ name, href }) => (
-      <a
-        class="nav-link"
-        href={href}
-        aria-current={
-          Astro.url.pathname.startsWith(href) ? (Astro.url.pathname === href ? 'page' : 'location') : undefined
-        }
-      >
-        {name}
+<div class="side">
+  {section === 'guides' ? (
+    <>
+      <a href={sitePath()} aria-current={current('')}>
+        Overview
       </a>
-    ))}
-  </div>
-</nav>
+
+      {guideGroups.map(({ title, guides }) => (
+        <>
+          <p>{title}</p>
+
+          <ul>
+            {guides.map(({ title, slug }) => (
+              <li>
+                <a href={sitePath(`guides/${slug}/`)} aria-current={current(`guides/${slug}/`)}>
+                  {title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      ))}
+
+      <p>Project</p>
+
+      <ul>
+        <li>
+          <a href={sitePath('contributing/')} aria-current={current('contributing/')}>
+            Contributing
+          </a>
+        </li>
+
+        <li>
+          <a href={repository}>GitHub</a>
+        </li>
+      </ul>
+    </>
+  ) : (
+    <>
+      <a href={sitePath('api/')} aria-current={current('api/')}>
+        All exports
+      </a>
+
+      {areas.map(({ name, routes }) => (
+        <details open={name === apiArea}>
+          <summary>
+            {name}
+
+            <Icon name="chevron" />
+          </summary>
+
+          <ul>
+            {routes.map((route) => (
+              <li>
+                <a href={sitePath(`api/${route}/`)} aria-current={current(`api/${route}/`)}>
+                  <code>{pagesByRoute.get(route)?.name}</code>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ))}
+    </>
+  )}
+</div>

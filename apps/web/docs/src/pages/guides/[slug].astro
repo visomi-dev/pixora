@@ -1,14 +1,20 @@
 ---
+import { linkGuideApi } from '../../../tools/markdown.mjs';
+import { areas, pagesByRoute } from '../../api-data';
 import DocsPage from '../../layouts/docs-page.astro';
-import { guides } from '../../navigation';
+import { guides, sitePath } from '../../navigation';
 
 export function getStaticPaths() {
   return guides.map((guide) => ({ params: { slug: guide.slug }, props: guide }));
 }
 
-const { title, description, slug, Content, headings } = Astro.props;
+const { title, description, slug, compiledContent, headings } = Astro.props;
+const publicExports = new Map(
+  areas.flatMap(({ routes }) => routes.map((route) => [pagesByRoute.get(route)!.name, sitePath(`api/${route}/`)])),
+);
+const content = await compiledContent();
 ---
 
 <DocsPage {title} {description} {slug} {headings} section="guides">
-  <Content />
+  <Fragment set:html={linkGuideApi(content, publicExports)} />
 </DocsPage>

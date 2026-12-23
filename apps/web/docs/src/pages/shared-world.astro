@@ -3,43 +3,31 @@ import Site from '../layouts/site.astro';
 ---
 
 <Site title="Shared world" description="Move around a small Pixora world with another player.">
-  <div class="shell demo-page">
-    <h1 class="page-title">Shared world</h1>
+  <h1>Shared world</h1>
 
-    <p class="demo-intro">Join from two windows with the same room name. Focus the game and use the arrow keys.</p>
+  <p class="lead">Join from two windows with the same room name. Focus the game and use the arrow keys.</p>
 
-    <form class="my-5 flex flex-wrap items-end gap-3" data-join hidden>
-      <label class="grid min-w-0 gap-1 text-sm font-semibold">
+  <div class="doc-body">
+    <form class="demo-form" data-join hidden>
+      <label>
         Room
-        <input
-          class="min-h-11 w-44 max-w-full rounded-lg border border-line bg-canvas px-3 font-mono"
-          name="room"
-          value="plaza"
-          pattern="[a-z0-9\-]{1,32}"
-          required
-        />
+        <input name="room" value="plaza" pattern="[a-z0-9\-]{1,32}" required />
       </label>
 
-      <button class="action action-primary" type="submit">
+      <button class="action" type="submit">
         Join room
       </button>
     </form>
 
-    <div
-      class="demo-stage aspect-video max-w-3xl"
-      data-world
-      tabindex="0"
-      role="region"
-      aria-label="Shared world game"
-    ></div>
+    <div class="demo-stage" data-world tabindex="0" role="region" aria-label="Shared world game"></div>
 
     <noscript>
-      <p class="mt-4">Enable JavaScript to join the shared world.</p>
+      <p>Enable JavaScript to join the shared world.</p>
     </noscript>
 
-    <p class="mt-3 text-muted" role="status" data-status></p>
+    <p role="status" data-status></p>
 
-    <ul class="mt-3 text-muted" aria-label="Players" data-players></ul>
+    <ul aria-label="Players" data-players></ul>
   </div>
 </Site>
 

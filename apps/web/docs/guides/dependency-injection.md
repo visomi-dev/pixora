@@ -8,15 +8,7 @@ order: 5
 
 Put shared configuration and services in `createApp({ providers })`. Put per-entry services in the options for `app.scenes.register`. The scene injector uses its own providers first, then falls back to the app injector.
 
-### Function definition
-
-```ts include=dependency-injection-functional
-
-```
-
-### Class definition
-
-```ts include=dependency-injection
+```ts include=dependency-injection forms
 
 ```
 

@@ -21,12 +21,7 @@
       "executor": "nx:run-commands",
       "cache": true,
       "dependsOn": ["^typecheck"],
-      "inputs": [
-        "production",
-        "^production",
-        "webStyles",
-        { "externalDependencies": ["typescript", "astro", "@astrojs/check"] }
-      ],
+      "inputs": ["production", "^production", { "externalDependencies": ["typescript", "astro", "@astrojs/check"] }],
       "options": {
         "cwd": "apps/web/docs",
         "command": "astro check --tsconfig tsconfig.app.json",
@@ -42,7 +37,6 @@
       "inputs": [
         "production",
         "^production",
-        "webStyles",
         {
           "env": "DOCS_BASE_PATH"
         },
@@ -58,6 +52,7 @@
         "commands": [
           "typedoc --options apps/web/docs/typedoc.json",
           "node apps/web/docs/tools/prepare-markdown.mjs",
+          "node apps/web/docs/tools/api-model.mjs",
           "astro build --root apps/web/docs"
         ],
         "parallel": false
