@@ -5,7 +5,7 @@ import LandingActions from './LandingActions.astro';
 
 type Props = { copy: LandingCopy; spanish: boolean };
 const { copy, spanish } = Astro.props;
-const fallback = spanish ? 'Texto seleccionado. Cópialo manualmente.' : 'Text selected. Copy it manually.';
+const fallback = spanish ? 'Seleccionamos el texto. Cópialo desde tu dispositivo.' : 'Text selected. Copy it manually.';
 const commands = `git clone https://github.com/visomi-dev/pixora
 cd pixora
 pnpm install --frozen-lockfile

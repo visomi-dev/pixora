@@ -3,11 +3,7 @@ import DocsPage from '../../layouts/docs-page.astro';
 import { guides, sitePath } from '../../navigation';
 ---
 
-<DocsPage
-  title="Guides"
-  description="Set up the Pixora rewrite and build a game one feature at a time."
-  section="guides"
->
+<DocsPage title="Guides" description="Set up Pixora and build a game one feature at a time." section="guides">
   <ul class="grid list-none! gap-3 pl-0!">
     {guides.map(({ title, description, slug }) => (
       <li class="mt-0! rounded-lg border border-line bg-panel px-4 py-3">

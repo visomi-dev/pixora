@@ -42,8 +42,8 @@ pnpm nx run-many -t e2e
 
 Use `pnpm dev` to start the gateway and the individual app servers. Use `pnpm nx serve web-gateway` to preview the home page, docs, and game together at [127.0.0.1:3000](http://127.0.0.1:3000/). Michael deploys the [gateway](apps/web/gateway/) to Railway.
 
-The Pixora build uses tsdown to write bundled ESM, TypeScript declarations, and source maps to `dist/libs/core/`. See the [development guide](docs/development.md) for the Nx generator commands and Chromium configuration. Earlier design documents are available in the [legacy archive](docs/legacy/).
+The Pixora build uses tsdown to write bundled ESM, TypeScript declarations, and source maps to `dist/libs/core/`. See the [development guide](docs/development.md) for the Nx generator commands and Chromium configuration.
 
 ## Releases
 
-The 1.0 alphas use the npm dist-tag `next`. See the [changelog](libs/core/CHANGELOG.md), the [migration note](libs/core/README.md#migrating-from-07), and the [manual release procedure](docs/releasing.md).
+Pixora 1.0 is in alpha. Its API can still change, and the alpha is not on npm yet. [Run it from the repository](apps/web/docs/guides/installation.md#set-up-the-repository). See the [changelog](libs/core/CHANGELOG.md) and the [manual release procedure](docs/releasing.md).

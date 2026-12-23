@@ -4,10 +4,11 @@
     "importHelpers": false,
     "lib": ["es2022", "dom"],
     "noUnusedLocals": false,
+    "resolveJsonModule": true,
     "rootDir": "src",
     "outDir": "../../dist/out-tsc/core/lib",
     "tsBuildInfoFile": "../../dist/out-tsc/core/lib/tsconfig.lib.tsbuildinfo"
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "package.json"],
   "exclude": ["src/**/*.spec.ts", "src/**/*.test.ts"]
 }

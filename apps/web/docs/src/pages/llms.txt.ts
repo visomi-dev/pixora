@@ -12,7 +12,7 @@ export const GET: APIRoute = ({ site }) => {
       '',
       '> A TypeScript library for browser games with PixiJS, signals, and game objects.',
       '',
-      'These docs cover the unreleased rewrite. The npm release (0.7.0) uses the previous, incompatible API.',
+      `Pixora 1.0 is in alpha. Its API can still change, and the alpha is not on npm yet. [Run it from the repository](${url('guides/installation/#set-up-the-repository')}).`,
       '',
       '## Guides',
       '',
