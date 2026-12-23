@@ -23,7 +23,7 @@ type ToneManifest = { assets: { tone: ReturnType<typeof asset<Sound>>; music: Re
 type TapResult = { state: AudioContextState; result: 'completed' | 'stopped'; heard: boolean };
 type Menu = {
   context: AudioContext;
-  releaseResume: () => void;
+  releaseResume?: () => void;
   music?: Sound;
   loop?: SoundPlayback;
   tap?: Promise<TapResult>;
@@ -74,7 +74,7 @@ async function createSoundApp(url = './vis265-tone.wav', menu?: Menu) {
         const playback = player.audio.play(tone, { speed: 1.5 });
 
         menu.tap = observePlayback(tone, playback, state);
-        menu.releaseResume();
+        menu.releaseResume?.();
       }, host.scope);
     });
   });
@@ -156,7 +156,13 @@ declare global {
     context: AudioContext;
     first: Awaited<ReturnType<typeof createSoundApp>>;
     tone: Sound;
-    before: { activated: boolean; initialState: AudioContextState; state: AudioContextState; musicInstances: number };
+    before: {
+      activated: boolean;
+      initialState: AudioContextState;
+      state: AudioContextState;
+      time: number;
+      musicInstances: number;
+    };
     menu?: Menu;
     keyboardTap?: Promise<TapResult>;
     hasOutput: typeof hasOutput;
@@ -170,16 +176,22 @@ if (!(sound.context instanceof webaudio.WebAudioContext)) {
 const context = sound.context.audioContext;
 const initialState = context.state;
 const keyboard = location.pathname.endsWith('/vis265-keyboard/');
+const chromium = document.documentElement.dataset['browser'] === 'chromium';
 let menu: Menu | undefined;
 
-if (keyboard) {
+// WebKit's suspend() can stay pending on a cold, autoplay-locked context.
+if (keyboard && chromium) {
   await context.suspend();
 }
 
 if (location.pathname.endsWith('/vis265-menu/')) {
-  const heldMenu = await holdResumeUntilTap(context);
+  menu = { context };
 
-  menu = heldMenu;
+  if (chromium) {
+    const heldMenu = await holdResumeUntilTap(context);
+
+    menu = heldMenu;
+  }
 }
 
 const first = await createSoundApp(undefined, menu);
@@ -188,6 +200,7 @@ const before = {
   activated: navigator.userActivation.hasBeenActive,
   initialState,
   state: context.state,
+  time: context.currentTime,
   musicInstances: menu?.music?.instances.length ?? 0,
 };
 

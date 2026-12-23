@@ -28,9 +28,19 @@ function makeTone(): Buffer {
 }
 
 test.use({
-  launchOptions: {
-    executablePath: process.env['PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH'] ?? '/usr/bin/chromium',
-    args: ['--autoplay-policy=document-user-activation-required', '--enable-unsafe-swiftshader'],
+  launchOptions: async ({ browserName, launchOptions }, use) => {
+    await use(
+      browserName === 'chromium'
+        ? {
+            ...launchOptions,
+            args: [
+              ...(launchOptions.args ?? []),
+              '--autoplay-policy=document-user-activation-required',
+              '--enable-unsafe-swiftshader',
+            ],
+          }
+        : launchOptions,
+    );
   },
 });
 
@@ -52,7 +62,7 @@ test.beforeAll(async () => {
   }
 });
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ browserName, page }) => {
   await page.route('**/vis265-tone.wav', (route) => route.fulfill({ contentType: 'audio/wav', body: makeTone() }));
 
   await page.route('**/vis265-music.wav', (route) => route.fulfill({ contentType: 'audio/wav', body: makeTone() }));
@@ -62,7 +72,9 @@ test.beforeEach(async ({ page }) => {
   await page.route(/\/vis265-(?:sound|menu|keyboard)\/$/, (route) =>
     route.fulfill({
       contentType: 'text/html',
-      body: '<!doctype html><button>Unlock sound</button><script type="module" src="./vis265-fixture.js"></script>',
+      body: `<!doctype html><html data-browser="${browserName}">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <button>Unlock sound</button><script type="module" src="./vis265-fixture.js"></script>`,
     }),
   );
 });
@@ -74,12 +86,17 @@ async function openFixture(page: Page, variant: 'sound' | 'menu' | 'keyboard' = 
   ]);
 }
 
+function lockedState(browser: string) {
+  // WebKit can report the cold context as interrupted while its audio clock is still at zero.
+  return expect.stringMatching(browser === 'webkit' ? /^(suspended|interrupted)$/ : /^suspended$/);
+}
+
 for (const gesture of ['mouse', 'touch'] as const) {
   test.describe(`first ${gesture} gesture`, () => {
     test.use({ hasTouch: gesture === 'touch' });
     const interact = gesture === 'touch' ? (target: Locator) => target.tap() : (target: Locator) => target.click();
 
-    test('unlocks menu music and plays the sound requested by the first tap', async ({ page }) => {
+    test('unlocks menu music and plays the sound requested by the first tap', async ({ browserName, page }) => {
       await openFixture(page, 'menu');
 
       const start = page.getByRole('button', { name: 'Start' });
@@ -95,10 +112,12 @@ for (const gesture of ['mouse', 'touch'] as const) {
         return { before, activated: navigator.userActivation.hasBeenActive, tap };
       });
 
+      const locked = lockedState(browserName);
+
       expect(result).toEqual({
-        before: { activated: false, initialState: 'suspended', state: 'suspended', musicInstances: 1 },
+        before: { activated: false, initialState: locked, state: locked, time: 0, musicInstances: 1 },
         activated: true,
-        tap: { state: 'suspended', result: 'completed', heard: true },
+        tap: { state: locked, result: 'completed', heard: true },
       });
 
       await page.waitForFunction(() => {
@@ -120,7 +139,7 @@ for (const gesture of ['mouse', 'touch'] as const) {
   });
 }
 
-test('unlocks audio on the first keyboard activation of a Button', async ({ page }) => {
+test('unlocks audio on the first keyboard activation of a Button', async ({ browserName, page }) => {
   await openFixture(page, 'keyboard');
 
   await page.getByRole('button', { name: 'Play sound' }).press('Enter');
@@ -134,19 +153,23 @@ test('unlocks audio on the first keyboard activation of a Button', async ({ page
     return { before, tap };
   });
 
+  const locked = lockedState(browserName);
+
   expect(activation).toMatchObject({
-    before: { activated: false, initialState: 'suspended', state: 'suspended' },
+    before: { activated: false, initialState: locked, state: locked, time: 0 },
     tap: { result: 'completed', heard: true },
   });
 });
 
-test('expires locked one-shots before unlock without playing them later', async ({ page }) => {
+test('expires locked one-shots before unlock without playing them later', async ({ browserName, page }) => {
   await openFixture(page);
 
-  const playback = await page.evaluateHandle(async () => {
+  const playback = await page.evaluateHandle(async (browser) => {
     const { context, first, tone } = window.soundFixture;
 
-    await context.suspend();
+    if (browser === 'chromium' || context.state === 'running') {
+      await context.suspend();
+    }
 
     const start = AudioBufferSourceNode.prototype.start;
     let starts = 0;
@@ -167,10 +190,10 @@ test('expires locked one-shots before unlock without playing them later', async 
     const results = await Promise.all([a.finished, b.finished]);
 
     return { expired: { state: context.state, results, instances: tone.instances.length }, starts: () => starts };
-  });
+  }, browserName);
   const expired = await playback.evaluate((probe) => probe.expired);
 
-  expect(expired).toEqual({ state: 'suspended', results: ['stopped', 'stopped'], instances: 0 });
+  expect(expired).toEqual({ state: lockedState(browserName), results: ['stopped', 'stopped'], instances: 0 });
 
   await page.getByRole('button', { name: 'Unlock sound' }).click();
 
@@ -183,13 +206,18 @@ test('expires locked one-shots before unlock without playing them later', async 
   expect(starts).toBe(0);
 });
 
-test('pauses locked loops under a modal and settles locked playback on stop, destroy, or close', async ({ page }) => {
+test('pauses locked loops under a modal and settles locked playback on stop, destroy, or close', async ({
+  browserName,
+  page,
+}) => {
   await openFixture(page);
 
-  const result = await page.evaluate(async () => {
+  const result = await page.evaluate(async (browser) => {
     const { context, first, tone } = window.soundFixture;
 
-    await context.suspend();
+    if (browser === 'chromium' || context.state === 'running') {
+      await context.suspend();
+    }
 
     const ownerLoop = first.player.audio.play(tone, { loop: true });
     const sceneLoop = first.sceneAudio.play(tone, { loop: true });
@@ -222,7 +250,7 @@ test('pauses locked loops under a modal and settles locked playback on stop, des
     ]);
 
     return { paused, unpaused, afterDestroy, endings, afterClose: tone.instances.length };
-  });
+  }, browserName);
 
   expect(result).toEqual({
     paused: [true, true],
