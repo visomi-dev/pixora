@@ -1,17 +1,32 @@
 import { expect, test } from '@playwright/test';
 
 test('serves the guides, contributor setup, API reference, and text indexes', async ({ page, request }) => {
+  const alphaNotice = 'Pixora 1.0 is in alpha. Its API can still change.';
+  const installCommand = 'npm install pixora@next pixi.js@^8.24.0';
+
   await page.goto('./');
 
   await expect(page.getByRole('heading', { name: 'Pixora documentation' })).toBeVisible();
+
+  await expect(page.locator('main .note')).toContainText(alphaNotice);
+
+  await expect(page.locator('main .note')).toContainText('The current release on npm is 1.0.0-alpha.0.');
+
+  await expect(page.getByText(installCommand, { exact: true })).toBeVisible();
 
   await page.getByRole('link', { name: /^Installation.*Install/, exact: false }).click();
 
   await expect(page.getByRole('heading', { name: 'Installation', level: 1 })).toBeVisible();
 
-  await expect(page.getByText('npm install pixora@next pixi.js@^8.24.0', { exact: true })).toBeVisible();
+  await expect(page.getByText(alphaNotice, { exact: true })).toBeVisible();
 
-  await page.getByRole('link', { name: 'build a local tarball' }).click();
+  await expect(page.getByRole('heading', { name: 'Install from npm', level: 2, exact: true })).toBeVisible();
+
+  await expect(page.getByText(/^The current release on npm is \d+\.\d+\.\d+-alpha\.\d+\.$/)).toBeVisible();
+
+  await expect(page.getByText(installCommand, { exact: true })).toBeVisible();
+
+  await page.locator('footer[aria-label="Documentation links"]').getByRole('link', { name: 'Contributing' }).click();
 
   await expect(page.getByRole('heading', { name: 'Contributing', level: 1 })).toBeVisible();
 
@@ -27,13 +42,20 @@ test('serves the guides, contributor setup, API reference, and text indexes', as
 
   await expect(page.locator('.doc-body p code').first()).toHaveCSS('font-variant-ligatures', 'none');
 
+  await page.goto('./api/');
+
+  await expect(page.getByRole('heading', { name: 'API reference', level: 1 })).toBeVisible();
+
   const index = await request.get('./llms.txt');
 
   await expect(index).toBeOK();
 
   const shortText = await index.text();
 
+  expect(shortText).toContain('# Pixora');
+  expect(shortText).toContain('[Installation]');
   expect(shortText).toContain('[API reference]');
+  expect(shortText).toContain(`${alphaNotice} Install with \`${installCommand}\`.`);
 
   const fullIndex = await request.get('./llms-full.txt');
 
@@ -41,7 +63,7 @@ test('serves the guides, contributor setup, API reference, and text indexes', as
 
   const fullText = await fullIndex.text();
 
-  expect(fullText).toContain('/contributing/#build-a-local-tarball');
+  expect(fullText).toContain(`${alphaNotice} Install with \`${installCommand}\`.`);
   expect(fullText).toContain('### Function definition\n\n```ts');
   expect(fullText).toContain('### Class definition\n\n```ts');
 });
@@ -294,6 +316,19 @@ test('groups API exports and renders real Layout fields and service aliases', as
   ] as const) {
     await page.goto(`./api/type-aliases/${name}/`);
 
+    await expect(page.locator('main .doc-body > h2').first()).toHaveText('Options');
+
+    await expect(page.getByRole('heading', { name: 'Definition', exact: true })).toHaveCount(0);
+
+    await expect(page.getByRole('link', { name: 'read-only signal', exact: true })).toHaveAttribute(
+      'href',
+      /api\/interfaces\/ReadonlySignal\/$/,
+    );
+
+    await expect(page.getByText('All fields are optional.', { exact: false })).toHaveCount(1);
+
+    await expect(page.locator('main .members .flag')).toHaveCount(0);
+
     for (const field of fields) {
       const row = page.locator(`#${field}`);
 
@@ -318,6 +353,103 @@ test('groups API exports and renders real Layout fields and service aliases', as
   await page.goto('./api/3d/classes/View3D/');
 
   await expect(page.getByText('Experimental.', { exact: true })).toBeVisible();
+});
+
+test('documents parameterized constructors and keeps empty-constructor anchors', async ({ page }) => {
+  await page.goto('./api/classes/Button/#constructor');
+
+  await expect(page.locator('main .doc-body > h2').first()).toHaveText('Inputs');
+
+  await expect(page.getByRole('heading', { name: 'Signature', exact: true })).toHaveCount(0);
+
+  await expect(page.getByRole('heading', { name: 'Remarks', exact: true })).toHaveCount(0);
+
+  await expect(page.locator('#constructor')).toHaveCount(1);
+
+  await expect(page.locator('#constructors')).toHaveCount(1);
+
+  await page.goto('./api/classes/GameObject/');
+
+  await expect(page.getByRole('heading', { name: 'Signature', exact: true })).toBeVisible();
+
+  await expect(page.locator('main .sig')).toContainText('(display: Display)');
+
+  await expect(page.locator('#constructor')).toHaveCount(1);
+});
+
+test('shows defaults once and uses the required input color in both themes', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+
+  await page.goto('./api/classes/Button/');
+
+  const width = page.locator('#width');
+  const required = page.locator('#label .flag');
+
+  await expect(width.locator('.flag')).toHaveText('Default 160');
+
+  await expect(width.locator('dd')).toHaveText('Intrinsic and standalone width in logical units.');
+
+  await expect(page.locator('#pressedfill .flag')).toHaveText('Default 0x152438');
+
+  await expect(page.locator('#pressedfill dd')).toHaveText('Fill while pressed.');
+
+  await expect(page.locator('#disabled .flag')).toHaveText('Default false');
+
+  await expect(page.locator('#disabled dd')).toHaveText('Blocks activation and changes the cursor and fill.');
+
+  await expect(page.locator('#textstyle dd')).toHaveText('Caption style.');
+
+  await expect(required).toHaveText('Required');
+
+  await expect(required).toHaveCSS('color', 'rgb(155, 47, 115)');
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+
+  await expect(required).toHaveCSS('color', 'rgb(240, 163, 217)');
+});
+
+test('links exact inline exports in guide prose with a dotted underline', async ({ page }) => {
+  await page.goto('./guides/layout/');
+
+  const layout = page.locator('main .doc-body').getByRole('link', { name: 'Layout', exact: true });
+
+  await expect(layout).toHaveCount(1);
+
+  await expect(layout).toHaveAttribute('href', /api\/type-aliases\/Layout\/$/);
+
+  await expect(layout).toHaveCSS('text-decoration-style', 'dotted');
+
+  await expect(page.locator('main .doc-body').getByRole('link', { name: 'Button', exact: true })).toHaveAttribute(
+    'href',
+    /api\/classes\/Button\/$/,
+  );
+
+  await expect(page.locator('main .doc-body pre a')).toHaveCount(0);
+});
+
+test('keeps referenced types accessible by URL and out of discovery', async ({ page, request }) => {
+  const index = await request.get('./search-index.json');
+
+  await expect(index).toBeOK();
+
+  const body: unknown = await index.json();
+  const entries = body as { t: string }[];
+  const titles = entries.map(({ t }) => t);
+
+  expect(titles).toContain('Layout');
+  expect(titles).not.toContain('LayoutParent');
+
+  await page.goto('./api/Referenced-types/index/');
+
+  await expect(page.getByRole('link', { name: 'LayoutParent', exact: true })).toHaveCount(0);
+
+  await page.goto('./api/3d/index/');
+
+  await expect(page.getByRole('link', { name: 'Referenced types', exact: true })).toHaveCount(0);
+
+  await page.goto('./api/Referenced-types/type-aliases/LayoutParent/');
+
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('LayoutParent');
 });
 
 test.describe('without JavaScript', () => {

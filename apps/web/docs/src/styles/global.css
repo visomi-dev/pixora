@@ -8,6 +8,7 @@
   --accent: #0a6a5d;
   --tint: #e3f3ef;
   --sun: #a16207;
+  --required: #9b2f73;
 }
 @media (prefers-color-scheme: dark) {
   :root:not(.light) {
@@ -20,6 +21,7 @@
     --accent: #7edcc6;
     --tint: #16302d;
     --sun: #facc15;
+    --required: #f0a3d9;
   }
 }
 :root.dark {
@@ -32,6 +34,7 @@
   --accent: #7edcc6;
   --tint: #16302d;
   --sun: #facc15;
+  --required: #f0a3d9;
 }
 
 * {
@@ -386,6 +389,13 @@ h1.api {
 .doc-body h3 + * {
   margin-top: 12px;
 }
+a.ref {
+  text-decoration-style: dotted;
+  text-decoration-color: var(--accent);
+}
+a.ref code {
+  color: inherit;
+}
 .anchor {
   color: inherit;
   text-decoration: none;
@@ -544,7 +554,7 @@ h1.api {
   font-size: 14px;
 }
 .flag.req {
-  color: var(--accent);
+  color: var(--required);
   font-weight: 600;
 }
 .member dd {

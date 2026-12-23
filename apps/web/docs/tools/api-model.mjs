@@ -3,24 +3,17 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { Deserializer, FileRegistry, Logger, ReflectionKind as Kind, makeRecursiveVisitor } from 'typedoc';
-import {
-  createSourceFile,
-  isCallExpression,
-  isClassDeclaration,
-  isPropertyDeclaration,
-  ScriptTarget,
-} from 'typescript';
 
 import { apiAreas, slugify } from './api-areas.mjs';
+import { inputDefault, omitRepeatedDefault } from './input-defaults.mjs';
 import { docsBase } from './markdown.mjs';
 
-const root = new URL('../../../../', import.meta.url);
 const readJson = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 const raw = readJson('../.generated/model.json');
 const legacy = readJson('./public-routes.json');
 const { externalSymbolLinkMappings: external } = readJson('../typedoc.json');
 const project = new Deserializer(new Logger()).reviveProject(raw.name, raw, {
-  projectRoot: fileURLToPath(root),
+  projectRoot: fileURLToPath(new URL('../../../../', import.meta.url)),
   registry: new FileRegistry(),
 });
 const base = docsBase(process.env.DOCS_BASE_PATH);
@@ -278,45 +271,6 @@ function examplesFor(comments) {
   return [...examples.values()];
 }
 
-const sourceFiles = new Map();
-
-function inputDefault(member) {
-  const symbol = project.getSymbolIdFromReflection(member);
-
-  if (symbol?.packageName !== 'pixora') {
-    return;
-  }
-
-  let fields = sourceFiles.get(symbol.packagePath);
-
-  if (!fields) {
-    fields = inputDefaultsFor(symbol.packagePath);
-    sourceFiles.set(symbol.packagePath, fields);
-  }
-
-  return fields.get(symbol.qualifiedName);
-}
-
-function inputDefaultsFor(packagePath) {
-  const path = new URL(`libs/core/${packagePath}`, root);
-  const file = createSourceFile(fileURLToPath(path), readFileSync(path, 'utf8'), ScriptTarget.Latest, true);
-  const fields = new Map();
-
-  for (const declaration of file.statements.filter(isClassDeclaration)) {
-    for (const field of declaration.members.filter(isPropertyDeclaration)) {
-      const initializer = field.initializer;
-
-      if (!initializer || !isCallExpression(initializer) || initializer.expression.getText(file) !== 'input') {
-        continue;
-      }
-
-      fields.set(`${declaration.name?.text}.${field.name.getText(file)}`, initializer.arguments[0]?.getText(file));
-    }
-  }
-
-  return fields;
-}
-
 function reactiveFields(value, seen = new Set()) {
   if (!value || seen.has(value)) {
     return [];
@@ -341,12 +295,20 @@ function reactiveFields(value, seen = new Set()) {
   return [];
 }
 
+function resolvedOptions(node) {
+  if (node.type?.type !== 'reference' || node.type.name !== 'Reactive') {
+    return;
+  }
+
+  const fields = reactiveFields(node.type.typeArguments?.[0]);
+
+  if (fields.length) {
+    return [...new Map(fields.map((field) => [field.name, field])).values()];
+  }
+}
+
 function membersFor(node) {
   const elements = [...(node.children ?? [])];
-
-  if (node.type?.type === 'reference' && node.type.name === 'Reactive') {
-    return [...new Map(reactiveFields(node.type.typeArguments?.[0]).map((field) => [field.name, field])).values()];
-  }
 
   if (node.type?.type === 'reflection') {
     elements.push(...(node.type.declaration.children ?? []));
@@ -363,9 +325,9 @@ function membersFor(node) {
   return elements;
 }
 
-function memberDetail(member, signatures) {
+function memberDetail(member, signatures, defaultValue) {
   const comments = [member.comment, member.getSignature?.comment, ...signatures.map(({ comment }) => comment)];
-  const summaries = comments.map((comment) => render(comment?.summary));
+  const summaries = comments.map((comment) => omitRepeatedDefault(render(comment?.summary), defaultValue));
   const params = signatures.flatMap(({ parameters = [] }) =>
     parameters.flatMap((parameter) => {
       const description = render(parameter.comment?.summary);
@@ -397,14 +359,15 @@ function describeMember(member, id) {
   const signatures = member.signatures ?? [];
   const name = member.kind === Kind.Constructor ? `new ${member.parent.name}` : member.name;
   const flag = input || member.flags.isOptional ? 'Optional' : undefined;
+  const defaultValue = input && !required ? inputDefault(project, member) : undefined;
 
   return {
     id,
     name,
     type: signatures.length ? signatures.map((item) => signature(item, '')).join('<br>') : type(memberType),
-    detail: memberDetail(member, signatures),
+    detail: memberDetail(member, signatures, defaultValue),
     flag: required ? 'Required' : flag,
-    defaultValue: input && !required ? inputDefault(member) : undefined,
+    defaultValue,
   };
 }
 
@@ -421,15 +384,23 @@ function signatureInfo(node) {
   const constructor = node.children?.find((item) => item.kind === Kind.Constructor);
   const constructors = constructor?.inheritedFrom ? [] : (constructor?.signatures ?? []);
 
-  return { topSignatures, constructors, signatures: topSignatures.length ? topSignatures : constructors };
+  const signatures = topSignatures.length ? topSignatures : constructors.filter(({ parameters }) => parameters?.length);
+
+  return { topSignatures, constructors, signatures };
 }
 
 function definition(add, node, token, { topSignatures, constructors, signatures }) {
   if (signatures.length) {
     const name = !topSignatures.length && constructors.length ? `new ${node.name}` : node.name;
 
-    add('Signature', { text: signatures.map((item) => signature(item, escape(name))) });
+    const notes = topSignatures.length ? [] : unique(signatures.map(({ comment }) => render(comment?.summary)));
 
+    add('Signature', { text: signatures.map((item) => signature(item, escape(name))), notes });
+
+    return;
+  }
+
+  if (constructors.length) {
     return;
   }
 
@@ -453,10 +424,39 @@ function definition(add, node, token, { topSignatures, constructors, signatures 
   }
 }
 
-function addMembers(add, node, signatures) {
+function addOptions(add, properties, row, resolved) {
+  if (!properties.length) {
+    return;
+  }
+
+  const allOptional = properties.every(({ flags }) => flags.isOptional);
+  const text = [];
+
+  if (resolved) {
+    const signal = publicApi.get('ReadonlySignal')[0].node;
+    const href = reflectionUrl(signal);
+
+    text.push(`Each option accepts a plain value or a ${link('read-only signal', href)}.`);
+  }
+
+  if (allOptional) {
+    text.push('All fields are optional.');
+  }
+
+  add('Options', {
+    notes: text.length ? [text.join(' ')] : [],
+    members: properties.map((property) => {
+      const member = row(property);
+
+      return allOptional ? { ...member, flag: undefined } : member;
+    }),
+  });
+}
+
+function addMembers(add, node, signatures, options) {
   const memberGroups = new Map();
 
-  for (const member of membersFor(node)) {
+  for (const member of options ?? membersFor(node)) {
     if (member.kind === Kind.Constructor && !member.inheritedFrom) {
       continue;
     }
@@ -492,7 +492,7 @@ function addMembers(add, node, signatures) {
 
   memberGroups.delete('');
   const inputs = own.filter(isInput).sort((a, b) => Number(isRequiredInput(b)) - Number(isRequiredInput(a)));
-  const isOptions = node.name.endsWith('Options') || node.type?.name === 'Reactive';
+  const isOptions = options !== undefined || node.name.endsWith('Options');
   const parameters = [
     ...new Map(
       signatures
@@ -504,7 +504,12 @@ function addMembers(add, node, signatures) {
     (member) => !inputs.includes(member) && !member.flags.isProtected && member.kind !== Kind.Method,
   );
 
-  add(isOptions ? 'Options' : 'Inputs', { members: (isOptions ? properties : inputs).map(row) });
+  if (isOptions) {
+    addOptions(add, properties, row, options !== undefined);
+  } else {
+    add('Inputs', { members: inputs.map(row) });
+  }
+
   add('Parameters', { members: parameters.map(row) });
   add('Properties', { members: isOptions ? [] : properties.map(row) });
   add('Methods', {
@@ -532,7 +537,7 @@ function addReturnsAndErrors(add, topSignatures, comments) {
   });
 }
 
-function sectionsFor(node, token, info, comments, summaries) {
+function sectionsFor({ node, token, info, comments, summaries, options }) {
   const sections = [];
   const add = (title, data) => {
     if (Object.values(data).some((value) => value.length)) {
@@ -551,11 +556,14 @@ function sectionsFor(node, token, info, comments, summaries) {
     ]),
   });
 
-  definition(add, node, token, info);
+  if (!options) {
+    definition(add, node, token, info);
+  }
 
-  const { own, memberGroups, row } = addMembers(add, node, info.signatures);
+  const { own, memberGroups, row } = addMembers(add, node, info.signatures, options);
+  const errorComments = [...comments, ...info.constructors.map(({ comment }) => comment)];
 
-  addReturnsAndErrors(add, info.topSignatures, comments);
+  addReturnsAndErrors(add, info.topSignatures, errorComments);
   add('For subclasses', { members: own.filter((member) => member.flags.isProtected).map(row) });
   add('Inherited', { groups: [...memberGroups].map(([name, entries]) => ({ name, members: entries.map(row) })) });
 
@@ -564,8 +572,10 @@ function sectionsFor(node, token, info, comments, summaries) {
 
 function renderPage({ node, token, route, aliases = [], area, kind, source, isPublic }) {
   const info = signatureInfo(node);
-  const comments = [node.comment, ...info.signatures.map(({ comment }) => comment), token?.comment].filter(Boolean);
-  const [summary = '', ...remarks] = unique(comments.map((comment) => render(comment.summary)));
+  const comments = [node.comment, ...info.topSignatures.map(({ comment }) => comment), token?.comment].filter(Boolean);
+  const [lead = '', ...remarks] = unique(comments.map((comment) => render(comment.summary)));
+  const options = resolvedOptions(node);
+  const summary = options ? lead.replace(' Each field accepts a value or a read-only signal.', '') : lead;
   const description = summary
     .replaceAll(/<[^>]+>/g, '')
     .replaceAll('&#39;', "'")
@@ -574,9 +584,9 @@ function renderPage({ node, token, route, aliases = [], area, kind, source, isPu
     .replaceAll('&lt;', '<')
     .replaceAll('&gt;', '>')
     .replaceAll(/\s+/g, ' ');
-  const sections = sectionsFor(node, token, info, comments, remarks);
+  const sections = sectionsFor({ node, token, info, comments, summaries: remarks, options });
   const anchors = [route, ...aliases].flatMap((path) => legacy[`api/${path}/index.html`] ?? []);
-  const examples = examplesFor(comments);
+  const examples = examplesFor([...comments, ...info.constructors.map(({ comment }) => comment)]);
   const guides = isPublic ? Object.keys(guideText).filter((slug) => guideUses(slug, node.name)) : [];
   const isType = node.kindOf([Kind.Interface, Kind.TypeAlias]) && !token;
   const upstream = isPublic && node.flags.isExternal ? project.getSymbolIdFromReflection(node)?.packageName : undefined;

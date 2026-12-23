@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 
-import { pages } from '../api-data';
+import { publicPages } from '../api-data';
 import { guides, sitePath } from '../navigation';
 
 export const GET: APIRoute = () =>
@@ -13,7 +13,7 @@ export const GET: APIRoute = () =>
         ...headings.map(({ text, slug: anchor }) => ({ t: text, d: title, s: 'Heading', href: `${href}#${anchor}` })),
       ];
     }),
-    ...pages.map(({ name, description, route, kind, area }) => ({
+    ...publicPages.map(({ name, description, route, kind, area }) => ({
       t: name,
       d: description,
       s: area ? `${kind} · ${area}` : kind,

@@ -3,6 +3,7 @@ export type Section = {
   id: string;
   title: string;
   text?: string[];
+  notes?: string[];
   members?: Member[];
   groups?: { name: string; members: Member[] }[];
 };
@@ -35,3 +36,4 @@ const { pages, areas, modules } = Object.values(
 
 export { pages, areas, modules };
 export const pagesByRoute = new Map(pages.map((page) => [page.route, page]));
+export const publicPages = pages.filter(({ area }) => area !== undefined);

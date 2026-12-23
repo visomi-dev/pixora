@@ -17,7 +17,7 @@ See the [repository development guide](https://github.com/visomi-dev/pixora/blob
 
 ## Build a local tarball
 
-From the repository root, build Pixora and pack the output:
+To test local changes in another project, build and pack Pixora from the repository root.
 
 ```sh
 pnpm nx build core
@@ -31,7 +31,7 @@ The build writes ES modules, TypeScript declarations, and source maps to `dist/l
 npm install /path/to/package.tgz pixi.js@^8.24.0
 ```
 
-Then follow [First game](../guides/first-game/). Rebuild and pack again when you need a tarball with new changes.
+Rebuild and pack again when you need a tarball with new changes.
 
 ## Run the examples
 

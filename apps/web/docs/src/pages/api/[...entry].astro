@@ -1,7 +1,7 @@
 ---
 import type { MarkdownHeading } from 'astro';
 
-import { areas, modules, pages, pagesByRoute, type ApiPage } from '../../api-data';
+import { areas, modules, pages, pagesByRoute, publicPages, type ApiPage } from '../../api-data';
 import ApiMembers from '../../components/api-members.astro';
 import CodeSample from '../../components/code-sample.astro';
 import DocsPage from '../../layouts/docs-page.astro';
@@ -47,17 +47,17 @@ const memberIds = sections.flatMap(({ members = [], groups = [] }) => [
 ]);
 const contentIds = new Set([...memberIds, ...headings.map(({ slug }) => slug)]);
 const anchorAliases = new Map<string, string[]>();
+const signatureTarget = contentIds.has('signature') ? 'signature' : (headings[0]?.slug ?? '');
 let anchorTarget = '';
 for (const anchor of page?.anchors ?? []) {
   if (contentIds.has(anchor)) {
     anchorTarget = anchor;
   } else {
-    const target =
-      anchor === 'constructors' || anchor === 'call-signature'
-        ? 'signature'
-        : anchor === 'throws' && contentIds.has('errors')
-          ? 'errors'
-          : anchorTarget;
+    const target = ['constructor', 'constructors', 'call-signature'].includes(anchor)
+      ? signatureTarget
+      : anchor === 'throws' && contentIds.has('errors')
+        ? 'errors'
+        : anchorTarget;
     const id = contentIds.has(target) ? target : '';
     const mapped = anchorAliases.get(id) ?? [];
     mapped.push(anchor);
@@ -69,12 +69,7 @@ const oldDirectoryAnchors =
   directory?.prefix === '3d/'
     ? ['modules', 'classes', 'type-aliases']
     : ['classes', 'interfaces', 'type-aliases', 'variables'];
-const directoryPages = directory
-  ? pages.filter(
-      ({ route }) =>
-        route.startsWith(directory.prefix) && !route.slice(directory.prefix.length).includes('Referenced-types/'),
-    )
-  : [];
+const directoryPages = directory ? publicPages.filter(({ route }) => route.startsWith(directory.prefix)) : [];
 ---
 
 {redirect ? (
@@ -178,6 +173,10 @@ const directoryPages = directory
                 section?.text?.map((paragraph) => <p set:html={paragraph} />)
               )}
 
+              {section?.notes?.map((note) => (
+                <p class="note" set:html={note} />
+              ))}
+
               {slug === 'inputs' && (
                 <p class="note">
                   Set these in <code>inputs</code> when you add the object. Each input accepts a value or a signal.
@@ -209,21 +208,17 @@ const directoryPages = directory
           <span class="anchor-alias" {id}></span>
         ))}
 
-        {directory.prefix === '3d/' && (
-          <p>
-            <a href={sitePath('api/3d/Referenced-types/index/')}>Referenced types</a>
-          </p>
+        {directoryPages.length > 0 && (
+          <ul class="rows">
+            {directoryPages.map(({ route, name }) => (
+              <li>
+                <a href={sitePath(`api/${route}/`)}>
+                  <code>{name}</code>
+                </a>
+              </li>
+            ))}
+          </ul>
         )}
-
-        <ul class="rows">
-          {directoryPages.map(({ route, name }) => (
-            <li>
-              <a href={sitePath(`api/${route}/`)}>
-                <code>{name}</code>
-              </a>
-            </li>
-          ))}
-        </ul>
       </>
     ) : (
       <>

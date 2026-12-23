@@ -84,3 +84,26 @@ export function rewriteApiLinks(markdown, entry, base) {
     return `](${base}api/${route}${anchor ? `#${anchor}` : ''})`;
   });
 }
+
+export function linkGuideApi(html, exports) {
+  const seen = new Set();
+  // Astro has already rendered Markdown. Skip protected elements as complete HTML blocks.
+  const tokens =
+    /<!--(?:[\s\S]*?)-->|<(h[1-6]|a|pre)\b(?:[^"'>]|"[^"]*"|'[^']*')*>[\s\S]*?<\/\1>|<code>([^<]*)<\/code>|<[^"'>]*(?:"[^"]*"[^"'>]*|'[^']*'[^"'>]*)*>/gi;
+
+  return html.replaceAll(tokens, (token, block, code) => {
+    if (block?.toLowerCase().startsWith('h')) {
+      seen.clear();
+    }
+
+    const href = exports.get(code);
+
+    if (!href || seen.has(code)) {
+      return token;
+    }
+
+    seen.add(code);
+
+    return `<a class="ref" href="${href}">${token}</a>`;
+  });
+}

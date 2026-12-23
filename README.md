@@ -6,6 +6,12 @@ Pixora provides signals, game objects, typed events, device input, scoped assets
 
 Import Pixora and PixiJS names from `pixora` and install `pixi.js` as a peer dependency. [Import example](libs/core/README.md#import-pixijs-and-pixora-together)
 
+Pixora 1.0 is in alpha. Its API can still change.
+
+```sh
+npm install pixora@next pixi.js@^8.24.0
+```
+
 See the [Installation guide](https://pixora.visomi.dev/docs/guides/installation/) to use Pixora in your project.
 
 ## Play the example
@@ -48,4 +54,4 @@ The Pixora build uses tsdown to write bundled ESM, TypeScript declarations, and 
 
 ## Releases
 
-Pixora 1.0 is in alpha. Its API can still change, and the alpha is not on npm yet. The versions currently on npm are older and use a different API, so the alpha guides do not work with them. [Build a local tarball](apps/web/docs/contributing.md#build-a-local-tarball) to try the alpha today. See the [changelog](libs/core/CHANGELOG.md) and the [manual release procedure](docs/releasing.md).
+See the [changelog](libs/core/CHANGELOG.md) and the [manual release procedure](docs/releasing.md).

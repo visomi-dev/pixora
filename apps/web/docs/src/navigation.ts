@@ -15,11 +15,11 @@ const [guideSources = {}] = Object.values(
 );
 
 export const guides = Object.entries(markdown)
-  .map(([file, { frontmatter, Content, getHeadings }]) => ({
+  .map(([file, { frontmatter, compiledContent, getHeadings }]) => ({
     ...frontmatter,
     slug: file.slice('../.generated/guides/'.length, -3),
     body: guideSources[file.slice('../.generated/guides/'.length, -3)],
-    Content,
+    compiledContent,
     headings: getHeadings(),
   }))
   .sort((first, second) => first.order - second.order);
