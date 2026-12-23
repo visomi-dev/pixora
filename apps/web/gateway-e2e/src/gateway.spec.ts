@@ -29,6 +29,8 @@ test('serves the site, docs and playable game without browser errors', async ({ 
     };
   });
 
+  await page.emulateMedia({ colorScheme: 'light' });
+
   await page.goto('/');
 
   await expect(page.getByRole('heading', { name: 'Draw with PixiJS. Build the game with Pixora.' })).toBeVisible();
@@ -38,6 +40,26 @@ test('serves the site, docs and playable game without browser errors', async ({ 
   await page.goto('/docs/');
 
   await expect(page.getByRole('heading', { name: 'Build games with Pixora' })).toBeVisible();
+
+  const switcher = page.getByRole('button', { name: 'Dark theme' });
+
+  await expect(switcher).toHaveAttribute('aria-pressed', 'false');
+
+  await switcher.click();
+
+  await expect(switcher).toHaveAttribute('aria-pressed', 'true');
+
+  await page.goto('/');
+
+  await expect(page.getByRole('heading', { name: 'Draw with PixiJS. Build the game with Pixora.' })).toBeVisible();
+
+  await expect(switcher).toHaveCount(0);
+
+  await page.goto('/docs/');
+
+  await expect(switcher).toHaveAttribute('aria-pressed', 'true');
+
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme-transition');
 
   await expect(page.locator('html')).not.toHaveAttribute('data-csp-violation', /.+/);
 
