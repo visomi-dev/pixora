@@ -40,6 +40,23 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Check Stack conformance
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          baseline_path=
+          if [ -n "$BASE_SHA" ]; then
+            baseline_path=$(git ls-tree --name-only "$BASE_SHA" -- stack-baseline.json)
+          fi
+          if [ -n "$baseline_path" ]; then
+            baseline=$(mktemp)
+            trap 'rm -f "$baseline"' EXIT
+            git show "$BASE_SHA:$baseline_path" > "$baseline"
+            pnpm exec stack-check --base-baseline "$baseline"
+          else
+            pnpm exec stack-check
+          fi
       - name: Select container checks
         id: selection
         run: |
