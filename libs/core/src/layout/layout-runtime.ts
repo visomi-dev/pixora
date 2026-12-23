@@ -131,13 +131,21 @@ function observe(node: Node, fontVersion: number): void {
   }
 }
 
-export function createLayoutRuntime(
-  stage: Container,
-  viewport: Viewport,
-  document: Document,
-  scope: Scope,
-  resolution: () => number,
-) {
+export function createLayoutRuntime({
+  stage,
+  viewport,
+  document,
+  scope,
+  resolution,
+  requestRender,
+}: {
+  stage: Container;
+  viewport: Viewport;
+  document: Document;
+  scope: Scope;
+  resolution: () => number;
+  requestRender: () => void;
+}) {
   type Root = {
     node: Node;
     bounds: 'viewport' | LayoutRect;
@@ -150,7 +158,7 @@ export function createLayoutRuntime(
   const dirty = new Set<Root>();
   const registered = new WeakSet<GameObject>();
   const fonts = document.fonts;
-  const fontVersion = watchFonts(fonts, scope);
+  const fontVersion = watchFonts(fonts, scope, requestRender);
 
   function createRoot(host: GameObject<Container>, initial: LayoutRootOptions = {}): LayoutRoot {
     checkKeys(initial, true);
@@ -182,6 +190,7 @@ export function createLayoutRuntime(
       dirty.delete(state);
       node.rect = undefined;
       layoutBoxes.get(host.display)?.apply();
+      requestRender();
       state.adapter.dispose?.();
     });
 
@@ -281,6 +290,7 @@ export function createLayoutRuntime(
         }
 
         wrapper.destroy({ children: true });
+        requestRender();
         invalidate();
       });
 
@@ -393,6 +403,7 @@ export function createLayoutRuntime(
       try {
         const result = root.adapter.compute(tree, bounds, (id, size) => id.measurement!.measure(size, fonts, version));
 
+        requestRender();
         applyPlacement(result, snap);
       } catch (error) {
         errors.push(error);

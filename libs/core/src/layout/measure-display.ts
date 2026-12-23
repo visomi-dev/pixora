@@ -142,12 +142,13 @@ export function createDisplayMeasurement(display: Container, scope: Scope, inval
   };
 }
 
-export function watchFonts(fonts: FontFaceSet | undefined, scope: Scope) {
+export function watchFonts(fonts: FontFaceSet | undefined, scope: Scope, requestRender: () => void) {
   let version = 0;
 
   function changed(): void {
     CanvasTextMetrics.clearMetrics();
     version++;
+    requestRender();
   }
 
   for (const event of ['loading', 'loadingdone', 'loadingerror']) {

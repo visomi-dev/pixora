@@ -31,6 +31,7 @@ type HarborValues = {
   copyBounds: ReadonlySignal<{ bottom: number; buttons: number }>;
   reduced: ReadonlySignal<boolean>;
   score: Signal<number>;
+  redraw: () => void;
 };
 
 function defineHarbor(state: HarborValues) {
@@ -297,9 +298,12 @@ function buildHarbor(
     shot.position.set(shipX * width, shipY - 30);
     shot.visible = true;
 
-    if (manual) {
-      state.element.dataset['shots'] = String(++shotsFired);
+    if (!manual) {
+      return;
     }
+
+    state.element.dataset['shots'] = String(++shotsFired);
+    state.redraw();
   }
 
   function steer(x: number, touch: boolean) {
@@ -314,8 +318,7 @@ function buildHarbor(
     }
 
     shipX = aim;
-    ship.x = shipX * width;
-    state.element.dataset['shipX'] = String(Math.round(ship.x));
+    state.element.dataset['shipX'] = String(Math.round(shipX * width));
   }
 
   pointer.onDrag(({ x, phase }) => {

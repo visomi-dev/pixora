@@ -45,8 +45,10 @@ The app runs input, update, binding flush, layout, 3D projection bindings, and r
 2. **Update.** Run active objects in parent-first snapshot order using PixiJS `deltaMS`, capped and speed-scaled. In each update slot, advance the object's snapshotted tweens before calling `onUpdate`. A modal pauses both for scenes below it. Report thrown updates to the console and continue the frame.
 3. **Binding flush.** Coalesce and apply queued PixiJS property writes. Signal state itself updates synchronously under Preact's batching rules.
 4. **Layout.** Run one measure, compute, and apply phase for dirty layout roots. Content or viewport changes before this phase can affect the same frame. Invalidations raised during layout wait for the next frame.
-5. **3D projection bindings.** Convert points with the current 3D node, camera, and 2D view transforms. Translate the projected coordinates into each HUD object’s display parent space after layout has placed its slots. Apply the HUD position and visibility immediately for the current render.
-6. **Render.** PixiJS renders the resulting stage.
+5. **3D projection bindings.** Convert points with the current 3D node, camera, and 2D view transforms. Translate the projected coordinates into each HUD object’s display parent space after layout has placed its slots. Changes to the HUD position or visibility request a draw in the current frame.
+6. **Render.** On visible frames with a pending draw, clear the request and let PixiJS render the stage. A render failure restores the request. Requests received during a draw carry over to the next tick. Hidden canvases retain pending draws. In `always` mode, draw on every visible tick.
+
+The ticker keeps running in both modes. In on-demand mode, the app starts with a draw pending. Viewport and renderer changes, scene and object changes, successful display writes, graphics effects, layout, fonts, visibility and renderer recovery can each request a draw. The existing active update snapshot requests draws for hooks and tweens. Use `app.requestRender()` after direct PixiJS changes outside updates and tweens. See [ADR 0010](architecture/adr/0010-on-demand-rendering.md).
 
 With a modal in the stack, the top scene receives keyboard, gestures, and Pixora pointer events. The app suspends its own keyboard and gesture view and blocks Pixi hit testing and saved pointer targets in other scenes. Without a modal, scene views share keyboard and gesture input, and Pixi hit-tests in display order. See [ADR 0006](architecture/adr/0006-events-input-assets.md).
 

@@ -2,6 +2,7 @@ import { untracked } from '@preact/signals-core';
 import { Container } from 'pixi.js';
 
 import { enableTweens } from '../animation/tween';
+import { RenderRequest } from '../app/render-request';
 import { DestroyRef } from '../di/destroy-ref';
 import { createInjector, inject, type Injector, runInInjectionContext } from '../di/injector';
 import { deferEffects } from '../reactive/effect';
@@ -57,6 +58,7 @@ type ObjectType<T extends GameObject> = new () => T;
  */
 export abstract class GameObject<Display extends GameObjectDisplay = GameObjectDisplay> {
   readonly #ownedChildren = new Set<GameObject>();
+  readonly #requestRender?: () => void;
 
   #injector?: Injector;
   #parent?: GameObject;
@@ -82,6 +84,7 @@ export abstract class GameObject<Display extends GameObjectDisplay = GameObjectD
     this.scope = construction.scope;
     enableTweens(this.scope);
     this.#injector = inject(ObjectInjector);
+    this.#requestRender = inject(RenderRequest, { optional: true }) ?? undefined;
     construction.object = { instance: this, initialize: () => this.#initialize(), destroy: () => this.destroy() };
   }
 
@@ -118,6 +121,7 @@ export abstract class GameObject<Display extends GameObjectDisplay = GameObjectD
         child.#parent = this;
         this.#ownedChildren.add(child);
         childDisplay.addChild(child.display);
+        this.#requestRender?.();
 
         if (child.scope.disposed) {
           throw new Error('Pixora game object was disposed while being attached.');
@@ -147,6 +151,7 @@ export abstract class GameObject<Display extends GameObjectDisplay = GameObjectD
     this.#state = 'destroyed';
     this.#parent = undefined;
     this.#injector = undefined;
+    this.#requestRender?.();
 
     if (parent) {
       parent.#ownedChildren.delete(this);

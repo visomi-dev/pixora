@@ -1,7 +1,9 @@
 import { type Container3D, type PointData3D, View3D as PixiView3D } from '@pixi/3d';
+import { untracked } from '@preact/signals-core';
 import { type Container, Point } from 'pixi.js';
 
-import { BeforeRender } from '../app/before-render';
+import { UpdateAnchors } from '../app/update-anchors';
+import { RenderRequest } from '../app/render-request';
 import { inject } from '../di/injector';
 import { declareDisplayBinding } from '../objects/display-bindings';
 import type { GameObject } from '../objects/game-object';
@@ -42,7 +44,8 @@ function isOnStage(display: Container, stage: Container): boolean {
  * ```
  */
 export class View3D extends PixiObject<PixiView3D> {
-  private readonly beforeRender = inject(BeforeRender);
+  private readonly updateAnchors = inject(UpdateAnchors);
+  private readonly requestRender = inject(RenderRequest);
   private readonly defaultCamera = this.display.camera;
 
   private releaseCamera?: () => void;
@@ -73,9 +76,11 @@ export class View3D extends PixiObject<PixiView3D> {
 
     this.releaseCamera?.();
     this.display.camera = camera.display;
+    this.requestRender();
     this.releaseCamera = camera.scope.onDestroy(() => {
       if (this.display.camera === camera.display) {
         this.display.camera = this.defaultCamera;
+        this.requestRender();
       }
 
       this.releaseCamera = undefined;
@@ -100,6 +105,7 @@ export class View3D extends PixiObject<PixiView3D> {
     }
 
     const point = new Point();
+    const local = new Point();
     const project = (stage: Container) => {
       const { display } = target;
       const view = this.display;
@@ -108,19 +114,30 @@ export class View3D extends PixiObject<PixiView3D> {
         return;
       }
 
-      const projected = view.width > 0 && view.height > 0 ? view.worldToScreen(worldPoint(), point) : null;
-
-      display.visible = projected !== null;
+      const projected = view.width > 0 && view.height > 0 ? view.worldToScreen(untracked(worldPoint), point) : null;
+      const visible = projected !== null;
 
       if (projected) {
-        display.parent.toLocal(projected, undefined, display.position);
+        display.parent.toLocal(projected, undefined, local);
+
+        if (display.x !== local.x || display.y !== local.y) {
+          display.position.copyFrom(local);
+          this.requestRender();
+        }
       }
+
+      if (display.visible === visible) {
+        return;
+      }
+
+      display.visible = visible;
+      this.requestRender();
     };
 
-    this.beforeRender.add(project);
+    this.updateAnchors.add(project);
 
     const stop = () => {
-      this.beforeRender.delete(project);
+      this.updateAnchors.delete(project);
       unregisterView();
       unregisterTarget();
     };

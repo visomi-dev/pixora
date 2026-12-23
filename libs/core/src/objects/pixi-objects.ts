@@ -10,7 +10,9 @@ import {
   type TextStyleOptions,
 } from 'pixi.js';
 
+import { RenderRequest } from '../app/render-request';
 import { bindTextResolution } from '../app/text-resolution';
+import { inject } from '../di/injector';
 import { effect } from '../reactive/effect';
 
 import { getConstruction } from './construction';
@@ -102,6 +104,8 @@ const emptyDraw = () => undefined;
 
 /** A game object backed by PixiJS Graphics. */
 export class GraphicsObject extends PixiObject<Graphics> {
+  private readonly requestRender = inject(RenderRequest, { optional: true });
+
   /** Runs after clearing the graphics, on initialization and when tracked signals change. Defaults to no drawing. */
   readonly draw = input<(graphics: Graphics) => void>(emptyDraw);
 
@@ -111,6 +115,7 @@ export class GraphicsObject extends PixiObject<Graphics> {
   }
 
   private readonly drawEffect = effect(() => {
+    this.requestRender?.();
     this.display.clear();
     this.draw.value(this.display);
   });

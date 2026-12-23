@@ -1,7 +1,7 @@
 import { snapshotTweens } from '../animation/tween';
 import { throwCollectedErrors } from '../reactive/throw-collected-errors';
 
-import { type HookScope, registeredHooks, runRegisteredUpdates } from './hook-dispatch';
+import { runUpdate } from './hook-dispatch';
 import type { GameObject } from './game-object';
 
 type Update = { object: GameObject; tweens: ReturnType<typeof snapshotTweens> };
@@ -14,7 +14,12 @@ function collectUpdates(object: GameObject, objects: Update[]): void {
   }
 }
 
-export function runObjectUpdates(roots: readonly GameObject[], dt: number, isClosing = () => false): void {
+export function runObjectUpdates(
+  roots: readonly GameObject[],
+  dt: number,
+  isClosing = () => false,
+  requestRender: () => void = () => undefined,
+): void {
   const objects: Update[] = [];
 
   const errors: unknown[] = [];
@@ -27,6 +32,10 @@ export function runObjectUpdates(roots: readonly GameObject[], dt: number, isClo
   for (const { object, tweens } of objects) {
     if (isClosing()) {
       break;
+    }
+
+    if (tweens.length && !object.scope.disposed) {
+      requestRender();
     }
 
     for (const tween of tweens) {
@@ -42,14 +51,7 @@ export function runObjectUpdates(roots: readonly GameObject[], dt: number, isClo
     }
 
     try {
-      const scope: HookScope = object.scope;
-      const callbacks = scope[registeredHooks]?.onUpdate;
-
-      if (callbacks) {
-        runRegisteredUpdates(object, callbacks, dt);
-      } else {
-        object.onUpdate?.(dt);
-      }
+      runUpdate(object, dt, requestRender);
     } catch (error) {
       errors.push(error);
     }

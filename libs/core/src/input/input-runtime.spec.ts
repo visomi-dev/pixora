@@ -484,7 +484,10 @@ test('balances all window, document and canvas listeners after scene exit and ap
   expect(appInput.motion.isSupported).toBe(true);
   expect(windowOn).not.toHaveBeenCalled();
   expect(canvasOn).not.toHaveBeenCalled();
-  expect(documentOn).not.toHaveBeenCalled();
+  expect(documentOn.mock.calls.map(([event]) => event)).toEqual(['visibilitychange']);
+  const renderVisibilityListener = documentOn.mock.calls[0];
+
+  documentOn.mockClear();
 
   class Play extends Scene {
     private readonly devices = inject(Input);
@@ -533,12 +536,15 @@ test('balances all window, document and canvas listeners after scene exit and ap
 
   for (const [add, remove] of targets) {
     expect(add.mock.calls.length).toBeGreaterThan(0);
-    expect(remove.mock.calls).toHaveLength(add.mock.calls.length);
+    expect(remove.mock.calls).toHaveLength(add.mock.calls.length + (add === windowOn ? 0 : 1));
 
     for (const call of add.mock.calls) {
       expect(remove).toHaveBeenCalledWith(...call);
     }
   }
+
+  expect(documentOff).toHaveBeenCalledWith(...renderVisibilityListener);
+  expect(canvasOff).toHaveBeenCalledWith('webglcontextrestored', expect.any(Function));
 });
 
 test('preserves capture order across devices and defers input captured during publication', async () => {
