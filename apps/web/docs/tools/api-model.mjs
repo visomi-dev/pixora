@@ -29,8 +29,9 @@ const routeById = new Map();
 const declarations = [];
 const modules = [];
 const services = new Set(['Viewport', 'Layout', 'Input', 'SceneManager', 'EventBus', 'AssetRegistry']);
+const publicModules = new Set(['3d', 'sound']);
 
-function collect(container, prefix = '', isPublic = true) {
+function collect(container, prefix = '', source = 'pixora') {
   for (const node of container.children ?? []) {
     if (node.kind === Kind.Module) {
       const path = prefix + node.name.replaceAll(' ', '-');
@@ -38,7 +39,7 @@ function collect(container, prefix = '', isPublic = true) {
 
       routeById.set(node.id, route);
       modules.push({ route, name: node.name, prefix: `${path}/` });
-      collect(node, `${path}/`, node.name === '3d');
+      collect(node, `${path}/`, publicModules.has(path) ? `pixora/${path}` : null);
       continue;
     }
 
@@ -57,7 +58,7 @@ function collect(container, prefix = '', isPublic = true) {
     }
 
     routeById.set(node.id, route);
-    declarations.push({ node, route, kind, isPublic, source: prefix === '3d/' ? 'pixora/3d' : 'pixora' });
+    declarations.push({ node, route, kind, isPublic: source !== null, source });
   }
 }
 

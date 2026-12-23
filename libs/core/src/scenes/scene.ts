@@ -1,9 +1,11 @@
+import type { ReadonlySignal } from '@preact/signals-core';
 import { Container } from 'pixi.js';
 
 import { inject, InjectionToken } from '../di/injector';
 import { GameObject } from '../objects/game-object';
 
 export const ScenePayload = new InjectionToken<unknown>('Pixora scene payload');
+export const ScenePaused = new InjectionToken<ReadonlySignal<boolean>>('Pixora scene pause state');
 
 /** A game object with a PixiJS container that owns one screen or overlay. */
 export class Scene<Payload = undefined> extends GameObject<Container> {

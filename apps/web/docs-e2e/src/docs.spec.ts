@@ -55,6 +55,7 @@ test('serves the guides, contributor setup, API reference, and text indexes', as
   expect(shortText).toContain('# Pixora');
   expect(shortText).toContain('[Installation]');
   expect(shortText).toContain('[API reference]');
+  expect(shortText).toContain('[Experimental sound]');
   expect(shortText).toContain(`${alphaNotice} Install with \`${installCommand}\`.`);
 
   const fullIndex = await request.get('./llms-full.txt');
@@ -302,6 +303,7 @@ test('groups API exports and renders real Layout fields and service aliases', as
     'Assets and animation',
     'Dependency injection',
     '3D',
+    'Sound',
   ]);
 
   await expect(
@@ -353,6 +355,41 @@ test('groups API exports and renders real Layout fields and service aliases', as
   await page.goto('./api/3d/classes/View3D/');
 
   await expect(page.getByText('Experimental.', { exact: true })).toBeVisible();
+});
+
+test('documents sound exports and shows both sound guide sample forms', async ({ page }) => {
+  const exports = [
+    ['provideSound', 'functions', ''],
+    ['SoundMixer', 'classes', ''],
+    ['injectSound', 'functions', ''],
+    ['SoundPlayer', 'type-aliases', 'type '],
+    ['SoundPlayback', 'type-aliases', 'type '],
+    ['SoundOptions', 'type-aliases', 'type '],
+  ] as const;
+
+  await page.goto('./api/');
+
+  await expect(page.getByRole('region', { name: 'Sound', exact: true }).locator('a code')).toHaveText(
+    exports.map(([name]) => name),
+  );
+
+  for (const [name, path, type] of exports) {
+    await page.goto(`./api/sound/${path}/${name}/`);
+
+    await expect(page.locator('figure.import pre code')).toHaveText(`import ${type}{ ${name} } from 'pixora/sound';`);
+
+    await expect(page.getByText('Experimental.', { exact: true })).toBeVisible();
+  }
+
+  await page.goto('./guides/sound/#function-definition');
+
+  await expect(page.getByRole('heading', { name: 'Experimental sound', level: 1 })).toBeVisible();
+
+  await expect(page.locator('[data-sample-form="function"]')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Class', exact: true }).click();
+
+  await expect(page.locator('[data-sample-form="class"]')).toBeVisible();
 });
 
 test('documents parameterized constructors and keeps empty-constructor anchors', async ({ page }) => {

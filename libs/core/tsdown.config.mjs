@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { defineConfig } from 'tsdown';
 
 export default defineConfig({
-  entry: { index: 'src/index.ts', '3d': 'src/3d.ts' },
+  entry: { index: 'src/index.ts', '3d': 'src/3d.ts', sound: 'src/sound.ts' },
   format: 'esm',
   platform: 'neutral',
   target: 'es2022',

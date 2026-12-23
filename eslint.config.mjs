@@ -271,7 +271,9 @@ export default [
     rules: {
       'workspace/require-public-jsdoc': [
         'error',
-        ['libs/core/src/index.ts', 'libs/core/src/3d.ts'].map((path) => resolve(import.meta.dirname, path)),
+        ['libs/core/src/index.ts', 'libs/core/src/3d.ts', 'libs/core/src/sound.ts'].map((path) =>
+          resolve(import.meta.dirname, path),
+        ),
       ],
     },
   },

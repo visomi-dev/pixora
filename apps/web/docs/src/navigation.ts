@@ -31,7 +31,7 @@ export const guideGroups = [
     title: 'Build your game',
     slugs: ['scenes-and-overlays', 'input-and-events', 'assets-and-tweens', 'layout'],
   },
-  { title: 'Go further', slugs: ['optional-3d', 'server-backed-games'] },
+  { title: 'Go further', slugs: ['optional-3d', 'sound', 'server-backed-games'] },
 ].map(({ title, slugs }) => ({ title, guides: guides.filter(({ slug }) => slugs.includes(slug)) }));
 
 export const readingPath = guideGroups.flatMap((group) => group.guides);

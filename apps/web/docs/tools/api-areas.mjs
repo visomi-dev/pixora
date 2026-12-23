@@ -12,6 +12,7 @@ export const apiAreas = {
   'Assets and animation': 'asset AssetRegistry AssetManifest tween Tween TweenStep TweenEasing',
   'Dependency injection': 'createInjector Injector InjectionToken inject runInInjectionContext Provider Type',
   '3D': 'View3D Object3D Container3DObject Camera3DObject Mesh3DObject Model3DObject GltfSource',
+  Sound: 'provideSound SoundMixer injectSound SoundPlayer SoundPlayback SoundOptions',
 };
 
 export const apiRouteAliases = new Map([

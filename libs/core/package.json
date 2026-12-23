@@ -5,7 +5,9 @@
   "types": "./index.d.ts",
   "license": "MIT",
   "sideEffects": [
-    "./3d.js"
+    "./3d.js",
+    "./sound.js",
+    "./src/sound.ts"
   ],
   "repository": {
     "type": "git",
@@ -33,11 +35,17 @@
       "@pixora/source": "./src/3d.ts",
       "types": "./3d.d.ts",
       "import": "./3d.js"
+    },
+    "./sound": {
+      "@pixora/source": "./src/sound.ts",
+      "types": "./sound.d.ts",
+      "import": "./sound.js"
     }
   },
   "peerDependencies": {
     "pixi.js": "^8.24.0",
-    "@pixi/3d": "^0.2.0"
+    "@pixi/3d": "^0.2.0",
+    "@pixi/sound": "^6.2.0"
   },
   "devDependencies": {
     "pixi.js": "^8.24.0"
@@ -48,6 +56,9 @@
   },
   "peerDependenciesMeta": {
     "@pixi/3d": {
+      "optional": true
+    },
+    "@pixi/sound": {
       "optional": true
     }
   }
