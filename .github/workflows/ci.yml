@@ -115,8 +115,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Install WebKit for Playwright
         if: matrix.project == 'web-docs-e2e' || matrix.project == 'web-lantern-harbor-e2e'
-        timeout-minutes: 5
-        run: pnpm exec playwright install --with-deps webkit
+        timeout-minutes: 10
+        run: |
+          # The Azure APT mirror can stall WebKit dependency downloads.
+          mirror_list=/etc/apt/apt-mirrors.txt
+          azure_mirror='^(https?://)azure\.archive\.ubuntu\.com([/:[:space:]]|$)'
+          if [ -f "$mirror_list" ] && grep -Eq "$azure_mirror" "$mirror_list"; then
+            sudo sed -Ei "s#$azure_mirror#\1archive.ubuntu.com\2#" "$mirror_list"
+          fi
+          pnpm exec playwright install --with-deps webkit
       - name: Run end-to-end tests
         env:
           PROJECT: ${{ matrix.project }}
