@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-test('starts the first wave and draws the pause overlay', async ({ page }) => {
-  // Observe PixiJS creating the textures for the HUD and pause text.
+test.beforeEach(async ({ page }) => {
+  // Observe PixiJS creating the textures for the HUD, touch controls, and pause text.
   await page.addInitScript(() => {
     const measureText = CanvasRenderingContext2D.prototype.measureText;
     const fillText = CanvasRenderingContext2D.prototype.fillText;
@@ -11,6 +11,8 @@ test('starts the first wave and draws the pause overlay', async ({ page }) => {
         document.documentElement.dataset['wave'] = text.replaceAll(/ +/g, ' ');
       } else if (text === 'Resume patrol') {
         document.documentElement.dataset['pauseAction'] = text;
+      } else if (text === 'HOLD FIRE TO SHOOT') {
+        document.documentElement.dataset['touchHint'] = text;
       }
 
       return measureText.call(this, text);
@@ -18,12 +20,16 @@ test('starts the first wave and draws the pause overlay', async ({ page }) => {
     CanvasRenderingContext2D.prototype.fillText = function (text, x, y, maxWidth) {
       if (text === 'Patrol paused') {
         document.documentElement.dataset['pauseTitle'] = text;
+      } else if (text === 'FIRE') {
+        document.documentElement.dataset['fireButton'] = text;
       }
 
       fillText.call(this, text, x, y, maxWidth);
     };
   });
+});
 
+test('starts the first wave and draws the pause overlay', async ({ page }) => {
   await page.goto('./');
 
   await expect(page).toHaveTitle('Lantern Harbor');
@@ -45,4 +51,44 @@ test('starts the first wave and draws the pause overlay', async ({ page }) => {
   await expect(state).toHaveAttribute('data-pause-title', 'Patrol paused');
 
   await expect(state).toHaveAttribute('data-pause-action', 'Resume patrol');
+});
+
+test.describe('touch controls', () => {
+  test.use({ hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+
+  for (const [width, height] of [
+    [390, 844],
+    [844, 390],
+  ]) {
+    test(`renders the touch controls at ${width} × ${height}`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height });
+
+      await page.goto('./');
+
+      const canvas = page.getByLabel('Lantern Harbor', { exact: true });
+      const state = page.locator('html');
+      const scale = Math.min(width / 420, height / 740);
+      const left = (width - 420 * scale) / 2;
+      const top = (height - 740 * scale) / 2;
+      const tap = (x: number, y: number) => page.touchscreen.tap(left + x * scale, top + y * scale);
+
+      await expect(canvas).toBeFocused();
+
+      await tap(210, 500);
+
+      await expect(state).toHaveAttribute('data-wave', 'WAVE 1 / 3');
+
+      await expect(state).toHaveAttribute('data-fire-button', 'FIRE');
+
+      await expect(state).toHaveAttribute('data-touch-hint', 'HOLD FIRE TO SHOOT');
+
+      await page.evaluate(() => document.fonts.ready);
+
+      await page.screenshot({ path: testInfo.outputPath(`phone-${width}x${height}.png`) });
+
+      await tap(350, 38);
+
+      await expect(state).toHaveAttribute('data-pause-title', 'Patrol paused');
+    });
+  }
 });

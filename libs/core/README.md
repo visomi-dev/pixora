@@ -208,7 +208,7 @@ Declare `readonly keyboard = inject(Input).keyboard` and read `keyboard.isHeld('
 
 Call `injectPointer()` in setup or a class field to read `hovered.value` and `pressed.value` and subscribe with `onTap` or `onDrag`. Pointer samples provide object-local `x` and `y` plus a `viewport` point in logical game units. Use `viewport` to follow a drag when the object's parent aligns with the viewport. Tap tolerance is four logical viewport units.
 
-Add `VirtualGamepad` to a scene or HUD with `host.add(VirtualGamepad, { inputs: { x: 20, y: 200 } })` in a function definition or `this.add(...)` in a class and read its `direction` and `buttonsPressed` signals.
+Add `VirtualGamepad` to a scene or HUD and read its `direction` and `buttonsPressed` signals. It defaults to fire, jump, action1, and action2. Pass a `buttons` list such as `[{ name: 'fire' }, { name: 'dash', label: 'Dash' }]` to choose the buttons, or pass `[]` for a joystick alone. Add `VirtualJoystick` and `VirtualButton` as separate layout items to place them independently. Their `direction` and `pressed` signals reset when the scene loses input.
 
 When the stack contains a modal, only the top scene receives keyboard, gesture, and pointer input. Otherwise scene views share keyboard and gestures, and Pixi hit-tests in display order. See the [input design](../../docs/architecture/adr/0006-events-input-assets.md) for details.
 

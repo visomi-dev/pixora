@@ -1,15 +1,34 @@
-import { computed, type ReadonlySignal, signal } from '@preact/signals-core';
-import { Circle, Container, Graphics } from 'pixi.js';
+import { computed, type ReadonlySignal, type Signal, signal } from '@preact/signals-core';
+import { Circle, type ColorSource, type Graphics } from 'pixi.js';
 
-import { GameObject } from '../objects/game-object';
+import { layoutBoxes } from '../layout/layout-box';
 import { input } from '../objects/input';
-import { ContainerObject, GraphicsObject } from '../objects/pixi-objects';
+import { ContainerObject, GraphicsObject, TextObject } from '../objects/pixi-objects';
 import { effect } from '../reactive/effect';
 
 import { injectPointer, type PointerDrag } from './inject-pointer';
 
-/** Buttons on the on-screen gamepad. */
+/** Names of the four built-in gamepad buttons. */
 export type GamepadButton = 'fire' | 'jump' | 'action1' | 'action2';
+
+/**
+ * A named button in a VirtualGamepad. The label and color override its default styling.
+ *
+ * @example
+ * ```ts
+ * import { type GamepadButtonConfig } from 'pixora';
+ *
+ * const buttons: readonly GamepadButtonConfig[] = [{ name: 'dash', label: 'Dash', color: 0x4c6da1 }];
+ * ```
+ */
+export type GamepadButtonConfig = Readonly<{
+  /** Unique name reported by buttonsPressed. */
+  name: string;
+  /** Short caption displayed in place of the glyph. */
+  label?: string;
+  /** Fill color. Built-in names have their own defaults. */
+  color?: ColorSource;
+}>;
 
 /** Normalized axes, direction angle in radians, and distance from center between zero and one. */
 export type JoystickDirection = Readonly<{
@@ -24,50 +43,94 @@ export type JoystickDirection = Readonly<{
 }>;
 
 const neutral: JoystickDirection = Object.freeze({ x: 0, y: 0, angle: 0, magnitude: 0 });
-const buttons = ['fire', 'jump', 'action1', 'action2'] as const;
-const buttonStyles: Record<GamepadButton, { color: number; glyph?: readonly number[] }> = {
-  fire: { color: 0xb14e55 },
-  jump: { color: 0x3f876b, glyph: [0, -1, 1, 0.8, -1, 0.8] },
-  action1: { color: 0x4c6da1, glyph: [-0.8, -0.8, 0.8, -0.8, 0.8, 0.8, -0.8, 0.8] },
-  action2: { color: 0x8865a3, glyph: [0, -1, 1, 0, 0, 1, -1, 0] },
-};
+const defaultButtonColor = 0xb14e55;
+const buttonStyles = new Map<string, { color: number; glyph?: readonly number[] }>([
+  ['fire', { color: defaultButtonColor }],
+  ['jump', { color: 0x3f876b, glyph: [0, -1, 1, 0.8, -1, 0.8] }],
+  ['action1', { color: 0x4c6da1, glyph: [-0.8, -0.8, 0.8, -0.8, 0.8, 0.8, -0.8, 0.8] }],
+  ['action2', { color: 0x8865a3, glyph: [0, -1, 1, 0, 0, 1, -1, 0] }],
+]);
+const defaultButtons = [...buttonStyles.keys()].map((name) => ({ name }));
 
-function drawPad(graphics: Graphics, radius: number, color: number): void {
-  graphics.clear().circle(0, 0, radius).fill({ color, alpha: 0.85 }).stroke({ color: 0x8894a6, width: 2 });
+function drawPad(graphics: Graphics, radius: number, color: ColorSource): void {
+  graphics.circle(0, 0, radius).fill({ color, alpha: 0.85 }).stroke({ color: 0x8894a6, width: 2 });
 }
 
-class Stick extends GameObject<Container> {
-  private readonly pointer = injectPointer();
-  private readonly position = signal(neutral);
+abstract class VirtualControl extends ContainerObject {
   private readonly hit = new Circle();
+
+  /** Scoped pointer input on the control's circular hit area. */
+  protected readonly pointer = injectPointer();
+
+  /** Diameter and intrinsic layout width and height, in local units. */
+  readonly size;
+  /** Horizontal and vertical distance from the origin to the center. */
+  protected readonly center = computed(() => this.size.value / 2);
+
+  /** Creates the hit area and registers an intrinsic square with layout. */
+  protected constructor(size: number) {
+    super();
+    this.size = input(size);
+    this.display.hitArea = this.hit;
+    this.display.interactiveChildren = false;
+    layoutBoxes.set(this.display, {
+      size: () => ({ width: this.size.value, height: this.size.value }),
+      padding: () => 0,
+      apply: () => undefined,
+    });
+    this.scope.onDestroy(() => layoutBoxes.delete(this.display));
+  }
+
+  private readonly resizeHitArea = effect(() => {
+    this.hit.x = this.hit.y = this.hit.radius = this.center.value;
+  });
+}
+
+/**
+ * A joystick with a top-left origin and a square layout box. Its size defaults to 80 local units.
+ *
+ * @example
+ * ```ts
+ * import { defineScene, inject, Layout, onInit, VirtualJoystick } from 'pixora';
+ *
+ * const Screen = defineScene((host) => {
+ *   const layout = inject(Layout);
+ *   onInit(() => {
+ *     const stick = host.add(VirtualJoystick, { inputs: { size: 72 } });
+ *     layout.root(host, { padding: 16 }).add(stick, { anchor: { y: 'end' } });
+ *     console.log(stick.direction.value.x);
+ *   });
+ * });
+ * ```
+ */
+export class VirtualJoystick extends VirtualControl {
+  private readonly position = signal(neutral);
 
   private owner?: number;
 
-  readonly x = input(0);
-  readonly y = input(0);
-  readonly size = input(80);
+  /** Current axes, angle, and magnitude. Resets when the scene loses input. */
   readonly direction = computed(() => (this.pointer.pressed.value ? this.position.value : neutral));
 
+  /** Creates an 80-unit joystick when no size input is supplied. */
   constructor() {
-    super(new Container());
-    this.display.hitArea = this.hit;
+    super(80);
   }
 
+  /** Draws the base and knob and starts listening for drags. */
   override onInit(): void {
     const travel = computed(() => this.size.value * 0.3);
-    const base = this.add(GraphicsObject, {
-      inputs: { draw: (graphics) => drawPad(graphics, this.size.value / 2, 0x303e54) },
+
+    this.add(GraphicsObject, {
+      inputs: { x: this.center, y: this.center, draw: (graphics) => drawPad(graphics, this.center.value, 0x303e54) },
     });
-    const knob = this.add(GraphicsObject, {
+    this.add(GraphicsObject, {
       inputs: {
-        x: computed(() => this.direction.value.x * travel.value),
-        y: computed(() => this.direction.value.y * travel.value),
+        x: computed(() => this.center.value + this.direction.value.x * travel.value),
+        y: computed(() => this.center.value + this.direction.value.y * travel.value),
         draw: (graphics) => drawPad(graphics, this.size.value * 0.2, 0xa4d5ff),
       },
     });
 
-    base.display.eventMode = 'none';
-    knob.display.eventMode = 'none';
     this.pointer.onDrag((event) => this.move(event));
   }
 
@@ -87,24 +150,22 @@ class Stick extends GameObject<Container> {
       return;
     }
 
-    const length = Math.hypot(event.x, event.y);
+    const x = event.x - this.center.value;
+    const y = event.y - this.center.value;
+    const length = Math.hypot(x, y);
     const radius = this.size.value * 0.3;
     const magnitude = radius > 0 ? Math.min(length / radius, 1) : 0;
 
     this.position.value =
       magnitude > 0.3
         ? {
-            x: (event.x / length) * magnitude,
-            y: (event.y / length) * magnitude,
-            angle: Math.atan2(event.y, event.x),
+            x: (x / length) * magnitude,
+            y: (y / length) * magnitude,
+            angle: Math.atan2(y, x),
             magnitude,
           }
         : { ...neutral, magnitude };
   }
-
-  private readonly resizeHitArea = effect(() => {
-    this.hit.radius = this.size.value / 2;
-  });
 
   private readonly release = effect(() => {
     if (this.pointer.pressed.value) {
@@ -116,36 +177,103 @@ class Stick extends GameObject<Container> {
   });
 }
 
-class PadButton extends GameObject<Graphics> {
-  readonly x = input(0);
-  readonly y = input(0);
-  readonly size = input(50);
-  readonly button = input.required<GamepadButton>();
-  readonly pointer = injectPointer();
+/**
+ * A holdable button with a top-left origin and a square layout box. Its size defaults to 50 local units.
+ *
+ * @example
+ * ```ts
+ * import { inject, Layout, Scene, VirtualButton } from 'pixora';
+ *
+ * class Screen extends Scene {
+ *   private readonly layout = inject(Layout);
+ *
+ *   override onInit() {
+ *     const fire = this.add(VirtualButton, { inputs: { label: 'FIRE' } });
+ *     this.layout.root(this, { padding: 16 }).add(fire, { anchor: { x: 'end', y: 'end' } });
+ *     console.log(fire.pressed.value);
+ *   }
+ * }
+ * ```
+ */
+export class VirtualButton extends VirtualControl {
+  /** Short text drawn in the center. Omit it to draw the default glyph. */
+  readonly label = input<string | undefined>(undefined);
+  /** Fill color. Defaults to the built-in fire button's red. */
+  readonly color = input<ColorSource>(defaultButtonColor);
+  /** True while held by any pointer. Resets when the scene loses input. */
+  readonly pressed = this.pointer.pressed;
 
+  /** Creates a 50-unit button when no size input is supplied. */
   constructor() {
-    super(new Graphics());
+    super(50);
   }
 
-  private readonly draw = effect(() => {
-    const { color, glyph } = buttonStyles[this.button.value];
-    const pressed = this.pointer.pressed.value;
-    const radius = this.size.value * 0.18;
+  /** Creates the owned button graphics and centered caption. */
+  override onInit(): void {
+    const markColor = computed(() => (this.pressed.value ? this.color.value : 0xffffff));
 
-    drawPad(this.display, this.size.value / 2, pressed ? 0xffffff : color);
+    this.add(GraphicsObject, {
+      inputs: {
+        x: this.center,
+        y: this.center,
+        draw: (graphics) => {
+          drawPad(graphics, this.center.value, this.pressed.value ? 0xffffff : this.color.value);
 
-    if (glyph) {
-      this.display.poly(glyph.map((coordinate) => coordinate * radius));
-    } else {
-      this.display.circle(0, 0, radius);
-    }
+          if (this.label.value !== undefined) {
+            return;
+          }
 
-    this.display.fill(pressed ? color : 0xffffff);
-  });
+          const glyph = this.glyph;
+          const radius = this.size.value * 0.18;
+
+          if (glyph) {
+            graphics.poly(glyph.map((coordinate) => coordinate * radius));
+          } else {
+            graphics.circle(0, 0, radius);
+          }
+
+          graphics.fill(markColor.value);
+        },
+      },
+    });
+
+    this.add(TextObject, {
+      inputs: {
+        x: this.center,
+        y: this.center,
+        text: computed(() => this.label.value ?? ''),
+        visible: computed(() => this.label.value !== undefined),
+        style: computed(() => ({
+          fill: markColor.value,
+          fontFamily: 'system-ui',
+          fontSize: Math.max(1, this.size.value * 0.22),
+          fontWeight: 'bold' as const,
+        })),
+      },
+    }).display.anchor.set(0.5);
+  }
+
+  /** Centered polygon for a button without a label. The default draws a dot. */
+  protected get glyph(): readonly number[] | undefined {
+    return undefined;
+  }
 }
 
+class NamedButton extends VirtualButton {
+  readonly name = input.required<string>();
+
+  protected override get glyph(): readonly number[] | undefined {
+    return buttonStyles.get(this.name.value)?.glyph;
+  }
+}
+
+type MountedButton = {
+  control: VirtualButton;
+  placement: Signal<{ config: GamepadButtonConfig; index: number }>;
+};
+
 /**
- * A touch-friendly joystick and four buttons. Add it to a scene and position it through its x and y inputs.
+ * A touch-friendly joystick and configurable buttons. Position it through its x and y inputs.
  * Its child objects own the pointer listeners and reset when the scene loses input.
  *
  * @example
@@ -154,46 +282,90 @@ class PadButton extends GameObject<Graphics> {
  *
  * class Screen extends Scene {
  *   override onInit() {
- *     const pad = this.add(VirtualGamepad, { inputs: { x: 12, y: 12 } });
- *     console.log(pad.direction.value);
+ *     const pad = this.add(VirtualGamepad, {
+ *       inputs: { x: 12, y: 12, buttons: [{ name: 'fire' }, { name: 'dash', label: 'Dash' }] },
+ *     });
+ *     console.log(pad.direction.value, pad.buttonsPressed.value.has('dash'));
  *   }
  * }
  * ```
  */
 export class VirtualGamepad extends ContainerObject {
-  private readonly stick = signal<Stick | undefined>(undefined);
-  private readonly controls = signal<readonly PadButton[]>([]);
+  private readonly stick = signal<VirtualJoystick | undefined>(undefined);
+  private readonly controls = signal<ReadonlyMap<string, MountedButton>>(new Map());
 
   /** Diameter of the joystick base in local units. Defaults to 80. */
   readonly joystickSize = input(80);
   /** Diameter of each button in local units. Defaults to 50. */
   readonly buttonSize = input(50);
+  /** Buttons in display order. Defaults to fire, jump, action1, and action2. Names must be unique. */
+  readonly buttons = input<readonly GamepadButtonConfig[]>(defaultButtons);
   /** Current joystick axes, angle, and magnitude. */
   readonly direction = computed(() => this.stick.value?.direction.value ?? neutral);
-  /** Set of buttons held by at least one pointer. */
-  readonly buttonsPressed: ReadonlySignal<ReadonlySet<GamepadButton>> = computed(
-    () => new Set(buttons.filter((_, index) => this.controls.value[index]?.pointer.pressed.value)),
-  );
+  /** Names of configured buttons held by at least one pointer. */
+  readonly buttonsPressed: ReadonlySignal<ReadonlySet<string>> = computed(() => {
+    const pressed = new Set<string>();
 
-  /** Creates the joystick and buttons, with positions bound to the current size inputs. */
+    for (const [name, { control }] of this.controls.value) {
+      if (control.pressed.value) {
+        pressed.add(name);
+      }
+    }
+
+    return pressed;
+  });
+
+  /** Creates the joystick. Buttons follow the configured list and current size inputs. */
   override onInit(): void {
-    this.stick.value = this.add(Stick, {
-      inputs: {
-        size: this.joystickSize,
-        x: computed(() => this.joystickSize.value / 2),
-        y: computed(() => this.joystickSize.value / 2),
-      },
-    });
+    this.stick.value = this.add(VirtualJoystick, { inputs: { size: this.joystickSize } });
+  }
 
-    this.controls.value = buttons.map((button, index) =>
-      this.add(PadButton, {
+  private readonly updateButtons = effect(() => {
+    const configs = this.buttons.value;
+    const names = new Set<string>();
+
+    for (const { name } of configs) {
+      if (names.has(name)) {
+        throw new Error(`Duplicate VirtualGamepad button name: "${name}".`);
+      }
+
+      names.add(name);
+    }
+
+    const previous = this.controls.peek();
+    const next = new Map<string, MountedButton>();
+
+    for (const [index, config] of configs.entries()) {
+      const mounted = previous.get(config.name);
+
+      if (mounted) {
+        mounted.placement.value = { config, index };
+        next.set(config.name, mounted);
+        continue;
+      }
+
+      const placement = signal({ config, index });
+      const defaultColor = buttonStyles.get(config.name)?.color ?? defaultButtonColor;
+      const control = this.add(NamedButton, {
         inputs: {
           size: this.buttonSize,
-          x: computed(() => this.joystickSize.value + 12 + this.buttonSize.value * (0.5 + (index % 2) * 1.15)),
-          y: computed(() => this.buttonSize.value * (0.5 + Math.floor(index / 2) * 1.15)),
-          button,
+          x: computed(() => this.joystickSize.value + 12 + this.buttonSize.value * (placement.value.index % 2) * 1.15),
+          y: computed(() => this.buttonSize.value * Math.floor(placement.value.index / 2) * 1.15),
+          name: config.name,
+          label: computed(() => placement.value.config.label),
+          color: computed(() => placement.value.config.color ?? defaultColor),
         },
-      }),
-    );
-  }
+      });
+
+      next.set(config.name, { control, placement });
+    }
+
+    for (const [name, { control }] of previous) {
+      if (!next.has(name)) {
+        control.destroy();
+      }
+    }
+
+    this.controls.value = next;
+  });
 }
