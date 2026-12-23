@@ -71,6 +71,10 @@ export async function createGatewayApp({
       return;
     }
 
+    if (path === '/play/motion-check.html') {
+      response.set('Permissions-Policy', 'accelerometer=(self), gyroscope=(self)');
+    }
+
     next();
   });
   app.get('/healthz', route('/healthz'), (_request, response) => {

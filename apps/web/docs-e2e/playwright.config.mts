@@ -3,10 +3,10 @@ import { fileURLToPath } from 'node:url';
 import { nxE2EPreset } from '@nx/playwright/preset';
 import { defineConfig, devices } from '@playwright/test';
 
+import { webkitProjects } from '../../../tools/development/playwright-webkit.mjs';
 import { docsBase } from '../docs/tools/markdown.mjs';
 
 const port = 14321;
-const webkitPath = process.env['PLAYWRIGHT_WEBKIT_EXECUTABLE_PATH'];
 const baseURL = `http://127.0.0.1:${port}${docsBase(process.env['DOCS_BASE_PATH'])}`;
 
 export default defineConfig({
@@ -29,8 +29,6 @@ export default defineConfig({
         },
       },
     },
-    ...(webkitPath && !process.env['CI']
-      ? [{ name: 'webkit', use: { ...devices['Desktop Safari'], launchOptions: { executablePath: webkitPath } } }]
-      : []),
+    ...webkitProjects(),
   ],
 });

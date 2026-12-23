@@ -3,6 +3,8 @@ import { fileURLToPath } from 'node:url';
 import { nxE2EPreset } from '@nx/playwright/preset';
 import { defineConfig, devices } from '@playwright/test';
 
+import { webkitProjects } from '../../../tools/development/playwright-webkit.mjs';
+
 const port = 15173;
 const origin = `http://127.0.0.1:${port}`;
 const baseURL = new URL(process.env['LANTERN_HARBOR_BASE_PATH'] ?? '/play/', origin).href;
@@ -27,5 +29,6 @@ export default defineConfig({
         },
       },
     },
+    ...webkitProjects(),
   ],
 });

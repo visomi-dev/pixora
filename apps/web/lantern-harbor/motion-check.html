@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <meta name="robots" content="noindex" />
+
+    <link rel="icon" href="data:," />
+
+    <title>iPhone motion check</title>
+  </head>
+
+  <body>
+    <main>
+      <h1>iPhone motion check</h1>
+
+      <p>Readings are never sent, saved, or logged.</p>
+
+      <div role="status" aria-atomic="true">
+        <dl class="state">
+          <div>
+            <dt>Support</dt>
+
+            <dd id="support">Checking</dd>
+          </div>
+
+          <div>
+            <dt>Permission</dt>
+
+            <dd id="permission">—</dd>
+          </div>
+
+          <div>
+            <dt>Sensor</dt>
+
+            <dd id="activity">Inactive</dd>
+          </div>
+        </dl>
+
+        <p id="denied" class="error" hidden>
+          Motion permission denied. On iOS, quit and reopen Safari, then tap Start and choose Allow.
+        </p>
+
+        <p id="failed" class="error" hidden>The motion check could not start. Reload the page over HTTPS to retry.</p>
+      </div>
+
+      <div class="controls">
+        <button id="start" type="button" disabled>Start</button>
+
+        <button id="stop" type="button" disabled>Stop</button>
+      </div>
+
+      <div id="tilt" aria-hidden="true"></div>
+
+      <h2>Sensor readings</h2>
+
+      <dl class="readings">
+        <div>
+          <dt>Acceleration (m/s²)</dt>
+
+          <dd id="acceleration">—</dd>
+        </div>
+
+        <div>
+          <dt>Acceleration with gravity (m/s²)</dt>
+
+          <dd id="gravity">—</dd>
+        </div>
+
+        <div>
+          <dt>Rotation rate (°/s)</dt>
+
+          <dd id="rotation">—</dd>
+        </div>
+
+        <div>
+          <dt>Orientation (°)</dt>
+
+          <dd id="orientation">—</dd>
+        </div>
+      </dl>
+
+      <h2>On-device checklist</h2>
+
+      <ol>
+        <li>In Safari over HTTPS, tap Start. Choose Allow if prompted. Check for Active.</li>
+
+        <li>Tilt the phone. The readings should change and the dot should move.</li>
+
+        <li>Tap Stop. Check for Inactive and confirm the readings hold steady.</li>
+      </ol>
+    </main>
+
+    <script type="module" src="/src/motion-check.ts"></script>
+  </body>
+</html>
