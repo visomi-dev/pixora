@@ -2,6 +2,7 @@
   "extends": "../../../tsconfig.base.json",
   "compilerOptions": {
     "allowJs": true,
+    "lib": ["es2022", "dom", "dom.iterable"],
     "outDir": "../../../dist/out-tsc/web-docs-e2e/playwright",
     "sourceMap": false,
     "types": ["node"]
