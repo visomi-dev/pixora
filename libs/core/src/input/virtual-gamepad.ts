@@ -12,7 +12,7 @@ import { injectPointer, type PointerDrag } from './inject-pointer';
 export type GamepadButton = 'fire' | 'jump' | 'action1' | 'action2';
 
 /**
- * A named button in a VirtualGamepad. The label and color override its default styling.
+ * Configures a named button in a {@link VirtualGamepad}. The label and color override its default styling.
  *
  * @example
  * ```ts
@@ -22,7 +22,7 @@ export type GamepadButton = 'fire' | 'jump' | 'action1' | 'action2';
  * ```
  */
 export type GamepadButtonConfig = Readonly<{
-  /** Unique name reported by buttonsPressed. */
+  /** Unique name reported by `buttonsPressed`. */
   name: string;
   /** Short caption displayed in place of the glyph. */
   label?: string;
@@ -87,7 +87,8 @@ abstract class VirtualControl extends ContainerObject {
 }
 
 /**
- * A joystick with a top-left origin and a square layout box. Its size defaults to 80 local units.
+ * An on-screen joystick. Set `x` and `y` to position its top-left corner, or add it to a layout slot.
+ * The `size` input sets both the width and height of its layout box and defaults to 80 local units.
  *
  * @example
  * ```ts
@@ -178,7 +179,8 @@ export class VirtualJoystick extends VirtualControl {
 }
 
 /**
- * A holdable button with a top-left origin and a square layout box. Its size defaults to 50 local units.
+ * An on-screen button that stays pressed while held. Position its top-left corner with `x` and `y`,
+ * or add it to a layout slot. The `size` input sets the width and height of its box and defaults to 50 local units.
  *
  * @example
  * ```ts
@@ -196,9 +198,9 @@ export class VirtualJoystick extends VirtualControl {
  * ```
  */
 export class VirtualButton extends VirtualControl {
-  /** Short text drawn in the center. Omit it to draw the default glyph. */
+  /** Short text drawn in the center. Omit it to show a dot. */
   readonly label = input<string | undefined>(undefined);
-  /** Fill color. Defaults to the built-in fire button's red. */
+  /** Fill color. Defaults to red (`0xb14e55`). */
   readonly color = input<ColorSource>(defaultButtonColor);
   /** True while held by any pointer. Resets when the scene loses input. */
   readonly pressed = this.pointer.pressed;
@@ -273,8 +275,11 @@ type MountedButton = {
 };
 
 /**
- * A touch-friendly joystick and configurable buttons. Position it through its x and y inputs.
- * Its child objects own the pointer listeners and reset when the scene loses input.
+ * An on-screen joystick with configurable buttons. Use the `x` and `y` inputs to position the group together.
+ * The joystick and buttons reset when the scene loses input.
+ *
+ * @remarks
+ * Add {@link VirtualJoystick} and {@link VirtualButton} separately to position the controls independently.
  *
  * @example
  * ```ts
@@ -298,7 +303,11 @@ export class VirtualGamepad extends ContainerObject {
   readonly joystickSize = input(80);
   /** Diameter of each button in local units. Defaults to 50. */
   readonly buttonSize = input(50);
-  /** Buttons in display order. Defaults to fire, jump, action1, and action2. Names must be unique. */
+  /**
+   * A list of {@link GamepadButtonConfig} entries in display order. Names must be unique.
+   * Defaults to `fire`, `jump`, `action1`, and `action2`. Pass `[]` for a joystick alone.
+   * Updating the list keeps held state for names that remain.
+   */
   readonly buttons = input<readonly GamepadButtonConfig[]>(defaultButtons);
   /** Current joystick axes, angle, and magnitude. */
   readonly direction = computed(() => this.stick.value?.direction.value ?? neutral);
