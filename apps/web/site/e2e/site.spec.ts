@@ -141,34 +141,39 @@ for (const locale of ['es', 'en'] as const) {
     await expect(page).toHaveURL(`/${copy.alternateLocale}/?from=example`);
   });
 
-  test(`shows the Pixora mark that fits the header in ${locale}`, async ({ page }) => {
-    await page.goto(`/${locale}/`);
+  test.describe(`header mark in ${locale}`, () => {
+    // Starting WebGL can block the page for seconds under software rendering, and the header needs no scripts.
+    test.use({ javaScriptEnabled: false });
 
-    const header = page.getByRole('banner');
-    const logo = header.getByRole('link', { name: 'Pixora', exact: true });
-    const mark = logo.getByRole('img');
+    test(`shows the Pixora mark that fits the header in ${locale}`, async ({ page }) => {
+      await page.goto(`/${locale}/`);
 
-    for (const [width, file] of [
-      [360, /isotype-dark/],
-      [430, /logotype-dark/],
-      [1440, /logotype-dark/],
-    ] as const) {
-      await page.setViewportSize({ width, height: 844 });
+      const header = page.getByRole('banner');
+      const logo = header.getByRole('link', { name: 'Pixora', exact: true });
+      const mark = logo.getByRole('img');
 
-      await expect.poll(() => mark.evaluate((image: HTMLImageElement) => image.currentSrc)).toMatch(file);
+      for (const [width, file] of [
+        [360, /isotype-dark/],
+        [430, /logotype-dark/],
+        [1440, /logotype-dark/],
+      ] as const) {
+        await page.setViewportSize({ width, height: 844 });
 
-      await expect(mark).not.toHaveJSProperty('naturalWidth', 0);
+        await expect.poll(() => mark.evaluate((image: HTMLImageElement) => image.currentSrc)).toMatch(file);
 
-      await expect(header).toHaveJSProperty('offsetHeight', 76);
+        await expect(mark).not.toHaveJSProperty('naturalWidth', 0);
 
-      const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+        await expect(header).toHaveJSProperty('offsetHeight', 76);
 
-      expect(pageWidth).toBe(width);
-    }
+        const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
 
-    await expect(logo).toHaveAttribute('href', `/${locale}/`);
+        expect(pageWidth).toBe(width);
+      }
 
-    await expect(page.getByRole('contentinfo').getByRole('img', { name: 'Pixora' })).toBeVisible();
+      await expect(logo).toHaveAttribute('href', `/${locale}/`);
+
+      await expect(page.getByRole('contentinfo').getByRole('img', { name: 'Pixora' })).toBeVisible();
+    });
   });
 
   test(`shows and copies the npm install command on narrow phones in ${locale}`, async ({ page }) => {
