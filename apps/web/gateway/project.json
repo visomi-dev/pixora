@@ -129,6 +129,7 @@
     "default": [
       "{projectRoot}/**/*",
       "sharedGlobals",
+      "{workspaceRoot}/assets/brand/**/*",
       "{workspaceRoot}/tools/development/ports.mjs",
       "{workspaceRoot}/tools/development/serve.mjs"
     ]

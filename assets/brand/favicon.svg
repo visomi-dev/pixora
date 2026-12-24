@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" role="img" aria-labelledby="title desc">
+  <title id="title">Pixora</title>
+  <desc id="desc">Pixora favicon, drawn for 16 and 32 px.</desc>
+  <g fill="#000000">
+    <path id="stroke-1" fill-rule="evenodd" d="M 0 0 L 0 77.8 L 100.8 178.6 L 178.6 100.8 L 77.8 0 Z M 422.2 500 L 500 500 L 500 422.2 L 399.2 321.4 L 321.4 399.2 Z"/>
+    <path id="stroke-2" fill-rule="evenodd" d="M 500 0 L 422.2 0 L 321.4 100.8 L 399.2 178.6 L 500 77.8 Z M 0 422.2 L 0 500 L 77.8 500 L 178.6 399.2 L 100.8 321.4 Z"/>
+    <path id="ring" fill-rule="evenodd" d="M 301.8 125 L 198.2 125 L 125 198.2 L 125 301.8 L 198.2 375 L 301.8 375 L 375 301.8 L 375 198.2 Z M 276.2 187 L 313 223.8 L 313 276.2 L 276.2 313 L 223.8 313 L 187 276.2 L 187 223.8 L 223.8 187 Z"/>
+  </g>
+</svg>

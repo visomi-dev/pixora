@@ -52,6 +52,11 @@
     }
   },
   "namedInputs": {
-    "default": ["{projectRoot}/**/*", "sharedGlobals", "{workspaceRoot}/tools/development/ports.mjs"]
+    "default": [
+      "{projectRoot}/**/*",
+      "sharedGlobals",
+      "{workspaceRoot}/assets/brand/**/*",
+      "{workspaceRoot}/tools/development/ports.mjs"
+    ]
   }
 }

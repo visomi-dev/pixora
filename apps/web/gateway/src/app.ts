@@ -48,6 +48,7 @@ export async function createGatewayApp({
           connectSrc: ["'self'", 'data:'],
           imgSrc: ["'self'", 'data:', 'blob:'],
           fontSrc: ["'self'"],
+          manifestSrc: ["'self'"],
           workerSrc: ["'self'", 'blob:'],
         },
       },
