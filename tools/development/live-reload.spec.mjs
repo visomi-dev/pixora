@@ -92,10 +92,18 @@ test('watches code and content while excluding outputs, dependencies, tests and 
 });
 
 test('uses an external script and stylesheet and stamps the served HTML with its revision', async () => {
-  const { html } = await createLoadingPage();
+  const { html, brand } = await createLoadingPage();
 
   assert.match(html, /href="\/__dev\/live-reload\/loading\.css"/);
   assert.doesNotMatch(html, /<style|style=|<script/);
+
+  const { body: loader } = brand.get('/__dev/live-reload/brand/loader.css');
+  const linked = [...html.matchAll(/href="([^"]+\/brand\/[^"]+)"/g)].map(([, path]) => path);
+  const masks = [...`${loader}`.matchAll(/url\('\.\/([^']+)'\)/g)].map(
+    ([, name]) => `/__dev/live-reload/brand/${name}`,
+  );
+
+  assert.deepEqual([...linked, ...masks].sort(), [...brand.keys()].sort());
   assert.match(
     injectClient(html, 'synthetic'),
     /<script defer src="\/__dev\/live-reload\/client\.js" data-revision="synthetic"><\/script><\/head>/,

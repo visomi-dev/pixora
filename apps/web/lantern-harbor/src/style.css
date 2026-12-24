@@ -1,3 +1,5 @@
+@import '../../../../assets/brand/loader.css';
+
 :root {
   color-scheme: dark;
   font-family: system-ui, sans-serif;
@@ -31,7 +33,13 @@ canvas:focus-visible {
   align-content: center;
   justify-items: center;
   gap: 12px;
+  background: #070f1c;
   pointer-events: none;
+  animation: loader-appear 400ms 300ms both;
+}
+
+#loading .loader {
+  width: 96px;
 }
 
 #loading[hidden] {

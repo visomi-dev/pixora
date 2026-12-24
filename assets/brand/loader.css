@@ -1,0 +1,38 @@
+/*
+ * Pixora loading mark. It takes the text color and keeps the shape in its box.
+ * It appears after 300 ms, so a fast load shows nothing. The 400 ms animation is
+ * its minimum visible time: wait for it to finish before hiding the mark.
+ */
+.loader {
+  width: 64px;
+  aspect-ratio: 1;
+  background-color: currentColor;
+  mask-image: url('./pixora-loader-smil.svg');
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+  mask-mode: alpha;
+  animation: loader-appear 400ms 300ms both;
+}
+
+.loader[hidden] {
+  display: none;
+}
+
+/* SMIL cannot read this preference, so the still mark replaces the animated one. */
+@media (prefers-reduced-motion: reduce) {
+  .loader {
+    mask-image: url('./isotype.svg');
+  }
+}
+
+@keyframes loader-appear {
+  from {
+    opacity: 0;
+  }
+
+  25%,
+  to {
+    opacity: 1;
+  }
+}
