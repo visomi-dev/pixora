@@ -5,6 +5,7 @@ import touchIcon from '../../../../../assets/brand/apple-touch-icon.png?url';
 import darkFavicon from '../../../../../assets/brand/favicon-dark.svg?url';
 import fallbackFavicon from '../../../../../assets/brand/favicon.ico?url';
 import favicon from '../../../../../assets/brand/favicon.svg?url';
+import logotype from '../../../../../assets/brand/logotype.svg?url';
 import GuideNav from '../components/guide-nav.astro';
 import Icon from '../components/icon.astro';
 import PageOutline from '../components/page-outline.astro';
@@ -66,7 +67,7 @@ const tabs = [
       </button>
 
       <a class="brand" href={sitePath()}>
-        Pixora <span>Docs</span>
+        <img class="logotype" src={logotype} alt="Pixora" width="714" height="190" /> <span>Docs</span>
       </a>
 
       <nav class="tabs" aria-label="Sections">
@@ -128,6 +129,8 @@ const tabs = [
           <slot />
 
           <footer class="foot" aria-label="Documentation links">
+            <img class="logotype" src={logotype} alt="Pixora" width="714" height="190" />
+
             <a href={sitePath('contributing/')}>Contributing</a>
 
             <a href={sitePath('llms.txt')}>llms.txt</a>

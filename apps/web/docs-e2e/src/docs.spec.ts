@@ -136,6 +136,40 @@ test('keeps the selector position, shows and copies the selected form across doc
   await other.close();
 });
 
+test('shows a legible logotype in both themes', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+
+  await page.emulateMedia({ colorScheme: 'light' });
+
+  await page.goto('./');
+
+  const home = page.getByRole('banner').getByRole('link', { name: 'Pixora Docs' });
+  const logotypes = page.getByRole('img', { name: 'Pixora', exact: true });
+
+  await expect(home).toBeVisible();
+
+  await expect(logotypes).toHaveCount(2);
+
+  const marks = await logotypes.all();
+
+  for (const [colorScheme, filter] of [
+    ['light', 'none'],
+    ['dark', 'invert(1)'],
+  ] as const) {
+    await page.emulateMedia({ colorScheme });
+
+    for (const logotype of marks) {
+      await expect(logotype).toHaveCSS('filter', filter);
+
+      await expect(logotype).not.toHaveJSProperty('naturalWidth', 0);
+    }
+  }
+
+  const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+
+  expect(pageWidth).toBe(360);
+});
+
 test('searches guide headings and API by keyboard and pointer', async ({ page }) => {
   await page.goto('./');
 

@@ -150,11 +150,18 @@ kbd {
   padding: 0 6px;
   color: var(--ink);
   text-decoration: none;
-  font:
-    700 17px/1 Unbounded,
-    'Wordmark Fallback',
-    sans-serif;
-  letter-spacing: -0.03em;
+}
+.logotype {
+  width: 113px;
+  height: auto;
+}
+:root.dark .logotype {
+  filter: invert(1);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) .logotype {
+    filter: invert(1);
+  }
 }
 .brand span {
   flex: none;
@@ -592,6 +599,10 @@ a.ref code {
   border-top: 1px solid var(--line);
   font-size: 14px;
   color: var(--soft);
+}
+.foot .logotype {
+  display: block;
+  margin: 0 0 8px -2px;
 }
 .pager {
   display: grid;
@@ -1060,12 +1071,6 @@ dialog::backdrop {
   font-display: swap;
 }
 @font-face {
-  font-family: Unbounded;
-  src: url('@fontsource/unbounded/files/unbounded-latin-700-normal.woff2') format('woff2');
-  font-weight: 700;
-  font-display: swap;
-}
-@font-face {
   font-family: 'Inter Fallback';
   src: local('Arial');
   size-adjust: 107.4%;
@@ -1079,14 +1084,6 @@ dialog::backdrop {
   size-adjust: 100%;
   ascent-override: 102%;
   descent-override: 30%;
-  line-gap-override: 0%;
-}
-@font-face {
-  font-family: 'Wordmark Fallback';
-  src: local('Arial Bold');
-  size-adjust: 134%;
-  ascent-override: 75%;
-  descent-override: 20%;
   line-gap-override: 0%;
 }
 .sr-only,

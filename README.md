@@ -1,4 +1,9 @@
-# Pixora
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/logotype-dark.svg" />
+    <img src="assets/brand/logotype.svg" alt="Pixora" width="240" />
+  </picture>
+</h1>
 
 Pixora is a TypeScript library for building web games with [PixiJS v8](https://pixijs.com/) (8.24.0 or later within v8). The 1.0 alpha API is built around signals and game objects.
 
