@@ -8,7 +8,7 @@ order: 3
 
 Read or write a signal through `.value`. A `computed` tracks the signals read by its callback and exposes a read-only result. Use `batch` when one action makes several writes that should reach effects together.
 
-```ts include=signals
+```ts include=signals demo
 
 ```
 

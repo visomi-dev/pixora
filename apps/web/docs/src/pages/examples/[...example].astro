@@ -1,0 +1,92 @@
+---
+import { type Example, examples } from '../../examples/catalog';
+
+import '../../../../../../assets/brand/loader.css';
+import '../../examples/stage.css';
+
+type Props = { name: Example; form?: 'function' | 'class' };
+
+export function getStaticPaths() {
+  return (Object.keys(examples) as Example[]).flatMap<{ params: { example: string }; props: Props }>((name) =>
+    'paired' in examples[name]
+      ? (['function', 'class'] as const).map((form) => ({
+          params: { example: `${name}/${form}` },
+          props: { name, form },
+        }))
+      : [{ params: { example: name }, props: { name, form: undefined } }],
+  );
+}
+
+const { name, form } = Astro.props;
+const example = examples[name];
+const oneShot = name === 'assets-and-tweens';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <meta name="robots" content="noindex" />
+
+    <title>{example.title} | Pixora example</title>
+  </head>
+
+  <body data-example={name} data-form={form}>
+    <span id="stage-center" aria-hidden="true"></span>
+
+    <div class="controls">
+      <button id="restart" type="button">
+        {oneShot ? 'Replay' : 'Restart'}
+      </button>
+
+      {'moving' in example && (
+        <button id="motion" type="button" disabled hidden={oneShot}>
+          {oneShot ? 'Play' : 'Pause'}
+        </button>
+      )}
+
+      {name === 'scenes' && (
+        <>
+          <button id="pause" type="button" disabled>
+            Pause
+          </button>
+
+          <button id="resume" type="button" disabled>
+            Resume
+          </button>
+        </>
+      )}
+
+      {name === 'sound' && (
+        <button id="sound" type="button" disabled>
+          Tap to play
+        </button>
+      )}
+    </div>
+
+    <div class="result">
+      {name !== 'signals' && <div id="game"></div>}
+
+      {name === 'sound' && <p id="sound-hint">Tap here to play the sound</p>}
+
+      {'logs' in example && <pre id="console" role="log" aria-label="Console"></pre>}
+
+      {name === 'input-and-events' && <p id="console-hint">Tap Fire or press Space</p>}
+
+      <div class="feedback">
+        <span class="loader" id="loader" aria-hidden="true" hidden></span>
+
+        <p id="status" aria-live="polite"></p>
+
+        <noscript>Enable JavaScript to run this example.</noscript>
+      </div>
+    </div>
+  </body>
+</html>
+
+<script>
+  import '../../examples/harness';
+</script>

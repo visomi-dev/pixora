@@ -8,9 +8,11 @@ order: 8
 
 Declare keys and bundles in a manifest. Put the image at a URL your game serves, pass the manifest as `assets` to `createApp`, then register the scene below. Use `load` or `loadBundle` with the preparation signal before reading a result with `get`.
 
-```ts include=assets-and-tweens forms
+```ts include=assets-and-tweens forms demo
 
 ```
+
+Press **Replay** to see the tween again.
 
 The scene's registry holds the loaded texture until scene disposal. Pixora shares references for the same resolved URL. For a resource needed across scenes, use the app's registry through `app.injector`. Texture, spritesheet, and font keys have typed results. Use `asset<T>(source)` under the manifest's `assets` for other installed PixiJS loaders.
 

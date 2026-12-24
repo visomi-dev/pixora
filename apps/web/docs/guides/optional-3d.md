@@ -8,7 +8,7 @@ Install `@pixi/3d@^0.2.0` with `pixi.js@^8.24.0`. Import `pixora/3d` before crea
 
 [Run the Signal Beacon demo](../../beacon/). The sample takes a mount element, a served glTF URL, and a status callback. Its model is a small original glTF with embedded geometry.
 
-```ts include=optional-3d
+```ts include=optional-3d demo
 
 ```
 

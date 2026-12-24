@@ -20,4 +20,4 @@ This scene draws one player. Supply a `subscribe` function that takes a listener
 
 ## Try the demo
 
-Open [Shared world](../../shared-world/) in two windows and join the same room. Focus the game and use the arrow keys. The gold marker is yours and the teal markers belong to other players. See [Contributing](../../contributing/#shared-world) for the demo source and local setup.
+Open the [Shared world demo](../../shared-world/) in two windows and join the same room. Focus the game and use the arrow keys. The gold marker is yours and the teal markers belong to other players. See [Contributing](../../contributing/#shared-world) for the demo source and local setup.

@@ -8,13 +8,13 @@ export function docsBase(value) {
 }
 
 function sample(meta, body) {
-  const match = /^include=([a-z][a-z0-9-]*)( forms)?$/.exec(meta ?? '');
+  const match = /^include=([a-z][a-z0-9-]*)( forms)?( demo)?$/.exec(meta ?? '');
 
   if (!match || body.trim()) {
     throw new Error('TypeScript guide code blocks must reference a sample.');
   }
 
-  const [, name, forms] = match;
+  const [, name, forms, demo] = match;
   const read = (suffix) => {
     const code = readFileSync(new URL(`../samples/${name}${suffix}.ts`, import.meta.url), 'utf8').trimEnd();
 
@@ -25,7 +25,10 @@ function sample(meta, body) {
     return code;
   };
 
-  return forms ? { function: read('-functional'), class: read('') } : { single: read('') };
+  return {
+    samples: forms ? { function: read('-functional'), class: read('') } : { single: read('') },
+    demo: demo && name,
+  };
 }
 
 const fence = (info, code) => `\`\`\`${info}\n${code}\n\`\`\``;
@@ -35,10 +38,19 @@ const forms =
 const anchors = '<span id="function-definition"></span><span id="class-definition"></span>';
 const label = (form) => (form === 'function' ? 'Function definition' : 'Class definition');
 
-export function expandSamples(markdown, { interactive = false } = {}) {
+function resultStage(name, paired, base) {
+  const route = `${base}examples/${name}/`;
+  const src = paired ? `${route}function/` : route;
+  const classSrc = paired ? ` data-class-src="${route}class/"` : '';
+
+  return `<div class="sample-stage" data-example="${name}"><iframe title="Live example: ${name.replaceAll('-', ' ')}" data-src="${src}"${classSrc}></iframe><noscript><a href="${src}">Open the live example</a></noscript></div>`;
+}
+
+export function expandSamples(markdown, { interactive = false, base = docsBase() } = {}) {
   return markdown.replaceAll(/^```([^\r\n]*)\r?\n([\s\S]*?)^```$/gm, (block, info, body) => {
     const language = info.trim().split(/\s+/)[0];
-    const samples = language === 'ts' ? sample(info.trim().slice(2).trim(), body) : { single: body.trimEnd() };
+    const { samples, demo } =
+      language === 'ts' ? sample(info.trim().slice(2).trim(), body) : { samples: { single: body.trimEnd() } };
     const paired = 'class' in samples;
 
     if (!interactive) {
@@ -65,6 +77,7 @@ export function expandSamples(markdown, { interactive = false } = {}) {
             ]
           : [fence(language, code)],
       ),
+      ...(demo ? [resultStage(demo, paired, base)] : []),
       '</figure>',
     ].join('\n\n');
   });
