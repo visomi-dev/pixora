@@ -1,6 +1,10 @@
 ---
 import headlineFont from '@fontsource/unbounded/files/unbounded-latin-700-normal.woff2?url';
 
+import touchIcon from '../../../../../assets/brand/apple-touch-icon.png?url';
+import darkFavicon from '../../../../../assets/brand/favicon-dark.svg?url';
+import fallbackFavicon from '../../../../../assets/brand/favicon.ico?url';
+import favicon from '../../../../../assets/brand/favicon.svg?url';
 import { isLocale, languageNames, messages, type Locale } from '../i18n';
 import '../styles/global.css';
 
@@ -28,7 +32,15 @@ const image = new URL(`/art/social-${locale}.jpg`, site);
 
     <link rel="preload" href={headlineFont} as="font" type="font/woff2" crossorigin="anonymous" />
 
-    <link rel="icon" href="data:," />
+    <link rel="icon" sizes="16x16 32x32 48x48" href={fallbackFavicon} />
+
+    <link rel="icon" type="image/svg+xml" href={darkFavicon} media="(prefers-color-scheme: dark)" />
+
+    <link rel="icon" type="image/svg+xml" href={favicon} media="(prefers-color-scheme: light)" />
+
+    <link rel="apple-touch-icon" href={touchIcon} />
+
+    <link rel="manifest" href="/manifest.webmanifest" />
 
     <title>{title}</title>
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { readFile, readdir } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { InMemorySpanExporter, SimpleSpanProcessor } from '@opentelemetry/sdk-trace';
@@ -14,6 +14,7 @@ import { createGatewayApp } from './app';
 
 const server = createServer();
 const output = new URL('../../../../dist/apps/web/', import.meta.url);
+const brand = new URL('../../../../assets/brand/', import.meta.url);
 const exporter = new InMemorySpanExporter();
 const tracing = createTracing('web-gateway', [new SimpleSpanProcessor({ exporter })]);
 const lines: string[] = [];
@@ -48,6 +49,17 @@ afterAll(async () => {
 
   await tracing.shutdown();
 });
+
+async function expectBrandAsset(path: string): Promise<void> {
+  const response = await fetch(origin + path);
+  const body = await response.arrayBuffer();
+  const name = basename(path).replace(/\.[\w-]{8}(?=\.\w+$)/, '');
+  const source = await readFile(new URL(name, brand));
+
+  expect(response.status, path).toBe(200);
+  expect(response.headers.get('content-type'), path).toMatch(/^image\//);
+  expect(source.equals(Buffer.from(body)), path).toBe(true);
+}
 
 describe('Pixora gateway', () => {
   it('exports a route-level span and correlates the request log', async () => {
@@ -168,6 +180,7 @@ describe('Pixora gateway', () => {
     expect(csp).toContain("default-src 'none'");
     expect(csp).toContain("script-src 'self'");
     expect(csp).toContain("style-src 'self'");
+    expect(csp).toContain("manifest-src 'self'");
     expect(csp).toContain("connect-src 'self' data:");
     expect(csp).not.toMatch(/unsafe-inline|unsafe-eval/);
   });
@@ -188,6 +201,49 @@ describe('Pixora gateway', () => {
 
     expect(result.status).toBe(200);
     expect(result.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+  });
+
+  it.each([
+    '/en/',
+    '/es/',
+    '/en/missing/',
+    '/docs/',
+    '/docs/missing',
+    '/play/',
+    '/play/motion-check.html',
+    '/play/missing',
+  ])('serves the brand icons linked by %s', async (route) => {
+    const page = await fetch(origin + route);
+    const html = await page.text();
+    const icons = [...html.matchAll(/<link\s[^>]*?rel="(?:icon|apple-touch-icon)"[^>]*>/g)].map(
+      ([link]) => /href="([^"]+)"/.exec(link)![1],
+    );
+
+    expect(icons).toHaveLength(4);
+
+    for (const icon of icons) {
+      await expectBrandAsset(icon);
+    }
+  });
+
+  it.each(['/en/', '/docs/', '/play/'])('serves the web manifest linked by %s and its icons', async (route) => {
+    const page = await fetch(origin + route);
+    const html = await page.text();
+    const path = /<link rel="manifest" href="([^"]+)"/.exec(html)?.[1];
+
+    assert.ok(path, 'The page links a web manifest');
+
+    const response = await fetch(origin + path);
+    const body: unknown = await response.json();
+    const manifest = body as { start_url: string; icons: { src: string }[] };
+
+    expect(response.headers.get('content-type')).toMatch(/^application\/manifest\+json/);
+    expect(new URL(manifest.start_url, response.url).pathname).toBe(route === '/en/' ? '/' : route);
+    expect(manifest.icons).toHaveLength(3);
+
+    for (const { src } of manifest.icons) {
+      await expectBrandAsset(new URL(src, response.url).pathname);
+    }
   });
 
   it('revalidates a public game font without a content hash', async () => {

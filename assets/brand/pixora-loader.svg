@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 500 500" role="img" aria-labelledby="title desc">
+  <title id="title">Pixora: indicador de carga</title>
+  <desc id="desc">La X se dibuja en dos trazos, luego la O, y todo se desvanece antes de repetir. Con movimiento reducido se muestra el isotipo completo.</desc>
+  <style>
+.pixora-loader-draw{stroke-dashoffset:0;animation:1.6s linear infinite}
+.pixora-loader-ink{animation:pixora-loader-fade 1.6s linear infinite}
+@keyframes pixora-loader-fade{0%{opacity:1}78%{opacity:1;animation-timing-function:ease-in-out}100%{opacity:0}}
+@keyframes pixora-loader-draw-0{0%,0.000%{stroke-dashoffset:100;opacity:0}1.250%{opacity:1}23.732%,100%{stroke-dashoffset:0;opacity:1}}
+@keyframes pixora-loader-draw-1{0%,23.732%{stroke-dashoffset:100;opacity:0}24.982%{opacity:1}47.463%,100%{stroke-dashoffset:0;opacity:1}}
+@keyframes pixora-loader-draw-2{0%,47.463%{stroke-dashoffset:100;opacity:0}48.713%{opacity:1}68.750%,100%{stroke-dashoffset:0;opacity:1}}
+@media (prefers-reduced-motion:reduce){.pixora-loader-draw,.pixora-loader-ink{animation:none!important;opacity:1;stroke-dashoffset:0}}
+  </style>
+  <defs>
+    <mask id="pixora-loader-mask-0" maskUnits="userSpaceOnUse" x="-60" y="-60" width="620" height="620"><path class="pixora-loader-draw" style="animation-name:pixora-loader-draw-0" fill="none" stroke="white" stroke-width="120" stroke-linejoin="round" stroke-linecap="butt" stroke-dasharray="100 200" pathLength="100" d="M 0 0 L 500 500"></path></mask>
+    <mask id="pixora-loader-mask-1" maskUnits="userSpaceOnUse" x="-60" y="-60" width="620" height="620"><path class="pixora-loader-draw" style="animation-name:pixora-loader-draw-1" fill="none" stroke="white" stroke-width="120" stroke-linejoin="round" stroke-linecap="butt" stroke-dasharray="100 200" pathLength="100" d="M 500 0 L 0 500"></path></mask>
+    <mask id="pixora-loader-mask-2" maskUnits="userSpaceOnUse" x="-60" y="-60" width="620" height="620"><path class="pixora-loader-draw" style="animation-name:pixora-loader-draw-2" fill="none" stroke="white" stroke-width="104" stroke-linejoin="round" stroke-linecap="butt" stroke-dasharray="100 200" pathLength="100" d="M 250 164 L 286 164 L 336 214 L 336 286 L 286 336 L 214 336 L 164 286 L 164 214 L 214 164 L 250 164"></path></mask>
+  </defs>
+  <g class="pixora-loader-ink" fill="currentColor">
+    <path fill-rule="evenodd" d="M 0 0 L 0 70.7 L 119.7 190.4 L 190.4 119.7 L 70.7 0 Z M 429.3 500 L 500 500 L 500 429.3 L 380.3 309.6 L 309.6 380.3 Z" mask="url(#pixora-loader-mask-0)"/>
+    <path fill-rule="evenodd" d="M 500 0 L 429.3 0 L 309.6 119.7 L 380.3 190.4 L 500 70.7 Z M 0 429.3 L 0 500 L 70.7 500 L 190.4 380.3 L 119.7 309.6 Z" mask="url(#pixora-loader-mask-1)"/>
+    <path fill-rule="evenodd" d="M 299.3 132 L 200.7 132 L 132 200.7 L 132 299.3 L 200.7 368 L 299.3 368 L 368 299.3 L 368 200.7 Z M 272.7 196 L 304 227.3 L 304 272.7 L 272.7 304 L 227.3 304 L 196 272.7 L 196 227.3 L 227.3 196 Z" mask="url(#pixora-loader-mask-2)"/>
+  </g>
+</svg>

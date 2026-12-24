@@ -1,6 +1,10 @@
 ---
 import type { MarkdownHeading } from 'astro';
 
+import touchIcon from '../../../../../assets/brand/apple-touch-icon.png?url';
+import darkFavicon from '../../../../../assets/brand/favicon-dark.svg?url';
+import fallbackFavicon from '../../../../../assets/brand/favicon.ico?url';
+import favicon from '../../../../../assets/brand/favicon.svg?url';
 import GuideNav from '../components/guide-nav.astro';
 import Icon from '../components/icon.astro';
 import PageOutline from '../components/page-outline.astro';
@@ -34,7 +38,15 @@ const tabs = [
 
     <title>{title} · Pixora</title>
 
-    <link rel="icon" href="data:," />
+    <link rel="icon" sizes="16x16 32x32 48x48" href={fallbackFavicon} />
+
+    <link rel="icon" type="image/svg+xml" href={darkFavicon} media="(prefers-color-scheme: dark)" />
+
+    <link rel="icon" type="image/svg+xml" href={favicon} media="(prefers-color-scheme: light)" />
+
+    <link rel="apple-touch-icon" href={touchIcon} />
+
+    <link rel="manifest" href={sitePath('manifest.webmanifest')} />
 
     <link rel="stylesheet" href={sitePath('_astro/highlight.css')} />
 

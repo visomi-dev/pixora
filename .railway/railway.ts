@@ -10,6 +10,7 @@ export const watchPatterns = [
   '/apps/web/**',
   '/apps/jobs/**',
   '/libs/**',
+  '/assets/brand/**',
   '/styles.base.css',
   '/.postcssrc.json',
   '/package.json',

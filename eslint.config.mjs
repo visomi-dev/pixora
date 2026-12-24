@@ -50,7 +50,7 @@ export const statementPadding = [
 
 export const moduleBoundaryOptions = {
   enforceBuildableLibDependency: true,
-  allow: [],
+  allow: ['^(?:\\.\\./)+assets/brand/'],
   depConstraints: [
     { sourceTag: 'scope:shared', onlyDependOnLibsWithTags: ['scope:shared'] },
     { sourceTag: 'scope:web-backend', onlyDependOnLibsWithTags: ['scope:shared'] },
