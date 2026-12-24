@@ -28,11 +28,63 @@
     return weight + bonus - title.length / 100;
   }
 
+  function mountExamples() {
+    const stages = document.querySelectorAll('.sample-stage');
+
+    if (!stages.length) {
+      return;
+    }
+
+    const nearby = new Set();
+
+    function load(stage) {
+      const frame = stage.querySelector('iframe');
+      const src = (root.dataset.form === 'class' && frame.dataset.classSrc) || frame.dataset.src;
+
+      if (frame.getAttribute('src') === src) {
+        return;
+      }
+
+      // A fresh frame starts at this URL without adding a Back entry to the guide.
+      const next = frame.cloneNode(false);
+
+      next.src = src;
+      frame.replaceWith(next);
+    }
+
+    const visibility = new IntersectionObserver(
+      (entries) => {
+        for (const { target, isIntersecting } of entries) {
+          if (isIntersecting) {
+            nearby.add(target);
+            load(target);
+          } else {
+            nearby.delete(target);
+          }
+        }
+      },
+      { rootMargin: '200px 0px' },
+    );
+    const form = new MutationObserver(() => nearby.forEach(load));
+
+    stages.forEach((stage) => visibility.observe(stage));
+    form.observe(root, { attributeFilter: ['data-form'] });
+    window.addEventListener('pagehide', (event) => {
+      if (event.persisted) {
+        return;
+      }
+
+      visibility.disconnect();
+      form.disconnect();
+    });
+  }
+
   setForm(savedForm);
   document.addEventListener(
     'DOMContentLoaded',
     () => {
       setForm(savedForm);
+      mountExamples();
       const copyStatus = document.querySelector('[data-copy-status]');
       const menu = document.querySelector('#menu');
       const search = document.querySelector('#search');

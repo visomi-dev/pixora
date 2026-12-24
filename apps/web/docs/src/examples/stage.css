@@ -1,0 +1,144 @@
+:root {
+  color-scheme: dark;
+  background: #101d2a;
+  color: #e2e8f0;
+  font:
+    14px system-ui,
+    sans-serif;
+  touch-action: pan-y;
+}
+
+body {
+  position: relative;
+  margin: 0;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+#stage-center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.controls {
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+}
+
+.controls button {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid #64748b;
+  border-radius: 6px;
+  background: #172d42;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.controls button:disabled {
+  color: #a0aec0;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 2px;
+}
+
+.result {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+body[data-example='input-and-events'] .result {
+  grid-template-rows: minmax(0, 1fr) 62px;
+}
+
+body[data-example='input-and-events'] :is(#console, #console-hint) {
+  grid-area: 2 / 1;
+}
+
+#sound-hint,
+#console-hint {
+  display: none;
+  pointer-events: none;
+}
+
+body[data-state='ready'] #sound-hint {
+  display: block;
+  position: absolute;
+  inset: 0;
+  align-content: center;
+  margin: 0;
+  text-align: center;
+}
+
+body[data-state='ready'] #console:empty + #console-hint {
+  display: block;
+  align-self: start;
+  margin: 8px 12px;
+  color: #a0aec0;
+}
+
+#game {
+  min-width: 0;
+  overflow: hidden;
+}
+
+canvas {
+  display: block;
+  /* Pixi sets an inline touch-action. Keep vertical gestures available to the page. */
+  touch-action: pan-y !important;
+}
+
+canvas:focus-visible {
+  outline-offset: -3px;
+}
+
+#console {
+  margin: 0;
+  padding: 8px 12px;
+  border-top: 1px solid #405269;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.feedback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  padding: 0 12px;
+  text-align: center;
+  pointer-events: none;
+}
+
+#status {
+  margin: 0;
+}
+
+body[data-state='loading'] :is(canvas, #console),
+body[data-state='failed'] :is(canvas, #console) {
+  visibility: hidden;
+}
+
+body[data-state='ready'] #status:not(:empty) {
+  align-self: end;
+  background: #101d2a;
+  padding: 4px 8px;
+}
+
+body[data-state='ready'] .feedback {
+  align-content: end;
+}

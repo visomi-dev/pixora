@@ -60,3 +60,44 @@ test('renders the docs at 360px in both themes under the gateway CSP', async ({ 
 
   expect(errors).toEqual([]);
 });
+
+test('runs the embedded 3D example through the gateway CSP', async ({ page }) => {
+  const errors: string[] = [];
+
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') {
+      errors.push(message.text());
+    }
+  });
+
+  await page.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', (event) => {
+      document.documentElement.dataset['cspViolation'] = event.violatedDirective;
+    });
+  });
+
+  await page.goto('/docs/guides/optional-3d/');
+
+  const stage = page.locator('.sample-stage');
+  const iframe = stage.locator('iframe');
+  const response = page.waitForResponse('**/docs/examples/optional-3d/');
+
+  await stage.scrollIntoViewIfNeeded();
+
+  const served = await response;
+  const policy = served.headers()['content-security-policy'];
+  const frame = iframe.contentFrame();
+
+  expect(policy).toContain("frame-ancestors 'self'");
+
+  await expect(frame.locator('body')).toHaveAttribute('data-state', 'ready');
+
+  await expect(frame.locator('canvas')).toBeVisible();
+
+  await expect(page.locator('html')).not.toHaveAttribute('data-csp-violation');
+
+  await expect(frame.locator('html')).not.toHaveAttribute('data-csp-violation');
+
+  expect(errors).toEqual([]);
+});

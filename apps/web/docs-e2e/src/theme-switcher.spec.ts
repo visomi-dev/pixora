@@ -3,6 +3,9 @@ import { expect, test } from '@playwright/test';
 test.use({ viewport: { width: 360, height: 800 }, colorScheme: 'light' });
 
 test('moves both icons and interpolates the page and syntax colors together', async ({ page }) => {
+  // The guide's live example would load while this test measures frame timing.
+  await page.route('**/examples/**', (route) => route.abort());
+
   await page.goto('./guides/signals/');
 
   const switcher = page.getByRole('button', { name: 'Dark theme' });

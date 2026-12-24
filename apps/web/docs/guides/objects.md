@@ -16,7 +16,7 @@ Use `defineObject(setup)` for a container or pass a concrete zero-argument base,
 
 Choose a class when you need protected extension points, JavaScript private fields, a custom display constructor, or inheritance from the definition. Class parents can add function objects and function parents can add class objects.
 
-```ts include=objects forms
+```ts include=objects forms demo
 
 ```
 

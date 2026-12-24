@@ -8,7 +8,7 @@ order: 6
 
 Pass a map of scene keys to payload types to `createApp`. A class scene reads `this.payload` during construction or later. A scene defined with `defineScene<Payload>(setup)` reads `host.payload` and keeps state in closures. Use a class when a scene needs inheritance or public members. Call `goTo` to replace the base scene and close any overlays. Call `push` and `pop` to manage an overlay above the base scene.
 
-```ts include=scenes forms
+```ts include=scenes forms demo
 
 ```
 

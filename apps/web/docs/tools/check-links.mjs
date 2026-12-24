@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { requireAreaIntroduction } from './api-areas.mjs';
-import { docsBase, linkGuideApi } from './markdown.mjs';
+import { docsBase, expandSamples, linkGuideApi } from './markdown.mjs';
 
 const output = fileURLToPath(new URL('../../../../dist/apps/web/docs/', import.meta.url));
 const origin = 'https://pixora.visomi.dev';
@@ -68,7 +68,7 @@ for (const [route, anchors] of Object.entries(publicRoutes)) {
 }
 
 for (const [file, { body }] of html) {
-  for (const [, href] of body.matchAll(/<[^>]*?\s(?:href|src|data-src)="([^"]+)"/g)) {
+  for (const [, href] of body.matchAll(/<[^>]*?\s(?:href|src|data-src|data-class-src)="([^"]+)"/g)) {
     check(href, file);
   }
 }
@@ -77,6 +77,7 @@ for (const file of ['llms.txt', 'llms-full.txt']) {
   const body = readFileSync(join(output, file), 'utf8');
 
   assert.ok(body.includes(`${origin}${base}guides/installation/`), `${file} is missing the installation guide`);
+  assert.ok(!body.includes(`${base}examples/`), `${file} includes a live example route`);
 
   for (const [href] of body.matchAll(/https:\/\/pixora\.visomi\.dev\/[^\s)]+/g)) {
     check(href, file);
@@ -86,6 +87,7 @@ for (const file of ['llms.txt', 'llms-full.txt']) {
 const searchIndex = JSON.parse(readFileSync(join(output, 'search-index.json'), 'utf8'));
 const guideResults = searchIndex.filter(({ s }) => s === 'Guide');
 
+assert.ok(searchIndex.every(({ href }) => !href.startsWith(`${base}examples/`)));
 assert.ok(guideResults.length > 0, 'Search index is missing guide suggestions');
 for (const { t, d, href } of guideResults) {
   assert.ok(t.trim() && d.trim(), `Missing search title or description for ${href}`);
@@ -99,6 +101,12 @@ console.log(`Checked ${checked} local URLs across ${html.size} HTML pages and bo
 
 assert.throws(() => requireAreaIntroduction('Example'), /Example is missing an API area introduction/);
 assert.throws(() => requireAreaIntroduction('Example', '  '), /Example is missing an API area introduction/);
+
+for (const sample of ['layout forms', 'signals']) {
+  const fence = (suffix) => `\`\`\`ts include=${sample}${suffix}\n\n\`\`\``;
+
+  assert.equal(expandSamples(fence(' demo')), expandSamples(fence('')), 'Demo fences preserve plain text samples');
+}
 
 const names = new Map([['Layout', '/docs/api/type-aliases/Layout/']]);
 const heading = '<h2>Using <code>Layout</code></h2>';

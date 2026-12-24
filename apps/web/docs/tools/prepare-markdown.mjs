@@ -15,7 +15,7 @@ const guideSources = {};
 for (const file of readdirSync(guideDir).filter((name) => name.endsWith('.md'))) {
   const source = readFileSync(new URL(file, guideDir), 'utf8');
 
-  writeFileSync(new URL(file, rendered), expandSamples(source, { interactive: true }));
+  writeFileSync(new URL(file, rendered), expandSamples(source, { interactive: true, base }));
   guideSources[file.slice(0, -3)] = expandSamples(source)
     .replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '')
     .trim();

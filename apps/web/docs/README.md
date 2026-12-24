@@ -23,6 +23,8 @@ See [Contributing](contributing.md#shared-world) for the Shared world demo sourc
 
 Use an empty fence with `ts include=sample-name forms` for paired examples. It reads `sample-name-functional.ts` and `sample-name.ts`, and both files must contain code. The page shares the selected form across samples. The full text index includes both forms under their labels.
 
+Append `demo` to either fence to show a live result after the code, for example `ts include=layout forms demo`. Register the sample in `src/examples/` so its static example page imports the same file. The result follows the selected form and loads as it approaches the viewport. Text indexes still contain the code. The pilot sprite adapts the original Lantern Harbor ship in `apps/web/lantern-harbor/src/flight-art.ts`.
+
 The API site renders TypeDoc's JSON model. Update `tools/api-areas.mjs` when the Pixora entries change. The build checks that each documented export belongs to an area. PixiJS's upstream exports link to the PixiJS reference. TypeDoc's Markdown output continues to feed the full text index.
 
 `tools/public-routes.json` records the previous docs build's public HTML routes and anchors. The link check protects those URLs along with links in the current site. Search results are built into `search-index.json` from the rendered guide headings and the API page data.
