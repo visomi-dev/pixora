@@ -12,6 +12,7 @@ import { resolvePorts, validPort } from './ports.mjs';
 
 const loopback = '127.0.0.1';
 const projectRoots = [
+  'assets/brand',
   'apps/web/gateway',
   'apps/web/site',
   'apps/web/docs',
@@ -397,7 +398,16 @@ async function startDevelopment(env, cwd) {
     }
   };
   const server = createServer((request, response) => {
-    switch (request.url?.split('?')[0]) {
+    const path = request.url?.split('?')[0];
+    const brandFile = loading.brand.get(path);
+
+    if (brandFile) {
+      serveAsset(response, brandFile.type, brandFile.body);
+
+      return;
+    }
+
+    switch (path) {
       case `${prefix}/events`:
         response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
         clients.add(response);
@@ -426,7 +436,7 @@ async function startDevelopment(env, cwd) {
       'cache-control': 'no-store',
       'retry-after': '1',
       'content-security-policy':
-        "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'",
+        "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'",
     });
     response.end(injectClient(loading.html));
   });

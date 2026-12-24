@@ -1284,6 +1284,14 @@ body:has(dialog[open]) {
 .beacon-stage > button {
   position: absolute;
 }
+.demo-stage > .loader {
+  position: absolute;
+  pointer-events: none;
+}
+/* A canvas appears before its resources load, and its background can hide the loader. */
+.demo-stage:has(> .loader:not([hidden])) canvas {
+  visibility: hidden;
+}
 .demo-stage[data-world] {
   aspect-ratio: 16 / 9;
 }

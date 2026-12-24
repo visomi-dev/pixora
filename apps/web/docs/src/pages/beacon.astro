@@ -1,5 +1,7 @@
 ---
 import Site from '../layouts/site.astro';
+
+import '../../../../../assets/brand/loader.css';
 ---
 
 <Site title="Signal Beacon" description="Try Pixora’s experimental 3D view and its stage HUD.">
@@ -14,6 +16,8 @@ import Site from '../layouts/site.astro';
       <button class="action" type="button" data-launch hidden>
         Start 3D demo
       </button>
+
+      <span class="loader" aria-hidden="true" data-loader hidden></span>
     </div>
 
     <noscript>
@@ -25,14 +29,18 @@ import Site from '../layouts/site.astro';
 </Site>
 
 <script>
+  import { loaderSettled } from '../loader';
+
   const launch = document.querySelector<HTMLButtonElement>('[data-launch]');
   const mount = document.querySelector<HTMLElement>('[data-beacon]');
+  const loader = document.querySelector<HTMLElement>('[data-loader]');
   const status = document.querySelector<HTMLElement>('[data-status]');
 
-  if (launch && mount && status) {
+  if (launch && mount && loader && status) {
     launch.hidden = false;
     launch.addEventListener('click', async () => {
-      launch.disabled = true;
+      launch.hidden = true;
+      loader.hidden = false;
       status.textContent = 'Loading beacon…';
 
       try {
@@ -45,13 +53,16 @@ import Site from '../layouts/site.astro';
           status.textContent = message;
         });
 
+        window.addEventListener('pagehide', () => app.destroy(), { once: true });
+        await loaderSettled(loader);
+        loader.remove();
         launch.remove();
         status.textContent = 'Beacon ready';
-        window.addEventListener('pagehide', () => app.destroy(), { once: true });
       } catch (error) {
         console.error(error);
         status.textContent = 'The 3D demo could not start.';
-        launch.disabled = false;
+        loader.hidden = true;
+        launch.hidden = false;
       }
     });
   }

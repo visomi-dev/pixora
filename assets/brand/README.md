@@ -42,6 +42,7 @@ This folder is the only copy in the repository. Change a file here and the apps 
 - Favicon links use `prefers-color-scheme` to choose the black or the white SVG without JavaScript.
 - The site header uses the logotype, or the isotype on screens narrower than 430 px. The docs use the black logotype and invert it in the dark theme.
 - The repository README picks a logotype for the reader's color scheme. The library README, which npm also shows, links both files on GitHub because the package does not include them.
+- `loader.css` paints `pixora-loader-smil.svg` as a mask in the text color, and `isotype.svg` with reduced motion. The mark appears after 300 ms and then stays for at least 400 ms. Lantern Harbor, the docs demos, and the development loading page use it. Give it `aria-hidden="true"` and put the loading message in a live region next to it.
 - `social-en.jpg` and `social-es.jpg` in `apps/web/site/public/art/` include the white logotype. Update them when the logotype changes.
 
 Nx tracks this folder for the web projects, and Railway watches it for deployments.

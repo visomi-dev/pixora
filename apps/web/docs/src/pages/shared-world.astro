@@ -1,5 +1,7 @@
 ---
 import Site from '../layouts/site.astro';
+
+import '../../../../../assets/brand/loader.css';
 ---
 
 <Site title="Shared world" description="Move around a small Pixora world with another player.">
@@ -19,7 +21,9 @@ import Site from '../layouts/site.astro';
       </button>
     </form>
 
-    <div class="demo-stage" data-world tabindex="0" role="region" aria-label="Shared world game"></div>
+    <div class="demo-stage" data-world tabindex="0" role="region" aria-label="Shared world game">
+      <span class="loader" aria-hidden="true" data-loader hidden></span>
+    </div>
 
     <noscript>
       <p>Enable JavaScript to join the shared world.</p>
@@ -34,12 +38,15 @@ import Site from '../layouts/site.astro';
 <script>
   import { config } from 'zod/v4/core';
 
+  import { loaderSettled } from '../loader';
+
   const form = document.querySelector<HTMLFormElement>('[data-join]');
   const mount = document.querySelector<HTMLElement>('[data-world]');
+  const loader = document.querySelector<HTMLElement>('[data-loader]');
   const status = document.querySelector<HTMLElement>('[data-status]');
   const players = document.querySelector<HTMLElement>('[data-players]');
 
-  if (form && mount && status && players) {
+  if (form && mount && loader && status && players) {
     const lifetime = new AbortController();
 
     form.addEventListener(
@@ -54,12 +61,17 @@ import Site from '../layouts/site.astro';
         }
 
         form.hidden = true;
+        loader.hidden = false;
         status.textContent = `Connecting to ${room}…`;
 
         const observer = new MutationObserver(() => {
           const state = mount.dataset['connection'];
 
           status.textContent = state === 'connected' ? `Joined ${room}` : `Waiting for ${room}…`;
+
+          if (state === 'connected') {
+            void loaderSettled(loader).then(() => loader.remove());
+          }
         });
 
         try {
@@ -91,6 +103,7 @@ import Site from '../layouts/site.astro';
         } catch (error) {
           console.error(error);
           observer.disconnect();
+          loader.hidden = true;
           form.hidden = false;
           status.textContent = 'The game could not start.';
         }

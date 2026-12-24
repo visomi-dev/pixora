@@ -9,11 +9,29 @@
 
     <title>Starting Pixora</title>
 
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="/__dev/live-reload/brand/favicon-dark.svg"
+      media="(prefers-color-scheme: dark)"
+    />
+
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="/__dev/live-reload/brand/favicon.svg"
+      media="(prefers-color-scheme: light)"
+    />
+
+    <link rel="stylesheet" href="/__dev/live-reload/brand/loader.css" />
+
     <link rel="stylesheet" href="/__dev/live-reload/loading.css" />
   </head>
 
   <body>
     <main>
+      <div class="loader" aria-hidden="true"></div>
+
       <h1>Starting Pixora</h1>
 
       <p role="status">This page refreshes when the development gateway is ready.</p>

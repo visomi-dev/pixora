@@ -3,6 +3,7 @@ import 'pixi.js/unsafe-eval';
 import { AssetRegistry, DestroyRef, effect, Scope } from 'pixora';
 
 import { createGame } from './game';
+import { loaderSettled } from './loader';
 import { Navigation } from './navigation';
 import { TITLE } from './settings';
 
@@ -35,11 +36,26 @@ try {
     effect(() => {
       const error = nav.error.value;
 
-      loading.hidden = app.scenes.stack.value.length > 0 && !error;
+      const ready = app.scenes.stack.value.length > 0 && !error;
+      let current = true;
+
+      if (ready) {
+        void loaderSettled(loading).then(() => {
+          if (current) {
+            loading.hidden = true;
+          }
+        });
+      } else {
+        loading.hidden = false;
+      }
 
       if (error) {
         loading.textContent = error;
       }
+
+      return () => {
+        current = false;
+      };
     });
   });
 
