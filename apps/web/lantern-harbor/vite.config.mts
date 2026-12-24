@@ -4,7 +4,7 @@ import { defineConfig } from 'vitest/config';
 
 import { resolvePorts } from '../../../tools/development/ports.mjs';
 
-import { brandIcons } from './tools/brand-icons.mjs';
+import { brandFiles } from './tools/brand-files.mjs';
 
 const embedded = process.env['LANTERN_HARBOR_BUILD_EMBEDDED'] === '1';
 
@@ -16,7 +16,7 @@ export default defineConfig({
   cacheDir: embedded
     ? '../../../node_modules/.vite/apps/web/lantern-harbor-embedded'
     : '../../../node_modules/.vite/apps/web/lantern-harbor',
-  plugins: [nxReadySignal(), brandIcons()],
+  plugins: [nxReadySignal(), brandFiles()],
   server: { host: '127.0.0.1', port: resolvePorts()['lantern-harbor'], strictPort: true },
   resolve: {
     conditions: ['@pixora/source', ...defaultClientConditions],

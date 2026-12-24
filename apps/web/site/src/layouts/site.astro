@@ -5,6 +5,8 @@ import touchIcon from '../../../../../assets/brand/apple-touch-icon.png?url';
 import darkFavicon from '../../../../../assets/brand/favicon-dark.svg?url';
 import fallbackFavicon from '../../../../../assets/brand/favicon.ico?url';
 import favicon from '../../../../../assets/brand/favicon.svg?url';
+import isotype from '../../../../../assets/brand/isotype-dark.svg?url';
+import logotype from '../../../../../assets/brand/logotype-dark.svg?url';
 import { isLocale, languageNames, messages, type Locale } from '../i18n';
 import '../styles/global.css';
 
@@ -93,7 +95,11 @@ const image = new URL(`/art/social-${locale}.jpg`, site);
     <header>
       <div class="wrap">
         <a class="logo" href={`/${locale}/`}>
-          Pixora
+          <picture>
+            <source media="(min-width: 430px)" srcset={logotype} width="714" height="190" />
+
+            <img src={isotype} alt="Pixora" width="32" height="32" />
+          </picture>
         </a>
 
         <nav aria-label={copy.navigation}>
@@ -128,7 +134,7 @@ const image = new URL(`/art/social-${locale}.jpg`, site);
 
     <footer>
       <div class="wrap">
-        <b>Pixora</b>
+        <img src={logotype} alt="Pixora" width="714" height="190" />
 
         <a href="/docs/">{copy.docs}</a>
 

@@ -38,7 +38,10 @@ The lettering is outlined from Unbounded Bold (SIL Open Font License 1.1).
 This folder is the only copy in the repository. Change a file here and the apps pick it up on their next build.
 
 - The site and the docs import the file URLs in Astro. Each app serves its own web manifest.
-- Lantern Harbor emits the icons to `brand/` with a small Vite plugin, `apps/web/lantern-harbor/tools/brand-icons.mts`. Stable names let its static 404 page and web manifest link them.
+- Lantern Harbor emits its files to `brand/` with a small Vite plugin, `apps/web/lantern-harbor/tools/brand-files.mts`. Stable names let its static 404 page and web manifest link them.
 - Favicon links use `prefers-color-scheme` to choose the black or the white SVG without JavaScript.
+- The site header uses the logotype, or the isotype on screens narrower than 430 px. The docs use the black logotype and invert it in the dark theme.
+- The repository README picks a logotype for the reader's color scheme. The library README, which npm also shows, links both files on GitHub because the package does not include them.
+- `social-en.jpg` and `social-es.jpg` in `apps/web/site/public/art/` include the white logotype. Update them when the logotype changes.
 
 Nx tracks this folder for the web projects, and Railway watches it for deployments.
