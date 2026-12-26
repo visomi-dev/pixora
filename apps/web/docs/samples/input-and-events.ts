@@ -1,22 +1,15 @@
-import { EventBus, inject, injectPointer, Input, Scene, TextObject } from 'pixora';
+import { Button, EventBus, inject, Input, Scene } from 'pixora';
 
-type PlayEvents = { fire: { source: 'keyboard' | 'pointer' } };
-
-class FireButton extends TextObject {
-  readonly pointer = injectPointer();
-  readonly bus = inject<EventBus<PlayEvents>>(EventBus);
-
-  override onInit(): void {
-    this.pointer.onTap(() => this.bus.emit('fire', { source: 'pointer' }), this.scope);
-  }
-}
+type PlayEvents = { fire: { source: 'keyboard' | 'button' } };
 
 export class Play extends Scene {
   readonly keyboard = inject(Input).keyboard;
   readonly bus = inject<EventBus<PlayEvents>>(EventBus);
 
   override onInit(): void {
-    this.add(FireButton, { inputs: { text: 'Fire' } });
+    this.add(Button, {
+      inputs: { label: 'Fire', width: 96, onTap: () => this.bus.emit('fire', { source: 'button' }) },
+    });
 
     this.keyboard.onDown((code) => {
       if (code === 'Space') {

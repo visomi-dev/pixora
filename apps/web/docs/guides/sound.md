@@ -1,7 +1,7 @@
 ---
 title: Experimental sound
 description: Load a sound, play it from a game object, and adjust the app mixer.
-order: 10
+order: 12
 ---
 
 Install `@pixi/sound@^6.2.0` and import `pixora/sound` before loading assets so PixiJS can register its audio loader. Pass `provideSound()` as the app's `providers` and declare audio assets with `asset<Sound>()`. Import the `Sound` type from `@pixi/sound`.

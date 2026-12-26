@@ -1,7 +1,7 @@
 ---
 title: Layout and UI
 description: Place HUDs and menus with anchors, stacks, and reactive game objects.
-order: 9
+order: 10
 ---
 
 ## Lay out existing game objects

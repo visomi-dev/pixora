@@ -1,7 +1,7 @@
 ---
 title: Experimental 3D
 description: Load a glTF model, bind its rotation, and anchor a 2D label to it.
-order: 9
+order: 11
 ---
 
 Install `@pixi/3d@^0.2.0` with `pixi.js@^8.24.0`. Import `pixora/3d` before creating your app so PixiJS can register its 3D renderers, asset loaders, and pointer support. The app tries WebGPU followed by WebGL2 unless you select a backend. The integration is experimental until PixiJS 3D reaches 1.0 and Pixora reviews the API.

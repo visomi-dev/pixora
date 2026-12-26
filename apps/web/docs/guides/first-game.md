@@ -8,7 +8,7 @@ order: 2
 
 In your web project, [install Pixora and PixiJS](../installation/). If you start in an empty directory and use npm, run `npm init -y` before installing the packages.
 
-Create `index.html` with a mount element for the game's canvas. Use `./main.js` in the script tag if you write JavaScript.
+Create `index.html` with a mount element for the game's canvas. Use `./src/main.js` in the script tag if you write JavaScript.
 
 ```html
 <!doctype html>
@@ -27,12 +27,12 @@ Create `index.html` with a mount element for the game's canvas. Use `./main.js` 
   </head>
   <body>
     <div id="game"></div>
-    <script type="module" src="./main.ts"></script>
+    <script type="module" src="./src/main.ts"></script>
   </body>
 </html>
 ```
 
-Save either sample below as `main.ts` next to `index.html`. If your build emits a JavaScript file, point the script tag to that output file.
+Save either sample below as `src/main.ts`. If your build emits a JavaScript file, point the script tag to that output file. See the [Style guide](../style-guide/) when you're ready to split the sample into a browser entry and game modules.
 
 ```ts include=first-game forms demo
 
@@ -40,7 +40,7 @@ Save either sample below as `main.ts` next to `index.html`. If your build emits 
 
 ### Use JavaScript
 
-Save either sample as `main.js` and set the HTML script source to `./main.js`. Remove `<{ play: undefined }>` from the `createApp` call and remove `: number` from the `dt` parameter. If you chose the class sample, also remove `readonly`, both `override` keywords, and both `: void` return types.
+Save either sample as `src/main.js` and set the HTML script source to `./src/main.js`. Remove `<{ play: undefined }>` from the `createApp` call and remove `: number` from the `dt` parameter. If you chose the class sample, also remove `readonly`, both `override` keywords, and both `: void` return types.
 
 ## Run the game
 

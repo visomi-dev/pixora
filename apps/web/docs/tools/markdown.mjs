@@ -8,7 +8,7 @@ export function docsBase(value) {
 }
 
 function sample(meta, body) {
-  const match = /^include=([a-z][a-z0-9-]*)( forms)?( demo)?$/.exec(meta ?? '');
+  const match = /^include=([a-z][a-z0-9-]*(?:\/[a-z][a-z0-9-]*)*)( forms)?( demo)?$/.exec(meta ?? '');
 
   if (!match || body.trim()) {
     throw new Error('TypeScript guide code blocks must reference a sample.');
@@ -47,6 +47,8 @@ function resultStage(name, paired, base) {
 }
 
 export function expandSamples(markdown, { interactive = false, base = docsBase() } = {}) {
+  let pendingFormAnchors = anchors;
+
   return markdown.replaceAll(/^```([^\r\n]*)\r?\n([\s\S]*?)^```$/gm, (block, info, body) => {
     const language = info.trim().split(/\s+/)[0];
     const { samples, demo } =
@@ -63,11 +65,16 @@ export function expandSamples(markdown, { interactive = false, base = docsBase()
         .join('\n\n');
     }
 
-    const captions = { sh: 'Terminal', html: 'HTML' };
+    const captions = { sh: 'Terminal', html: 'HTML', text: 'Text' };
     const caption = captions[language] ?? 'TypeScript';
+    const figureAnchors = paired ? pendingFormAnchors : '';
+
+    if (paired) {
+      pendingFormAnchors = '';
+    }
 
     return [
-      `<figure class="code">${paired ? anchors : ''}<figcaption>${paired ? forms : `<span>${caption}</span>`}${copy}</figcaption>`,
+      `<figure class="code">${figureAnchors}<figcaption>${paired ? forms : `<span>${caption}</span>`}${copy}</figcaption>`,
       ...Object.entries(samples).flatMap(([form, code]) =>
         paired
           ? [

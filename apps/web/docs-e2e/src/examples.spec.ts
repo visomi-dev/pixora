@@ -194,13 +194,13 @@ async function checkExample(frame: FrameLocator, guide: keyof typeof guides, tou
 
       await (touch ? canvas.tap({ position }) : canvas.click({ position }));
 
-      await expect(log).toHaveText('Fired with pointer');
+      await expect(log).toHaveText('Fired with button');
 
       await expect(hint).toBeHidden();
 
       await canvas.press('Space');
 
-      await expect(log).toHaveText(/Fired with pointer\s+Fired with keyboard/);
+      await expect(log).toHaveText(/Fired with button\s+Fired with keyboard/);
 
       break;
     }

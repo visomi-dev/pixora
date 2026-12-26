@@ -13,7 +13,7 @@ Run `pnpm nx serve web-gateway` to preview the docs alongside the site and game.
 
 The [layout guide](guides/layout.md) demonstrates anchors, stacks, and reactive UI objects.
 
-Edit user guides in `guides/`, contributor instructions in `contributing.md`, and TypeScript snippets in `samples/`. A guide embeds a snippet with an empty TypeScript fence with the info string `ts include=sample-name`. The typecheck target checks the samples against Pixora's public entry. TypeDoc regenerates `.generated/api` from the same entry, and the build emits both text indexes.
+Edit user guides in `guides/`, contributor instructions in `contributing.md`, and TypeScript snippets in `samples/`. A guide embeds a snippet with an empty TypeScript fence with the info string `ts include=sample-name`. For a sample in a subfolder, use its relative path without the extension, such as `ts include=style-guide/main`. The typecheck target checks the samples against Pixora's public entry. TypeDoc regenerates `.generated/api` from the same entry, and the build emits both text indexes.
 
 Run `pnpm nx run-many -t lint typecheck test build -p web-docs` to verify the site. The test target builds first and checks local links and anchors in the static output.
 

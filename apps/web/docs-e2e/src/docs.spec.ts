@@ -53,6 +53,7 @@ test('serves the guides, contributor setup, API reference, and text indexes', as
 
   expect(shortText).toContain('# Pixora');
   expect(shortText).toContain('[Installation]');
+  expect(shortText).toContain('[Style guide]');
   expect(shortText).toContain('[API reference]');
   expect(shortText).toContain('[Experimental sound]');
   expect(shortText).toContain(`${alphaNotice} Install with \`${installCommand}\`.`);
@@ -64,6 +65,7 @@ test('serves the guides, contributor setup, API reference, and text indexes', as
   const fullText = await fullIndex.text();
 
   expect(fullText).toContain(`${alphaNotice} Install with \`${installCommand}\`.`);
+  expect(fullText).toContain('# Style guide\n');
   expect(fullText).toContain('### Function definition\n\n```ts');
   expect(fullText).toContain('### Class definition\n\n```ts');
 });
@@ -351,15 +353,16 @@ test('opens the phone menu, switches tabs, restores focus and follows the outlin
 
   await expect(page.locator('[data-current-heading]')).toHaveText('Example with Vite');
 
-  await page.getByRole('link', { name: 'Next Signals' }).click();
+  await page.getByRole('link', { name: 'Next Style guide' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Signals', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Style guide', level: 1 })).toBeVisible();
 });
 
 test('fits every layout breakpoint across the page kinds', async ({ page }) => {
   for (const route of [
     '',
     'guides/layout/',
+    'guides/style-guide/',
     'api/',
     'api/classes/Button/',
     'api/type-aliases/LayoutItemOptions/',
@@ -577,7 +580,11 @@ test('links exact inline exports in guide prose with a dotted underline', async 
 
   await expect(page.getByText(/Tab and Shift\+Tab still move between the game and the surrounding page/)).toBeVisible();
 
-  await page.locator('main .doc-body').getByRole('link', { name: 'Button', exact: true }).click();
+  await page
+    .locator('main .doc-body p')
+    .filter({ hasText: 'Tab and Shift+Tab move between enabled' })
+    .getByRole('link', { name: 'Button', exact: true })
+    .click();
 
   await expect(page).toHaveURL(/api\/classes\/Button\/$/);
 
