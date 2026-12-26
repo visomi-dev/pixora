@@ -7,15 +7,15 @@ import {
   rootOf,
   stubTextCanvas,
   syncTransforms,
-} from '../../../../libs/core/test/app-fixture';
+} from '../../../../../libs/core/test/app-fixture';
 
 // eslint-disable-next-line import-x/order -- Register the renderer fixture before importing Pixora.
 import { type App, Assets, Circle, Container, DOMAdapter, EventBoundary, Texture } from 'pixora';
 
-import { createGame } from '../src/game';
-import { GameState } from '../src/game-state';
-import { type Screens } from '../src/navigation';
-import { BestScore, HEIGHT, STARTING_LIVES, WIDTH } from '../src/settings';
+import { createGame } from './game';
+import { GameState } from './patrol/game-state';
+import { type Screens } from './harbor/navigation';
+import { BestScore, HEIGHT, STARTING_LIVES, WIDTH } from './shared/settings';
 
 let app: App<Screens> | undefined;
 

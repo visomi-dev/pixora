@@ -1,6 +1,6 @@
 import { Container, GameObject, injectPointer, Rectangle, signal } from 'pixora';
 
-import { WIDTH } from './settings';
+import { WIDTH } from '../shared/settings';
 
 export class DragToSteer extends GameObject<Container> {
   private readonly pointer = injectPointer();

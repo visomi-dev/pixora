@@ -65,7 +65,7 @@ export function expandSamples(markdown, { interactive = false, base = docsBase()
         .join('\n\n');
     }
 
-    const captions = { sh: 'Terminal', html: 'HTML', text: 'Text' };
+    const captions = { sh: 'Terminal', js: 'JavaScript', html: 'HTML', text: 'Text' };
     const caption = captions[language] ?? 'TypeScript';
     const figureAnchors = paired ? pendingFormAnchors : '';
 

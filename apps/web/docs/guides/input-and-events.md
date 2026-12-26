@@ -1,7 +1,7 @@
 ---
 title: Input and events
 description: Turn keyboard and pointer actions into typed game messages.
-order: 8
+order: 9
 ---
 
 ## Route player actions through one event

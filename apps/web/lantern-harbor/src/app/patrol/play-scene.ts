@@ -13,14 +13,14 @@ import {
   VirtualJoystick,
 } from 'pixora';
 
-import { drawBody, drawShip } from '../flight-art';
-import { DragToSteer } from '../flight-controls';
-import { type Body, GameState, type PlayEvents } from '../game-state';
-import { BREACH_Y, HEIGHT, SHIP_Y, TouchControls, WIDTH } from '../settings';
-import { addButton, addLabel, AMBER, LINE, MINT, MUTED, textStyle } from '../ui';
-import { WAVES } from '../waves';
+import { BREACH_Y, HEIGHT, SHIP_Y, TouchControls, WIDTH } from '../shared/settings';
+import { addButton, addLabel, AMBER, LINE, MINT, MUTED, textStyle } from '../shared/ui';
+import { HarborScene } from '../harbor/harbor-scene';
 
-import { HarborScene } from './harbor-scene';
+import { drawBody, drawShip } from './flight-art';
+import { DragToSteer } from './flight-controls';
+import { type Body, GameState, type PlayEvents } from './game-state';
+import { WAVES } from './waves';
 
 const footerHeight = 100;
 const footerY = HEIGHT - footerHeight;
