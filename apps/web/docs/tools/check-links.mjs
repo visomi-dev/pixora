@@ -82,10 +82,22 @@ for (const file of ['llms.txt', 'llms-full.txt']) {
   const body = readFileSync(join(output, file), 'utf8');
 
   assert.ok(body.includes(`${origin}${base}guides/installation/`), `${file} is missing the installation guide`);
+  assert.ok(body.includes(`${origin}${base}guides/agent-skill/`), `${file} is missing the agent skill guide`);
   assert.ok(!body.includes(`${base}examples/`), `${file} includes a live example route`);
 
   for (const [href] of body.matchAll(/https:\/\/pixora\.visomi\.dev\/[^\s)]+/g)) {
     check(href, file);
+  }
+}
+
+const skill = new URL('../../../../libs/core/skills/pixora/', import.meta.url);
+const deployedDocs = `${origin}/docs/`;
+
+for (const file of readdirSync(skill, { recursive: true }).filter((name) => name.endsWith('.md'))) {
+  const body = readFileSync(new URL(file, skill), 'utf8');
+
+  for (const [href] of body.matchAll(/https:\/\/pixora\.visomi\.dev\/docs\/[^\s)>]*/g)) {
+    check(href.replace(deployedDocs, `${origin}${base}`), `skills/pixora/${file}`);
   }
 }
 
@@ -102,7 +114,7 @@ for (const { t, d, href } of guideResults) {
 assert.ok(html.has('game/shooter/index.html'), 'The Lantern Harbor build is missing');
 assert.ok(html.has('404.html'), 'The custom error page is missing');
 assert.deepEqual(errors, []);
-console.log(`Checked ${checked} local URLs across ${html.size} HTML pages and both text indexes.`);
+console.log(`Checked ${checked} local URLs across ${html.size} HTML pages, both text indexes, and the Pixora skill.`);
 
 assert.throws(() => requireAreaIntroduction('Example'), /Example is missing an API area introduction/);
 assert.throws(() => requireAreaIntroduction('Example', '  '), /Example is missing an API area introduction/);

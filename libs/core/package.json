@@ -20,6 +20,7 @@
   },
   "files": [
     "CHANGELOG.md",
+    "skills/pixora",
     "**/*.js",
     "**/*.js.map",
     "**/*.d.ts",

@@ -29,6 +29,10 @@ Install `pixi.js@^8.24.0` alongside Pixora to satisfy its peer dependency. Impor
 
 Use the recommended flat config from `pixora/eslint` to check your project's layout, file names, imports, and update hooks. See the [ESLint guide](https://pixora.visomi.dev/docs/guides/eslint/).
 
+## Work with a coding agent
+
+Copy the bundled Pixora skill into your project's skills directory to give Claude Code or Codex examples and guidance for the version you installed. See the [Agent skill guide](https://pixora.visomi.dev/docs/guides/agent-skill/).
+
 ## Reactive core
 
 Read and update signals through `.value`. Computed signals derive read-only values, and `batch` groups updates so effects observe them together.

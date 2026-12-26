@@ -1917,6 +1917,12 @@
   ],
   "game/index.html": ["controls-title"],
   "game/shooter/index.html": [],
+  "guides/agent-skill/index.html": [
+    "install-for-your-project",
+    "claude-code",
+    "codex",
+    "update-after-upgrading-pixora"
+  ],
   "guides/assets-and-tweens/index.html": [
     "load-assets-before-entry",
     "function-definition",

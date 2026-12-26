@@ -8,6 +8,8 @@ order: 3
 
 When a rule differs from an established convention in your project, keep the project consistent. The one-file samples in these docs put the code for one idea in view. Use the structure below when that code grows into a game. Use the [ESLint preset](../eslint/) to check these conventions as you work.
 
+Install the [agent skill](../agent-skill/) to give Claude Code or Codex these conventions when it works on your game.
+
 ## Naming
 
 ### Use kebab-case

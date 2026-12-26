@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -50,6 +51,29 @@ test('declares the built version export as a string', () => {
   const version = module && checker.getExportsOfModule(module).find((symbol) => symbol.name === 'version');
 
   expect(version && checker.typeToString(checker.getTypeOfSymbol(version))).toBe('string');
+});
+
+test('ships the portable Pixora skill and its references', () => {
+  const folder = 'skills/pixora';
+  const source = fileURLToPath(new URL(`../${folder}/`, import.meta.url));
+  const built = fileURLToPath(new URL(`${folder}/`, dist));
+  const manifest = JSON.parse(readFileSync(new URL('package.json', dist), 'utf8'));
+
+  expect(manifest.files).toContain(folder);
+
+  const skill = readFileSync(join(built, 'SKILL.md'), 'utf8');
+
+  // Limit the metadata to two portable, unquoted YAML string fields.
+  expect(skill).toMatch(/^---\r?\nname: pixora\r?\ndescription: [A-Za-z][A-Za-z0-9 ,.'-]{0,1023}\r?\n---\r?\n/);
+
+  const files = readdirSync(source, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile());
+
+  for (const entry of files) {
+    const path = join(entry.parentPath, entry.name);
+    const name = relative(source, path);
+
+    expect(readFileSync(join(built, name), 'utf8'), name).toBe(readFileSync(path, 'utf8'));
+  }
 });
 
 test('Pixora public export names do not collide with PixiJS values or types', () => {
