@@ -353,9 +353,9 @@ test('opens the phone menu, switches tabs, restores focus and follows the outlin
 
   await expect(page.locator('[data-current-heading]')).toHaveText('Example with Vite');
 
-  await page.getByRole('link', { name: 'Next Signals' }).click();
+  await page.getByRole('link', { name: 'Next Style guide' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Signals', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Style guide', level: 1 })).toBeVisible();
 });
 
 test('fits every layout breakpoint across the page kinds', async ({ page }) => {
@@ -580,7 +580,11 @@ test('links exact inline exports in guide prose with a dotted underline', async 
 
   await expect(page.getByText(/Tab and Shift\+Tab still move between the game and the surrounding page/)).toBeVisible();
 
-  await page.locator('main .doc-body').getByRole('link', { name: 'Button', exact: true }).click();
+  await page
+    .locator('main .doc-body p')
+    .filter({ hasText: 'Tab and Shift+Tab move between enabled' })
+    .getByRole('link', { name: 'Button', exact: true })
+    .click();
 
   await expect(page).toHaveURL(/api\/classes\/Button\/$/);
 
