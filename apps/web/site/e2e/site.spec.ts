@@ -10,7 +10,11 @@ const locales = {
     guide: 'Crea tu primer juego',
     play: 'Juega Lantern Harbor',
     install: 'Instálalo hoy desde npm',
-    installDetail: 'Pixora 1.0 está en alfa y su API todavía puede cambiar. Se instala junto con PixiJS 8.',
+    note: 'Código abierto con licencia MIT. La 1.0 está en beta.',
+    installDetail:
+      'Pixora 1.0 está en beta. No se prevén cambios incompatibles en la API antes de 1.0. Las API de 3D y sonido son experimentales y aún pueden cambiar. Instálalo con PixiJS 8.',
+    productionQuestion: '¿Ya puedo usarlo en un juego en producción?',
+    productionAnswer: 'Es una beta. Fija la versión exacta de Pixora y prueba tu juego antes de cada actualización.',
     copy: 'Copiar',
     copied: 'Copiado',
   },
@@ -23,7 +27,11 @@ const locales = {
     guide: 'Build your first game',
     play: 'Play Lantern Harbor',
     install: 'Install it today from npm',
-    installDetail: 'Pixora 1.0 is in alpha, so its API can still change. It installs alongside PixiJS 8.',
+    note: 'Open source under the MIT license. 1.0 is in beta.',
+    installDetail:
+      'Pixora 1.0 is in beta. No breaking API changes are planned before 1.0. The experimental 3D and sound APIs can still change. Install it with PixiJS 8.',
+    productionQuestion: 'Can I use it in a production game yet?',
+    productionAnswer: 'It is a beta. Pin the exact Pixora version and test your game before each update.',
     copy: 'Copy',
     copied: 'Copied',
   },
@@ -176,7 +184,7 @@ for (const locale of ['es', 'en'] as const) {
     });
   });
 
-  test(`shows and copies the npm install command on narrow phones in ${locale}`, async ({ page }) => {
+  test(`shows the beta copy and copies the npm install command on narrow phones in ${locale}`, async ({ page }) => {
     const copy = locales[locale];
     const command = 'npm install pixora@next pixi.js@^8.24.0';
 
@@ -193,17 +201,40 @@ for (const locale of ['es', 'en'] as const) {
     const heading = page.getByRole('heading', { name: copy.install });
     const panel = page.locator('figure').filter({ has: page.locator('#commands') });
     const snippet = panel.locator('pre');
+    const betaCopy = [copy.note, copy.installDetail, copy.productionAnswer].map((value) =>
+      page.getByText(value, { exact: true }),
+    );
 
     await expect(heading).toBeVisible();
 
-    await expect(page.getByText(copy.installDetail, { exact: true })).toBeVisible();
+    await page.getByText(copy.productionQuestion, { exact: true }).click();
 
     await expect(snippet).toHaveText(command);
 
     await page.evaluate(() => document.fonts.ready);
 
-    for (const width of [320, 390]) {
+    for (const width of [320, 375, 390]) {
       await page.setViewportSize({ width, height: 844 });
+
+      for (const paragraph of betaCopy) {
+        await paragraph.scrollIntoViewIfNeeded();
+
+        await expect(paragraph).toBeInViewport({ ratio: 1 });
+
+        const linesFit = await paragraph.evaluate((element) => {
+          const range = document.createRange();
+
+          range.selectNodeContents(element);
+
+          const bounds = element.getBoundingClientRect();
+          const left = Math.max(0, bounds.left) - 1;
+          const right = Math.min(window.innerWidth, bounds.right) + 1;
+
+          return [...range.getClientRects()].every((line) => line.left >= left && line.right <= right);
+        });
+
+        expect(linesFit).toBe(true);
+      }
 
       await snippet.scrollIntoViewIfNeeded();
 

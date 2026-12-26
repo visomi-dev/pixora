@@ -5,9 +5,11 @@
   </picture>
 </h1>
 
-Pixora is a TypeScript library for building web games with PixiJS 8.24.0 or a compatible later v8 release. The 1.0 alpha API is built around signals and game objects.
+Pixora is a TypeScript library for building web games with PixiJS 8.24.0 or a compatible later v8 release. The API is built around signals and game objects.
 
-Pixora 1.0 is in alpha. Its API can still change.
+Pixora 1.0 is in beta. No breaking API changes are planned before 1.0. The `pixora/3d` and `pixora/sound` entries are experimental and can still change.
+
+The `next` tag installs the latest beta.
 
 ```sh
 npm install pixora@next pixi.js@^8.24.0

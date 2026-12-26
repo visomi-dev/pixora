@@ -1,6 +1,8 @@
 # Tooling
 
-For a TypeScript game using the Pixora ESLint preset, install ESLint 9 or 10 and the TypeScript parser with `npm install --save-dev eslint typescript-eslint`. The preset requires a Pixora version later than `1.0.0-alpha.1`.
+For a TypeScript game using the Pixora ESLint preset, install ESLint 9 or 10 and the TypeScript parser with `npm install --save-dev eslint typescript-eslint`.
+
+Requires Pixora `1.0.0-beta.0` or later.
 
 Save this as `eslint.config.js` in a package with `"type": "module"`, or `eslint.config.mjs` in a CommonJS package.
 

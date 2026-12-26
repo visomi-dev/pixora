@@ -1,6 +1,15 @@
-## Unreleased
+## 1.0.0-beta.0
 
-- In alpha.1, input resets and disposal could silently interrupt a drag. Now `onDrag` delivers one `cancel` with the last sample for each interrupted drag. Check that game handlers clear drag state on both `end` and `cancel`, including when a modal opens or the object is destroyed.
+The first Pixora beta reports interrupted drags and adds an ESLint preset and a coding agent skill.
+
+### Behavior change
+
+- When upgrading from `1.0.0-alpha.1`, check that your `onDrag` handlers clear drag state on both `end` and `cancel`. Input resets and disposal could silently interrupt a drag in alpha.1. Pixora now sends one `cancel` with the last sample for each interrupted drag, including when a modal takes input or the object is destroyed. ([7a0ad61](https://github.com/visomi-dev/pixora/commit/7a0ad61))
+
+### Features
+
+- Use the recommended flat config from `pixora/eslint` to check your game's layout, file names, imports, and update hooks. ESLint 9 or 10 is an optional peer dependency. ([272594e](https://github.com/visomi-dev/pixora/commit/272594e))
+- Copy the bundled `skills/pixora` directory into your project's skills folder to give Claude Code or Codex guidance and examples for building Pixora games that match your installed version. ([9f5fa50](https://github.com/visomi-dev/pixora/commit/9f5fa50))
 
 ## 1.0.0-alpha.1
 

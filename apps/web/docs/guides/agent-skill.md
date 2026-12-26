@@ -6,7 +6,7 @@ order: 12
 
 The Pixora skill guides a coding agent through setting up and building a web game. It covers game areas, scenes, objects, signals, and input, with examples and a browser checklist.
 
-Requires a Pixora version later than `1.0.0-alpha.1`.
+Requires Pixora `1.0.0-beta.0` or later.
 
 ## Install for your project
 
