@@ -24,26 +24,12 @@ export class DragToSteer extends GameObject<Container> {
         return;
       }
 
-      this.target.value = phase === 'start' || phase === 'move' ? viewport.x : undefined;
-
-      if (this.target.value === undefined) {
-        this.reset();
+      if (phase === 'end' || phase === 'cancel') {
+        this.pilot = undefined;
+        this.target.value = undefined;
+      } else {
+        this.target.value = viewport.x;
       }
     });
-  }
-
-  read(): number | undefined {
-    if (this.pointer.pressed.value) {
-      return this.target.value;
-    }
-
-    this.reset();
-
-    return undefined;
-  }
-
-  reset(): void {
-    this.pilot = undefined;
-    this.target.value = undefined;
   }
 }

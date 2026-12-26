@@ -167,15 +167,6 @@ export class VirtualJoystick extends VirtualControl {
           }
         : { ...neutral, magnitude };
   }
-
-  private readonly release = effect(() => {
-    if (this.pointer.pressed.value) {
-      return;
-    }
-
-    this.owner = undefined;
-    this.position.value = neutral;
-  });
 }
 
 /**

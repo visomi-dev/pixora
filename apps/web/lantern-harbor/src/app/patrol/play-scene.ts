@@ -52,12 +52,11 @@ export class PlayScene extends HarborScene {
   }
 
   override onPause(): void {
-    this.drag?.reset();
     this.shotRequested = false;
   }
 
   override onUpdate(dt: number): void {
-    const target = this.drag?.read();
+    const target = this.drag?.target.value;
     const keys = Number(this.right.value) - Number(this.left.value);
     const axis = keys || (this.joystick?.direction.value.x ?? 0);
     const fire =

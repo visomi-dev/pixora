@@ -1,3 +1,7 @@
+## Unreleased
+
+- In alpha.1, input resets and disposal could silently interrupt a drag. Now `onDrag` delivers one `cancel` with the last sample for each interrupted drag. Check that game handlers clear drag state on both `end` and `cancel`, including when a modal opens or the object is destroyed.
+
 ## 1.0.0-alpha.1
 
 This alpha adds configurable on-screen controls, keyboard and screen reader support for buttons, and experimental audio.
