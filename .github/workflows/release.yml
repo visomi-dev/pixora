@@ -46,14 +46,14 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
-      - name: Read the reviewed alpha version
+      - name: Read the reviewed prerelease version
         id: version
         run: |
           set -euo pipefail
           version=$(node -p 'require("./libs/core/package.json").version')
-          if [[ ! "$version" =~ ^1\.0\.0-alpha\.(0|[1-9][0-9]*)$ ]] ||
+          if [[ ! "$version" =~ ^1\.0\.0-(alpha|beta)\.(0|[1-9][0-9]*)$ ]] ||
             ! grep -Fxq "## $version" libs/core/CHANGELOG.md; then
-            echo "::error::Expected a reviewed 1.0.0-alpha.N version in the source manifest and changelog."
+            echo "::error::Expected a reviewed 1.0.0-alpha.N or 1.0.0-beta.N version in the source manifest and changelog."
             exit 1
           fi
           printf 'version=%s\ntag=%s@%s\n' "$version" "$PACKAGE" "$version" >> "$GITHUB_OUTPUT"
