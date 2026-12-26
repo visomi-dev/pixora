@@ -150,8 +150,6 @@ export async function runSample(name: Exclude<Example, 'signals'>, functional: b
         ? import('../../samples/input-and-events-functional')
         : import('../../samples/input-and-events'));
 
-      TextStyle.defaultTextStyle.fontSize = 32;
-
       await openScene(controls, Play, {}, { width: 144, height: 80 });
 
       break;

@@ -25,7 +25,7 @@ export const guides = Object.entries(markdown)
   .sort((first, second) => first.order - second.order);
 
 export const guideGroups = [
-  { title: 'Start', slugs: ['installation', 'first-game'] },
+  { title: 'Start', slugs: ['installation', 'first-game', 'style-guide'] },
   { title: 'Core ideas', slugs: ['signals', 'objects', 'dependency-injection'] },
   {
     title: 'Build your game',

@@ -1,7 +1,7 @@
 ---
 title: Assets and tweens
 description: Prepare a scene's textures and animate an object after entry.
-order: 8
+order: 9
 ---
 
 ## Load assets before entry

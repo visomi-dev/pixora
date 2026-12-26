@@ -1,7 +1,7 @@
 ---
 title: Server-backed games
 description: Send player input to an authoritative server and draw a shared world from snapshots.
-order: 11
+order: 13
 ---
 
 ## Send input and render snapshots

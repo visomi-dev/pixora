@@ -1,7 +1,7 @@
 ---
 title: Signals
 description: Store game state, derive labels, and own reactive effects.
-order: 3
+order: 4
 ---
 
 ## Derive a value from game state

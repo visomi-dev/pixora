@@ -1,7 +1,7 @@
 ---
 title: Scenes and overlays
 description: Open a typed scene and pause it with a modal overlay.
-order: 6
+order: 7
 ---
 
 ## Register screens and their payloads

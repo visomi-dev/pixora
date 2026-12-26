@@ -53,6 +53,7 @@ test('serves the guides, contributor setup, API reference, and text indexes', as
 
   expect(shortText).toContain('# Pixora');
   expect(shortText).toContain('[Installation]');
+  expect(shortText).toContain('[Style guide]');
   expect(shortText).toContain('[API reference]');
   expect(shortText).toContain('[Experimental sound]');
   expect(shortText).toContain(`${alphaNotice} Install with \`${installCommand}\`.`);
@@ -64,6 +65,7 @@ test('serves the guides, contributor setup, API reference, and text indexes', as
   const fullText = await fullIndex.text();
 
   expect(fullText).toContain(`${alphaNotice} Install with \`${installCommand}\`.`);
+  expect(fullText).toContain('# Style guide\n');
   expect(fullText).toContain('### Function definition\n\n```ts');
   expect(fullText).toContain('### Class definition\n\n```ts');
 });
@@ -360,6 +362,7 @@ test('fits every layout breakpoint across the page kinds', async ({ page }) => {
   for (const route of [
     '',
     'guides/layout/',
+    'guides/style-guide/',
     'api/',
     'api/classes/Button/',
     'api/type-aliases/LayoutItemOptions/',

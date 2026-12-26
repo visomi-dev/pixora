@@ -1,12 +1,12 @@
 ---
 title: Input and events
 description: Turn keyboard and pointer actions into typed game messages.
-order: 7
+order: 8
 ---
 
 ## Route player actions through one event
 
-Use `inject(Input).keyboard` for key presses and `injectPointer()` for PixiJS object interactions. Use a typed `EventBus` when several controls can perform the same action.
+Use `inject(Input).keyboard` for key presses and `Button` for accessible controls. The Fire button and the canvas shortcut send the same action through a typed `EventBus`. Use `injectPointer()` for interactions such as dragging a game object.
 
 ```ts include=input-and-events forms demo
 

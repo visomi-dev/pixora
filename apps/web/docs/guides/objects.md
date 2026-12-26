@@ -1,7 +1,7 @@
 ---
 title: Game objects
 description: Connect inputs, bind PixiJS properties, and manage object lifetimes.
-order: 4
+order: 5
 ---
 
 ## Import PixiJS and Pixora together

@@ -1,7 +1,7 @@
 ---
 title: Dependency injection
 description: Share app services and give each scene entry its own state.
-order: 5
+order: 6
 ---
 
 ## Choose the lifetime of a provider

@@ -1,24 +1,15 @@
-import { defineObject, defineScene, EventBus, inject, injectPointer, Input, onInit, TextObject } from 'pixora';
+import { Button, defineScene, EventBus, inject, Input, onInit } from 'pixora';
 
-type PlayEvents = { fire: { source: 'keyboard' | 'pointer' } };
-
-const FireButton = defineObject(TextObject, (host) => {
-  const pointer = injectPointer();
-  const bus = inject<EventBus<PlayEvents>>(EventBus);
-
-  onInit(() => {
-    pointer.onTap(() => bus.emit('fire', { source: 'pointer' }), host.scope);
-  });
-
-  return {};
-});
+type PlayEvents = { fire: { source: 'keyboard' | 'button' } };
 
 export const Play = defineScene((host) => {
   const keyboard = inject(Input).keyboard;
   const bus = inject<EventBus<PlayEvents>>(EventBus);
 
   onInit(() => {
-    host.add(FireButton, { inputs: { text: 'Fire' } });
+    host.add(Button, {
+      inputs: { label: 'Fire', width: 96, onTap: () => bus.emit('fire', { source: 'button' }) },
+    });
 
     keyboard.onDown((code) => {
       if (code === 'Space') {

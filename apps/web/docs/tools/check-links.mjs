@@ -55,7 +55,12 @@ for (const file of files) {
   }
 
   const body = readFileSync(join(output, file), 'utf8');
-  const ids = new Set([...body.matchAll(/<[^>]*?\sid="([^"]+)"/g)].map((match) => match[1]));
+  const ids = new Set();
+
+  for (const [, id] of body.matchAll(/<[^>]*?\sid="([^"]+)"/g)) {
+    assert.ok(!ids.has(id), `Duplicate ID: ${file}#${id}`);
+    ids.add(id);
+  }
 
   html.set(file, { body, ids });
 }
@@ -107,6 +112,11 @@ for (const sample of ['layout forms', 'signals']) {
 
   assert.equal(expandSamples(fence(' demo')), expandSamples(fence('')), 'Demo fences preserve plain text samples');
 }
+
+const textBlock = '```text\nsrc/\n└── main.ts\n```';
+
+assert.equal(expandSamples(textBlock), textBlock);
+assert.ok(expandSamples(textBlock, { interactive: true }).includes('<figcaption><span>Text</span>'));
 
 const names = new Map([['Layout', '/docs/api/type-aliases/Layout/']]);
 const heading = '<h2>Using <code>Layout</code></h2>';
