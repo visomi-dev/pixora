@@ -14,7 +14,7 @@ export default defineConfig({
   dts: { sourcemap: true },
   // tsdown externalizes production and peer dependencies from package.json.
   deps: { onlyBundle: [], neverBundle: ['node:fs', 'node:path'] },
-  copy: ['package.json', 'README.md', 'CHANGELOG.md'],
+  copy: ['package.json', 'README.md', 'CHANGELOG.md', 'skills'],
   hooks: {
     'build:done': async ({ options }) => {
       const manifestPath = join(options.outDir, 'package.json');

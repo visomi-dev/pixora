@@ -6,6 +6,8 @@ order: 4
 
 The preset checks project structure, file names, imports, and empty update hooks from the [Style guide](../style-guide/).
 
+Requires a Pixora version later than `1.0.0-alpha.1`.
+
 ## Install
 
 In a game that already has Pixora and PixiJS, add ESLint 9 or 10 as a dev dependency.

@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
@@ -38,7 +39,7 @@ function examplesIn(source: SourceFile): ReadonlySet<JSDocTag> {
   return tags;
 }
 
-test('type-checks the JSDoc examples against the public package entries', () => {
+test('type-checks the JSDoc and agent skill examples against the public package entries', () => {
   const root = join(import.meta.dirname, '..');
   const configPath = findConfigFile(root, sys.fileExists, 'tsconfig.lib.json')!;
   const { config } = readConfigFile(configPath, sys.readFile);
@@ -74,6 +75,27 @@ test('type-checks the JSDoc examples against the public package entries', () => 
   }
 
   expect(examples.size).toBeGreaterThan(0);
+
+  const jsdocCount = examples.size;
+  const skillDir = join(root, 'skills', 'pixora');
+  const fences = /^ {0,3}(\x60{3,}|~{3,})[ \t]*([^\r\n]*)\r?\n([\s\S]*?)^ {0,3}\1[\x60~]*[ \t]*\r?$/gm;
+  const files = readdirSync(skillDir, { encoding: 'utf8', recursive: true });
+
+  for (const file of files.filter((name) => name.endsWith('.md'))) {
+    const markdown = sys.readFile(join(skillDir, file))!;
+
+    for (const { 2: info, 3: code, index } of markdown.matchAll(fences)) {
+      if (/^(?:ts|typescript)(?:\s|$)/i.test(info)) {
+        const line = markdown.slice(0, index).split('\n').length;
+        const origin = `skills/pixora/${file}:${line}`;
+
+        expect(code.trim(), `Expected a TypeScript example at ${origin}`).not.toBe('');
+        examples.set(join(root, `.skill-example-${examples.size - jsdocCount}.ts`), { code, origin });
+      }
+    }
+  }
+
+  expect(examples.size, 'Expected TypeScript examples in the agent skill').toBeGreaterThan(jsdocCount);
 
   const readSourceFile = host.getSourceFile.bind(host);
 
