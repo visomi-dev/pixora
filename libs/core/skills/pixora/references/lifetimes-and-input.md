@@ -19,5 +19,5 @@ Read this when adding services, subscriptions, controls, or teardown.
 Call `injectPointer()` during object construction and subscribe with `onDrag`. Each sample includes a `pointerId` for the interaction, object-local `x` and `y`, and `viewport.x` and `viewport.y` in logical viewport units. Coordinates are sampled when the event is captured. [Match the input to the device](https://pixora.visomi.dev/docs/guides/input-and-events/#match-the-input-to-the-device)
 
 - `start` fires on a primary press. `move` and `end` can occur outside the object. `end` precedes any tap from that press.
-- `cancel` ends a single pointer's drag using its last sample, for example on `pointercancel` or lost pointer capture.
-- Whole-view resets, such as a modal taking input, window blur, or the document becoming hidden, clear active drags and `pressed` without a final `end` or `cancel`. Disposal also clears silently. Use `pressed.value` to tell whether any pointer remains down on the object, and clear custom drag state when it resets or the object is disposed.
+- Each `start` finishes with one `end` or `cancel`. A `cancel` uses that pointer's last sample. It fires on `pointercancel`, lost pointer capture, loss of the scene's input, window blur, document hiding, or teardown.
+- A whole-view reset clears `pressed` and `hovered` before notifying drag handlers. Clear custom drag state on both `end` and `cancel`.

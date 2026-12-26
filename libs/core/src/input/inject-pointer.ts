@@ -1,10 +1,10 @@
-import { computed, type ReadonlySignal, signal } from '@preact/signals-core';
+import { batch, computed, type ReadonlySignal, signal } from '@preact/signals-core';
 import type { EventMode, FederatedPointerEvent, PointData } from 'pixi.js';
 
 import { inject } from '../di/injector';
 import { createEventBus } from '../events/create-event-bus';
 import { getConstruction } from '../objects/construction';
-import type { Scope } from '../reactive/scope';
+import { getActiveScope, Scope } from '../reactive/scope';
 
 import { type createInputView, InputView } from './input-runtime';
 
@@ -18,7 +18,10 @@ export type PointerSample = Readonly<PointData> & {
 
 /** A captured pointer interaction from press through release or cancellation. */
 export type PointerDrag = PointerSample & {
-  /** Starts on press. Move and release can occur outside the object. Whole-view resets clear silently. */
+  /**
+   * Each start is followed by one end on release or cancel on interruption.
+   * Move and end can occur outside the object.
+   */
   readonly phase: 'start' | 'move' | 'end' | 'cancel';
 };
 
@@ -30,7 +33,10 @@ export type PointerInteraction = {
   readonly pressed: ReadonlySignal<boolean>;
   /** Subscribes to releases over the object that stay within four logical viewport units of the press. */
   readonly onTap: (handler: (sample: PointerSample) => void, scope?: Scope) => () => void;
-  /** Subscribes to primary-button drags. A drag's end event precedes any tap from that press. */
+  /**
+   * Subscribes to primary-button drags. An end precedes any tap from that press.
+   * Cancellation uses the last sample and can occur on input loss or object disposal.
+   */
   readonly onDrag: (handler: (sample: PointerDrag) => void, scope?: Scope) => () => void;
 };
 
@@ -92,12 +98,45 @@ function bindPointer(
   scope: Scope,
   view: ReturnType<typeof createInputView>,
 ): PointerInteraction {
-  const bus = createEventBus<{ tap: PointerSample; drag: PointerDrag }>(scope);
+  const subscriptions = new Scope();
+  const bus = createEventBus<{ tap: PointerSample; drag: PointerDrag }>(subscriptions);
   const hovering = new Set<number>();
   const presses = new Map<number, Press>();
   const hovered = signal(false);
   const pressed = signal(false);
   const previousMode = target.eventMode;
+  let publishingDrag = false;
+  let resetPending = false;
+
+  function publishDrag(drag?: PointerDrag): void {
+    publishingDrag = true;
+
+    try {
+      if (drag) {
+        bus.emit('drag', drag);
+      }
+
+      if (resetPending) {
+        batch(() => {
+          hovering.clear();
+          hovered.value = false;
+          pressed.value = false;
+
+          for (const [pointerId, press] of presses) {
+            presses.delete(pointerId);
+            bus.emit('drag', { ...press.last, phase: 'cancel' });
+          }
+        });
+      }
+    } finally {
+      resetPending = false;
+      publishingDrag = false;
+
+      if (scope.disposed) {
+        subscriptions.dispose();
+      }
+    }
+  }
 
   function sample(event: FederatedPointerEvent): PointerSample {
     const { x, y } = target.toLocal(event.global);
@@ -146,7 +185,7 @@ function bindPointer(
 
       presses.set(point.pointerId, { start: point.viewport, last: point, moved: false });
       pressed.value = true;
-      bus.emit('drag', { ...point, phase: 'start' });
+      publishDrag({ ...point, phase: 'start' });
     });
   }
 
@@ -162,7 +201,7 @@ function bindPointer(
 
       press.last = point;
       press.moved ||= distance(point.viewport, press.start) > tapTolerance;
-      bus.emit('drag', { ...point, phase: 'move' });
+      publishDrag({ ...point, phase: 'move' });
     });
   }
 
@@ -182,7 +221,7 @@ function bindPointer(
 
       presses.delete(point.pointerId);
       pressed.value = presses.size > 0;
-      bus.emit('drag', { ...point, phase: 'end' });
+      publishDrag({ ...point, phase: 'end' });
 
       if (inside && !press.moved && distance(point.viewport, press.start) <= tapTolerance) {
         bus.emit('tap', point);
@@ -192,10 +231,13 @@ function bindPointer(
 
   function reset(pointerId?: number): void {
     if (pointerId === undefined) {
-      hovering.clear();
-      presses.clear();
-      hovered.value = false;
-      pressed.value = false;
+      resetPending = true;
+
+      // A handler can destroy the object. Finish the current delivery before cancelling
+      // the remaining presses and closing the subscriptions.
+      if (!publishingDrag) {
+        publishDrag();
+      }
 
       return;
     }
@@ -208,8 +250,25 @@ function bindPointer(
     pressed.value = presses.size > 0;
 
     if (press) {
-      bus.emit('drag', { ...press.last, phase: 'cancel' });
+      publishDrag({ ...press.last, phase: 'cancel' });
     }
+  }
+
+  function onDrag(handler: (sample: PointerDrag) => void, owner = getActiveScope() ?? scope): () => void {
+    if (scope.disposed) {
+      return () => undefined;
+    }
+
+    return bus.on('drag', handler, {
+      onDestroy: (unsubscribe) =>
+        owner.onDestroy(() => {
+          if (scope.disposed) {
+            reset();
+          } else {
+            unsubscribe();
+          }
+        }),
+    });
   }
 
   const listeners: Record<string, PointerListener> = {
@@ -243,6 +302,6 @@ function bindPointer(
     hovered: computed(() => hovered.value),
     pressed: computed(() => pressed.value),
     onTap: (handler, owner) => bus.on('tap', handler, owner),
-    onDrag: (handler, owner) => bus.on('drag', handler, owner),
+    onDrag,
   };
 }
