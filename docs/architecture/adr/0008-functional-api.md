@@ -124,7 +124,7 @@ A disposable spike wrapped the current source. TypeScript checked the examples, 
 
 Both styles can use the same gameplay, UI, and service APIs. Function definitions add a supported way to compose behavior with closures. Pixora must maintain member validation, hook ordering, and type parity alongside the class API.
 
-During implementation, add equivalent public API tests for lifecycle, signal inputs, injection, and disposal. Show every documentation example in both forms. Convert part of Lantern Harbor to functional style. Start with the pause scene, which uses layout, scoped keyboard input, and class-based UI children. See [Lantern Harbor's menu scenes](../../../apps/web/lantern-harbor/src/scenes/menu-scenes.ts).
+During implementation, add equivalent public API tests for lifecycle, signal inputs, injection, and disposal. Show every documentation example in both forms. Convert part of Lantern Harbor to functional style. Start with the pause scene, which uses layout, scoped keyboard input, and class-based UI children. See [Lantern Harbor's menu scenes](../../../apps/web/lantern-harbor/src/app/menu/menu-scenes.ts).
 
 ## Resolved questions
 

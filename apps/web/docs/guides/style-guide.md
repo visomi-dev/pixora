@@ -6,7 +6,7 @@ order: 3
 
 ## Follow project conventions
 
-When a rule differs from an established convention in your project, keep the project consistent. The one-file samples in these docs put the code for one idea in view. Use the structure below when that code grows into a game.
+When a rule differs from an established convention in your project, keep the project consistent. The one-file samples in these docs put the code for one idea in view. Use the structure below when that code grows into a game. Use the [ESLint preset](../eslint/) to check these conventions as you work.
 
 ## Naming
 
@@ -36,7 +36,7 @@ All game code lives in `src/`. This gives readers one place to look for game cod
 
 ### Keep main focused on startup
 
-`src/main.ts` only starts the game. Find the mount, call the composition function, and report startup failure. A short entry makes it easy to see how the page starts. Extra HTML pages may each have their own entry file in `src/`.
+`src/main.ts` only starts the game. Find the mount, call the composition function, and report startup failure. A short entry makes it easy to see how the page starts. Extra HTML pages may each have their own entry file in `src/`. A page stylesheet can sit beside its entry.
 
 ```ts include=style-guide/main
 

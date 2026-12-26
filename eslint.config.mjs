@@ -290,7 +290,8 @@ export default [
       'libs/core/src/**/*.{js,jsx,cjs,mjs,ts,tsx,cts,mts}',
       'libs/shared/protocol/src/**/*.{js,jsx,cjs,mjs,ts,tsx,cts,mts}',
     ],
-    ignores: ['**/*.spec.*', '**/*.test.*'],
+    // The ESLint entry uses Node to resolve directory imports and is built separately from the runtime.
+    ignores: ['**/*.spec.*', '**/*.test.*', 'libs/core/src/eslint/paths.mjs'],
     rules: {
       'no-restricted-imports': [
         'error',

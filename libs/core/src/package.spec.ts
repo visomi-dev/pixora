@@ -24,12 +24,16 @@ test('exports built JavaScript and declarations from the published manifest', ()
   expect(manifest.peerDependencies['pixi.js']).toBe(sourceManifest.peerDependencies['pixi.js']);
   expect(manifest.peerDependencies['@pixi/sound']).toBe('^6.2.0');
   expect(manifest.peerDependenciesMeta['@pixi/sound']).toEqual({ optional: true });
+  expect(manifest.peerDependencies.eslint).toBe('^9.0.0 || ^10.0.0');
+  expect(manifest.peerDependenciesMeta.eslint).toEqual({ optional: true });
+  expect(sourceManifest.exports['./eslint']['@pixora/source']).toBe('./src/eslint/index.mjs');
   expect(manifest.sideEffects).toContain('./sound.js');
   expect(sourceManifest.sideEffects).toContain('./src/sound.ts');
   expect(manifest.exports).toEqual({
     '.': { types: './index.d.ts', import: './index.js' },
     './3d': { types: './3d.d.ts', import: './3d.js' },
     './sound': { types: './sound.d.ts', import: './sound.js' },
+    './eslint': { types: './eslint.d.ts', import: './eslint.js' },
   });
 });
 
@@ -110,7 +114,7 @@ test('Pixora public export names do not collide with PixiJS values or types', ()
   expect(collisions.sort(), `Pixora export names also exported by pixi.js: ${collisions.join(', ')}`).toEqual([]);
 });
 
-function entryImports(entry: string, extension: '.js' | '.d.ts'): Set<string> {
+function entryGraph(entry: string, extension: '.js' | '.d.ts') {
   const pending = [new URL(entry, dist)];
   const seen = new Set<string>();
   const external = new Set<string>();
@@ -133,7 +137,7 @@ function entryImports(entry: string, extension: '.js' | '.d.ts'): Set<string> {
     }
   }
 
-  return external;
+  return { seen, external };
 }
 
 test('ships an independent core JS and declaration graph', () => {
@@ -143,16 +147,16 @@ test('ships an independent core JS and declaration graph', () => {
     expect(readFileSync(new URL(entry, dist), 'utf8')).toMatch(/export \* from ['"]pixi\.js['"]/);
   }
 
-  expect([...entryImports('index.js', '.js')]).not.toEqual(
+  expect([...entryGraph('index.js', '.js').external]).not.toEqual(
     expect.arrayContaining([expect.stringMatching(optionalEntry)]),
   );
-  expect([...entryImports('index.d.ts', '.d.ts')]).not.toEqual(
+  expect([...entryGraph('index.d.ts', '.d.ts').external]).not.toEqual(
     expect.arrayContaining([expect.stringMatching(optionalEntry)]),
   );
-  expect(entryImports('3d.js', '.js')).toContain('@pixi/3d');
-  expect(entryImports('3d.d.ts', '.d.ts')).toContain('@pixi/3d');
-  expect(entryImports('sound.js', '.js')).toContain('@pixi/sound');
-  expect(entryImports('sound.d.ts', '.d.ts')).toContain('@pixi/sound');
+  expect(entryGraph('3d.js', '.js').external).toContain('@pixi/3d');
+  expect(entryGraph('3d.d.ts', '.d.ts').external).toContain('@pixi/3d');
+  expect(entryGraph('sound.js', '.js').external).toContain('@pixi/sound');
+  expect(entryGraph('sound.d.ts', '.d.ts').external).toContain('@pixi/sound');
 
   execFileSync(
     process.execPath,
@@ -195,5 +199,41 @@ test('ships an independent core JS and declaration graph', () => {
     `,
     ],
     { cwd: fileURLToPath(new URL('../', import.meta.url)) },
+  );
+});
+
+test('ships ESLint independently of the game runtime', () => {
+  for (const extension of ['.js', '.d.ts'] as const) {
+    const lintEntry = `eslint${extension}`;
+    const lintGraph = entryGraph(lintEntry, extension);
+
+    expect([...lintGraph.seen]).toEqual([new URL(lintEntry, dist).href]);
+    expect([...lintGraph.external].sort()).toEqual(extension === '.js' ? ['node:fs', 'node:path'] : ['eslint']);
+
+    for (const name of ['index', '3d', 'sound']) {
+      const runtime = entryGraph(`${name}${extension}`, extension);
+
+      expect(runtime.seen.has(new URL(lintEntry, dist).href)).toBe(false);
+      expect([...runtime.external]).not.toEqual(
+        expect.arrayContaining([expect.stringMatching(/^(?:eslint|pixora\/eslint|node:fs|node:path)$/)]),
+      );
+    }
+  }
+
+  execFileSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '--eval',
+      `
+      import { strict as assert } from 'node:assert';
+      import plugin from 'pixora/eslint';
+      const [recommended] = plugin.configs.recommended;
+      assert.equal(recommended.plugins.pixora, plugin);
+      assert.equal(Object.keys(plugin.rules).length, 6);
+      assert.deepEqual(Object.values(recommended.rules), Array(6).fill('error'));
+      `,
+    ],
+    { cwd: fileURLToPath(dist) },
   );
 });

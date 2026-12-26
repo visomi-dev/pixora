@@ -1929,6 +1929,14 @@
     "class-definition",
     "resolve-dependencies-during-construction"
   ],
+  "guides/eslint/index.html": [
+    "install",
+    "configure-javascript",
+    "configure-typescript",
+    "rules",
+    "customize",
+    "limits"
+  ],
   "guides/first-game/index.html": [
     "set-up-a-small-browser-entry",
     "function-definition",

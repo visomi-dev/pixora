@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { defineConfig } from 'tsdown';
 
 export default defineConfig({
-  entry: { index: 'src/index.ts', '3d': 'src/3d.ts', sound: 'src/sound.ts' },
+  entry: { index: 'src/index.ts', '3d': 'src/3d.ts', sound: 'src/sound.ts', eslint: 'src/eslint/index.mjs' },
   format: 'esm',
   platform: 'neutral',
   target: 'es2022',
@@ -13,7 +13,7 @@ export default defineConfig({
   sourcemap: true,
   dts: { sourcemap: true },
   // tsdown externalizes production and peer dependencies from package.json.
-  deps: { onlyBundle: [] },
+  deps: { onlyBundle: [], neverBundle: ['node:fs', 'node:path'] },
   copy: ['package.json', 'README.md', 'CHANGELOG.md'],
   hooks: {
     'build:done': async ({ options }) => {

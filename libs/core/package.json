@@ -40,12 +40,18 @@
       "@pixora/source": "./src/sound.ts",
       "types": "./sound.d.ts",
       "import": "./sound.js"
+    },
+    "./eslint": {
+      "@pixora/source": "./src/eslint/index.mjs",
+      "types": "./eslint.d.ts",
+      "import": "./eslint.js"
     }
   },
   "peerDependencies": {
     "pixi.js": "^8.24.0",
     "@pixi/3d": "^0.2.0",
-    "@pixi/sound": "^6.2.0"
+    "@pixi/sound": "^6.2.0",
+    "eslint": "^9.0.0 || ^10.0.0"
   },
   "devDependencies": {
     "pixi.js": "^8.24.0"
@@ -56,6 +62,9 @@
   },
   "peerDependenciesMeta": {
     "@pixi/3d": {
+      "optional": true
+    },
+    "eslint": {
       "optional": true
     },
     "@pixi/sound": {

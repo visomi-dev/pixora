@@ -2,10 +2,10 @@ import 'pixi.js/unsafe-eval';
 
 import { AssetRegistry, DestroyRef, effect, Scope } from 'pixora';
 
-import { createGame } from './game';
-import { loaderSettled } from './loader';
-import { Navigation } from './navigation';
-import { TITLE } from './settings';
+import { createGame } from './app/game';
+import { loaderSettled } from './app/harbor/loader';
+import { Navigation } from './app/harbor/navigation';
+import { TITLE } from './app/shared/settings';
 
 import './style.css';
 

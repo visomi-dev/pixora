@@ -36,6 +36,6 @@ export default defineConfig({
     name: 'web-lantern-harbor',
     environment: 'node',
     watch: false,
-    include: ['test/**/*.spec.ts'],
+    include: ['src/**/*.spec.ts'],
   },
 });

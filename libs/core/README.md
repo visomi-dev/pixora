@@ -25,6 +25,10 @@ import { Container, Rectangle, type Graphics, defineObject, GraphicsObject, sign
 
 Install `pixi.js@^8.24.0` alongside Pixora to satisfy its peer dependency. Import subpaths such as `pixi.js/unsafe-eval` directly from PixiJS.
 
+## Lint your game
+
+Use the recommended flat config from `pixora/eslint` to check your project's layout, file names, imports, and update hooks. See the [ESLint guide](https://pixora.visomi.dev/docs/guides/eslint/).
+
 ## Reactive core
 
 Read and update signals through `.value`. Computed signals derive read-only values, and `batch` groups updates so effects observe them together.

@@ -1,6 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "allowJs": true,
     "importHelpers": false,
     "lib": ["es2022", "dom"],
     "noUnusedLocals": false,
@@ -9,6 +10,6 @@
     "outDir": "../../dist/out-tsc/core/lib",
     "tsBuildInfoFile": "../../dist/out-tsc/core/lib/tsconfig.lib.tsbuildinfo"
   },
-  "include": ["src/**/*.ts", "package.json"],
+  "include": ["src/**/*.ts", "src/eslint/**/*.mjs", "package.json"],
   "exclude": ["src/**/*.spec.ts", "src/**/*.test.ts"]
 }

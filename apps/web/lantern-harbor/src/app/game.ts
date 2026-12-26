@@ -1,10 +1,10 @@
 import { type App, createApp, createEventBus, DestroyRef, EventBus } from 'pixora';
 
-import { GameState, type PlayEvents } from './game-state';
-import { Navigation, type Screens } from './navigation';
-import { GameOverScene, InstructionsScene, MenuScene, PauseScene, VictoryScene } from './scenes/menu-scenes';
-import { PlayScene } from './scenes/play-scene';
-import { assets, BestScore, HEIGHT, TouchControls, WIDTH } from './settings';
+import { GameState, type PlayEvents } from './patrol/game-state';
+import { Navigation, type Screens } from './harbor/navigation';
+import { GameOverScene, InstructionsScene, MenuScene, PauseScene, VictoryScene } from './menu/menu-scenes';
+import { PlayScene } from './patrol/play-scene';
+import { assets, BestScore, HEIGHT, TouchControls, WIDTH } from './shared/settings';
 
 export async function createGame(mount: HTMLElement, touch: boolean): Promise<App<Screens>> {
   const app = await createApp<Screens>({

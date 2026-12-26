@@ -13,12 +13,11 @@ import {
   tween,
 } from 'pixora';
 
-import { drawBody, drawShip } from '../flight-art';
-import { Navigation, type Results } from '../navigation';
-import { HEIGHT, TITLE, WIDTH } from '../settings';
-import { addButton, addLabel, AMBER, LINE, MINT, MUTED, PANEL } from '../ui';
-
-import { HarborScene } from './harbor-scene';
+import { drawBody, drawShip } from '../patrol/flight-art';
+import { Navigation, type Results } from '../harbor/navigation';
+import { HEIGHT, TITLE, WIDTH } from '../shared/settings';
+import { addButton, addLabel, AMBER, LINE, MINT, MUTED, PANEL } from '../shared/ui';
+import { HarborScene } from '../harbor/harbor-scene';
 
 const center = { x: 'center', y: 'center' } as const;
 const centered = { x: 'center' } as const;
