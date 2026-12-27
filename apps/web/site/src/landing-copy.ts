@@ -10,7 +10,7 @@ export const landing = {
     sub: 'Pixora es un framework de TypeScript para juegos web. Cambias una señal y los objetos que la usan se actualizan en pantalla.',
     cta1: 'Crea tu primer juego',
     cta2: 'Juega Lantern Harbor',
-    note: 'Código abierto con licencia MIT. La 1.0 está en alfa.',
+    note: 'Código abierto con licencia MIT. La 1.0 está en beta.',
     hint: 'Mueve la nave y toca para disparar',
     sigH: 'Cambia una señal y el juego responde',
     sigP: 'Mueve los controles. El farol lee cada valor y se actualiza solo.',
@@ -34,7 +34,7 @@ export const landing = {
     copy: 'Copiar',
     copied: 'Copiado',
     stH: 'Instálalo hoy desde npm',
-    stP: 'Pixora 1.0 está en alfa y su API todavía puede cambiar. Se instala junto con PixiJS 8.',
+    stP: 'Pixora 1.0 está en beta. No se prevén cambios incompatibles en la API antes de 1.0. Las API de 3D y sonido son experimentales y aún pueden cambiar. Instálalo con PixiJS 8.',
     faq: [
       [
         '¿Necesito saber PixiJS?',
@@ -46,7 +46,7 @@ export const landing = {
       ],
       [
         '¿Ya puedo usarlo en un juego en producción?',
-        'Todavía no lo recomendamos. Es una versión alfa y su API puede cambiar.',
+        'Es una beta. Fija la versión exacta de Pixora y prueba tu juego antes de cada actualización.',
       ],
     ],
     seaA: 'Un puerto de noche. Faroles de vidrio bajan hacia el agua y una nave les dispara.',
@@ -59,7 +59,7 @@ export const landing = {
     sub: 'Pixora is a TypeScript framework for web games. Change a signal, and the objects that use it update on screen.',
     cta1: 'Build your first game',
     cta2: 'Play Lantern Harbor',
-    note: 'Open source under the MIT license. 1.0 is in alpha.',
+    note: 'Open source under the MIT license. 1.0 is in beta.',
     hint: 'Move the ship and tap to fire',
     sigH: 'Change a signal and the game responds',
     sigP: 'Move the controls. The lantern reads each value and updates itself.',
@@ -83,7 +83,7 @@ export const landing = {
     copy: 'Copy',
     copied: 'Copied',
     stH: 'Install it today from npm',
-    stP: 'Pixora 1.0 is in alpha, so its API can still change. It installs alongside PixiJS 8.',
+    stP: 'Pixora 1.0 is in beta. No breaking API changes are planned before 1.0. The experimental 3D and sound APIs can still change. Install it with PixiJS 8.',
     faq: [
       [
         'Do I need to know PixiJS?',
@@ -93,7 +93,10 @@ export const landing = {
         'Does it include physics?',
         'No. Pixora organizes the game, and you choose how to handle physics, collisions, and rules.',
       ],
-      ['Can I use it in a production game yet?', 'We don’t recommend it yet. It is an alpha and its API can change.'],
+      [
+        'Can I use it in a production game yet?',
+        'It is a beta. Pin the exact Pixora version and test your game before each update.',
+      ],
     ],
     seaA: 'A harbor at night. Glass lanterns drift toward the water and a ship fires at them.',
     stageA: 'A glass lantern that changes with the controls.',

@@ -1,10 +1,12 @@
 ---
 title: Installation
-description: Install the Pixora alpha in a web project.
+description: Install the Pixora beta in a web project.
 order: 1
 ---
 
-Pixora 1.0 is in alpha. Its API can still change.
+Pixora 1.0 is in beta. No breaking API changes are planned before 1.0.
+
+The `pixora/3d` and `pixora/sound` entries are experimental and can still change.
 
 ## Requirements
 
@@ -16,7 +18,7 @@ Pixora 1.0 is in alpha. Its API can still change.
 
 <span id="install-from-npm-after-publication"></span>
 
-The `next` tag installs the latest alpha.
+The `next` tag installs the latest beta.
 
 ```sh
 npm install pixora@next pixi.js@^8.24.0

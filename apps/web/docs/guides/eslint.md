@@ -6,7 +6,7 @@ order: 4
 
 The preset checks project structure, file names, imports, and empty update hooks from the [Style guide](../style-guide/).
 
-Requires a Pixora version later than `1.0.0-alpha.1`.
+Requires Pixora `1.0.0-beta.0` or later.
 
 ## Install
 

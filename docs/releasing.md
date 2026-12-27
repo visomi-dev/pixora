@@ -26,20 +26,20 @@ Run the npm CLI commands below outside the Pixora workspace root, which requires
 
 ## Prepare the next prerelease
 
-Finish the current release before bumping the version on `main`. On the next release PR branch, use `--preid=beta` to move from `1.0.0-alpha.1` to `1.0.0-beta.0` or to advance from `1.0.0-beta.0` to `1.0.0-beta.1`. Use `--preid=alpha` for another alpha. Generate the changelog from commits since the previous release tag, replacing `<previous-version>` with the version from that tag.
+Finish the current release before bumping the version on `main`. On the next release PR branch, use `--preid=beta` to advance the beta version. This example bumps `1.0.0-beta.0` to `1.0.0-beta.1` and generates the changelog from the previous release tag. Use the previous release's tag for each later bump.
 
 ```sh
 pnpm nx release version prerelease --preid=beta --git-commit=false --git-tag=false --git-push=false --stage-changes=false
 version=$(node -p 'require("./libs/core/package.json").version')
-pnpm nx release changelog "$version" --from='pixora@<previous-version>' --git-commit=false --git-tag=false --git-push=false --stage-changes=false
+pnpm nx release changelog "$version" --from='pixora@1.0.0-beta.0' --git-commit=false --git-tag=false --git-push=false --stage-changes=false
 ```
 
-Review the generated manifest and changelog before opening the PR. In the PR that bumps to the first beta, update the alpha wording in these places.
+Review the generated manifest and changelog before opening the PR. Edit the release entry for npm users, put any upgrade notes first, and use an exact `## <version>` heading so the workflow can extract the notes. When the release status or installation advice changes, review these places for matching updates.
 
-- The API description and release status in the [repository README](../README.md) and [npm package README](../libs/core/README.md).
+- The release status and `next` tag notice in the [repository README](../README.md) and [npm package README](../libs/core/README.md).
 - The license note, installation blurb, and production-use FAQ answer in both English and Spanish in the [marketing site copy](../apps/web/site/src/landing-copy.ts).
 - The release status and `next` tag notice on the [docs homepage](../apps/web/docs/src/pages/index.astro) and in the [installation guide](../apps/web/docs/guides/installation.md), including the installation guide description. Update the release status in [llms.txt](../apps/web/docs/src/pages/llms.txt.ts) and [llms-full.txt](../apps/web/docs/src/pages/llms-full.txt.ts).
-- The matching text expectations in the [site E2E test](../apps/web/site/e2e/site.spec.ts) and [docs E2E test](../apps/web/docs-e2e/src/docs.spec.ts), plus the alpha wording in the [landing-copy test name](../apps/web/site/test/landing-copy.spec.ts).
+- The matching expectations and test names in the [site E2E test](../apps/web/site/e2e/site.spec.ts), [docs E2E test](../apps/web/docs-e2e/src/docs.spec.ts), and [landing-copy test](../apps/web/site/test/landing-copy.spec.ts).
 
 To preview the package contents before merging, build and pack locally with pnpm.
 

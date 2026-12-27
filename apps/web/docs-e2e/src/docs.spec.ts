@@ -1,15 +1,18 @@
 import { expect, test } from '@playwright/test';
 
-test('serves the guides, contributor setup, API reference, and text indexes', async ({ page, request }) => {
-  const alphaNotice = 'Pixora 1.0 is in alpha. Its API can still change.';
+test('serves the beta install guides, contributor setup, API reference, and text indexes', async ({
+  page,
+  request,
+}) => {
+  const betaNotice = 'Pixora 1.0 is in beta. No breaking API changes are planned before 1.0.';
   const installCommand = 'npm install pixora@next pixi.js@^8.24.0';
-  const nextTagNotice = 'The next tag installs the latest alpha.';
+  const nextTagNotice = 'The next tag installs the latest beta.';
 
   await page.goto('./');
 
   await expect(page.getByRole('heading', { name: 'Pixora documentation' })).toBeVisible();
 
-  await expect(page.locator('main .note')).toHaveText(`${alphaNotice} ${nextTagNotice}`);
+  await expect(page.locator('main .note')).toHaveText(`${betaNotice} ${nextTagNotice}`);
 
   await expect(page.getByText(installCommand, { exact: true })).toBeVisible();
 
@@ -17,7 +20,11 @@ test('serves the guides, contributor setup, API reference, and text indexes', as
 
   await expect(page.getByRole('heading', { name: 'Installation', level: 1 })).toBeVisible();
 
-  await expect(page.getByText(alphaNotice, { exact: true })).toBeVisible();
+  await expect(page.getByText(betaNotice, { exact: true })).toBeVisible();
+
+  await expect(
+    page.getByText('The pixora/3d and pixora/sound entries are experimental and can still change.', { exact: true }),
+  ).toBeVisible();
 
   await expect(page.getByRole('heading', { name: 'Install from npm', level: 2, exact: true })).toBeVisible();
 
@@ -56,7 +63,7 @@ test('serves the guides, contributor setup, API reference, and text indexes', as
   expect(shortText).toContain('[Style guide]');
   expect(shortText).toContain('[API reference]');
   expect(shortText).toContain('[Experimental sound]');
-  expect(shortText).toContain(`${alphaNotice} Install with \`${installCommand}\`.`);
+  expect(shortText).toContain(`${betaNotice} Install with \`${installCommand}\`.`);
 
   const fullIndex = await request.get('./llms-full.txt');
 
@@ -64,7 +71,7 @@ test('serves the guides, contributor setup, API reference, and text indexes', as
 
   const fullText = await fullIndex.text();
 
-  expect(fullText).toContain(`${alphaNotice} Install with \`${installCommand}\`.`);
+  expect(fullText).toContain(`${betaNotice} Install with \`${installCommand}\`.`);
   expect(fullText).toContain('# Style guide\n');
   expect(fullText).toContain('### Function definition\n\n```ts');
   expect(fullText).toContain('### Class definition\n\n```ts');
@@ -253,7 +260,7 @@ test('shows guides in navigation order when search is empty or cleared', async (
 
   await expect(options.locator('small')).toHaveText(titles.map(() => /\S/));
 
-  await expect(options.first().locator('small')).toHaveText('Install the Pixora alpha in a web project.');
+  await expect(options.first().locator('small')).toHaveText('Install the Pixora beta in a web project.');
 
   await input.fill('Button');
 
