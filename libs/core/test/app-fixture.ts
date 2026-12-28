@@ -143,9 +143,9 @@ export function mountFixture(width = 640, height = 480, devicePixelRatio = 1) {
   const documentTarget = Object.assign(new EventTarget(), {
     hidden: false,
     defaultView: view,
-    activeElement: null,
+    activeElement: null as EventTarget | null,
   });
-  const canvases: (EventTarget & { remove: Mock<() => boolean> })[] = [];
+  const canvases: (EventTarget & { after: Mock<(element: TestElement) => void>; remove: Mock<() => boolean> })[] = [];
   const mounted = new Set<object>();
   const document = Object.assign(documentTarget, {
     documentElement: {
@@ -160,7 +160,15 @@ export function mountFixture(width = 640, height = 480, devicePixelRatio = 1) {
     },
     createElement(tag: string) {
       if (tag !== 'canvas') {
-        return new TestElement();
+        const element = new TestElement();
+
+        element.focus = () => {
+          if (!element.hidden && !element.disabled) {
+            focus(element);
+          }
+        };
+
+        return element;
       }
 
       const canvas = Object.assign(new EventTarget(), {
@@ -168,6 +176,7 @@ export function mountFixture(width = 640, height = 480, devicePixelRatio = 1) {
         style: {},
         tabIndex: -1,
         ownerDocument: documentTarget,
+        focus: () => focus(canvas),
         after: vi.fn<(element: TestElement) => void>(),
         getBoundingClientRect: () => canvasRect,
         remove: vi.fn(() => mounted.delete(canvas)),
@@ -178,12 +187,34 @@ export function mountFixture(width = 640, height = 480, devicePixelRatio = 1) {
       return canvas;
     },
   });
-  const mount = {
+  const mount = Object.assign(new EventTarget(), {
     clientWidth: width,
     clientHeight: height,
     appendChild: vi.fn((canvas: object) => mounted.add(canvas)),
     ownerDocument: document,
-  };
+  });
+
+  function focus(element: EventTarget): void {
+    const previous = document.activeElement;
+
+    if (element === previous) {
+      return;
+    }
+
+    document.activeElement = element;
+
+    if (previous) {
+      const blur = Object.defineProperty(Object.assign(new Event('blur'), { relatedTarget: element }), 'target', {
+        value: previous,
+      });
+
+      // The Node event targets do not implement DOM capture.
+      mount.dispatchEvent(blur);
+      previous.dispatchEvent(blur);
+    }
+
+    element.dispatchEvent(new Event('focus'));
+  }
 
   return {
     mount: mount as unknown as HTMLElement,
@@ -248,9 +279,12 @@ class TestElement extends EventTarget {
   readonly style = {};
 
   hidden = false;
+  disabled = false;
   nextElementSibling: TestElement | null = null;
   remove = vi.fn<() => void>();
   setAttribute = vi.fn<(name: string, value: string) => void>();
+
+  focus: () => void = () => undefined;
 
   getBoundingClientRect() {
     return { left: 0, top: 0, width: 640, height: 480 };

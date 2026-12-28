@@ -6,7 +6,7 @@ import { InjectionToken } from '../di/injector';
 import type { Scope } from '../reactive/scope';
 
 import { createDeviceMotion, type DeviceMotion } from './device-motion';
-import { createKeyboard, type Keyboard } from './keyboard';
+import { createKeyboard, type Keyboard, type SharedButtons } from './keyboard';
 import { listen } from './listen';
 import { createTouchGestures, type TouchGestures } from './touch-gestures';
 
@@ -14,7 +14,10 @@ import { createTouchGestures, type TouchGestures } from './touch-gestures';
  * scene updates and reset when a modal blocks their view. Motion remains active until stopped or disposed.
  */
 export type Input = {
-  /** Keyboard state and transitions for the focused canvas. */
+  /**
+   * Keyboard state and transitions for the focused canvas.
+   * Set `shareButtonKeys` to also receive keys from focused buttons. Requires Pixora `1.0.0-beta.1` or later.
+   */
   readonly keyboard: Keyboard;
   /** Gestures in logical viewport coordinates. */
   readonly gestures: TouchGestures;
@@ -44,6 +47,7 @@ export const Input = new InjectionToken<Input>('Pixora input');
 type Platform = {
   canvas: HTMLCanvasElement;
   document: Document;
+  sharedButtons?: SharedButtons;
   toViewport: (global: PointData) => PointData;
   position: (event: PointerEvent, requireInside: boolean) => PointData | undefined;
 };
@@ -84,7 +88,7 @@ export function createInputRuntime(platform: Platform, isClosing: () => boolean)
 type InputRuntime = ReturnType<typeof createInputRuntime>;
 
 export function createInputView(runtime: InputRuntime, scope: Scope, initiallyActive = false) {
-  const { canvas, document, position, toViewport } = runtime.platform;
+  const { canvas, document, sharedButtons, position, toViewport } = runtime.platform;
   const view = document.defaultView;
   const resets = new Set<() => void>();
   const pointerResets = new Set<(pointerId?: number) => void>();
@@ -169,7 +173,15 @@ export function createInputView(runtime: InputRuntime, scope: Scope, initiallyAc
 
   const input: Input = {
     get keyboard() {
-      return (keyboard ??= createKeyboard({ canvas, document, scope, enqueue, resets, isActive: () => active }));
+      return (keyboard ??= createKeyboard({
+        canvas,
+        document,
+        sharedButtons,
+        scope,
+        enqueue,
+        resets,
+        isActive: () => active,
+      }));
     },
     get gestures() {
       return (gestures ??= createTouchGestures({ canvas, position, scope, enqueue, resets, isActive: () => active }));
