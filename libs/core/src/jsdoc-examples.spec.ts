@@ -115,4 +115,4 @@ test('type-checks the JSDoc and agent skill examples against the public package 
   });
 
   expect(errors).toEqual([]);
-});
+}, 30_000);

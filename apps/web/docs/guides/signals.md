@@ -24,11 +24,11 @@ Signals update synchronously. Bound display writes are coalesced and applied lat
 
 Pixora keeps the ticker running for input, updates, and layout. By default it skips drawing unchanged frames. Changes to bound inputs and `GraphicsObject` draws are picked up automatically. A scene with active `onUpdate` hooks or tweens draws every tick, including during tween delays.
 
-Prefer bound inputs for changes from timers, promises, and DOM or PixiJS events. If you change a PixiJS object directly outside an update or tween, call `app.requestRender()` after the change. Repeated calls share a draw.
+Prefer bound inputs for changes from timers, promises, and DOM or PixiJS events. For direct PixiJS changes outside an update or tween, use the `RenderRequest` token. This token requires Pixora `1.0.0-beta.1` or later. Capture `inject(RenderRequest)` in a class field, function setup, or provider, then call it after the change. Code that already has the app can call `app.requestRender()`. Repeated calls share one draw.
 
 Pixora schedules a follow-up draw when PixiJS finishes generating an `HTMLText` texture. If you set `HTMLText.text` directly, request a draw to start the update.
 
-```ts include=request-render
+```ts include=inject-render-request
 
 ```
 

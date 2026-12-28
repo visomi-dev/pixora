@@ -3,6 +3,7 @@
 ### Features
 
 - Opt HUDs into phone safe areas with `layout.root(host, { bounds: 'safe-area' })` or read the logical rectangle from `Viewport.safeArea`. The default root still uses the full viewport. Code that builds its own `Viewport` object, including test doubles, must supply the new `safeArea` signal.
+- Inject `RenderRequest` in scenes, game objects, or services to request a draw after direct PixiJS changes without holding the app.
 
 ## 1.0.0-beta.0
 
