@@ -9,6 +9,9 @@ import { input } from '../objects/input';
 import { ContainerObject } from '../objects/pixi-objects';
 import { effect } from '../reactive/effect';
 
+/** @internal */
+export const requestPanelRender = Symbol('Pixora panel render request');
+
 /** Texture and nine-slice borders for a panel or button background. */
 export type PanelArt = {
   /** Background texture owned by the caller or asset registry. */
@@ -55,9 +58,14 @@ export function validatePanelArt(art: PanelArt | undefined, name: string): Panel
 export class Panel extends ContainerObject {
   private readonly allocated = signal<Pick<LayoutRect, 'width' | 'height'> | undefined>(undefined);
   private readonly background = this.display.addChild(new Graphics());
-  private readonly requestArtRender = inject(RenderRequest, { optional: true });
 
   private artSprite?: NineSliceSprite;
+
+  /**
+   * Requests a draw from the panel's background and the button's content.
+   * @internal
+   */
+  protected readonly [requestPanelRender] = inject(RenderRequest, { optional: true });
 
   /** Intrinsic and standalone box width in logical units. Defaults to zero. */
   readonly width = input(0);
@@ -113,11 +121,6 @@ export class Panel extends ContainerObject {
     return validatePanelArt(this.art.value, 'panel art');
   }
 
-  /** Allows a subclass to request a redraw when the background uses its fill. */
-  protected get redrawBackground(): boolean {
-    return false;
-  }
-
   private intrinsicSize() {
     return { width: this.width.value, height: this.height.value };
   }
@@ -147,11 +150,8 @@ export class Panel extends ContainerObject {
     const { width, height } = this.boxSize.value;
     const art = this.backgroundArt;
 
+    this[requestPanelRender]?.();
     this.background.clear();
-
-    if (art || this.artSprite || this.redrawBackground) {
-      this.requestArtRender?.();
-    }
 
     if (art && width > 0 && height > 0) {
       this.drawArt(art, width, height);

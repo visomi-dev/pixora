@@ -1,7 +1,6 @@
 import { computed } from '@preact/signals-core';
 import { type FillInput, Rectangle, Sprite, Text, TextStyle, type TextStyleOptions, Texture } from 'pixi.js';
 
-import { RenderRequest } from '../app/render-request';
 import { bindTextResolution, FontVersion } from '../app/text-resolution';
 import { inject } from '../di/injector';
 import { injectPointer } from '../input/inject-pointer';
@@ -9,7 +8,7 @@ import { input } from '../objects/input';
 import { effect } from '../reactive/effect';
 
 import { ButtonAccessibility } from './button-accessibility';
-import { Panel, type PanelArt, validatePanelArt } from './panel';
+import { Panel, type PanelArt, requestPanelRender, validatePanelArt } from './panel';
 
 /** Visual state with disabled taking precedence over pressed, then hovered, then idle. */
 export type ButtonState = 'idle' | 'hovered' | 'pressed' | 'disabled';
@@ -21,7 +20,6 @@ export type ButtonState = 'idle' | 'hovered' | 'pressed' | 'disabled';
 export class Button extends Panel {
   private readonly pointer = injectPointer();
   private readonly registerAccessibility = inject(ButtonAccessibility);
-  private readonly requestContentRender = inject(RenderRequest, { optional: true });
   private readonly fontVersion = inject(FontVersion);
   private readonly hit = new Rectangle();
   private readonly caption = this.display.addChild(new Text({ anchor: 0.5 }));
@@ -148,11 +146,6 @@ export class Button extends Panel {
     }
   }
 
-  /** Redraws fallback fills while state art or an icon is configured. */
-  protected override get redrawBackground(): boolean {
-    return Boolean(this.hoverArt.value ?? this.pressedArt.value ?? this.disabledArt.value ?? this.icon.value);
-  }
-
   private applyCaptionStyle(fontVersion: number): TextStyle {
     const source = this.textStyle.value;
     const current = this.captionAppearance;
@@ -184,6 +177,7 @@ export class Button extends Panel {
     const texture = this.icon.value;
     const fontVersion = texture && label ? this.fontVersion.value : 0;
 
+    this[requestPanelRender]?.();
     caption.text = label;
     const style = this.applyCaptionStyle(fontVersion);
 
@@ -194,10 +188,6 @@ export class Button extends Panel {
       if (this.iconSprite) {
         this.iconSprite.visible = false;
         this.iconSprite.texture = Texture.EMPTY;
-      }
-
-      if (this.iconSprite || this.art.value || this.redrawBackground) {
-        this.requestContentRender?.();
       }
 
       return;
@@ -218,7 +208,11 @@ export class Button extends Panel {
 
       icon.position.set((width - (label ? caption.width : 0) - gap) / 2, height / 2);
       caption.position.set((width + icon.width + gap) / 2, height / 2);
-      this.requestContentRender?.();
+    };
+
+    const refreshPosition = () => {
+      positionContent();
+      this[requestPanelRender]?.();
     };
 
     const updateStyle = () => {
@@ -226,16 +220,16 @@ export class Button extends Panel {
         caption.style = style.clone();
       }
 
-      positionContent();
+      refreshPosition();
     };
 
     positionContent();
     style.on('update', updateStyle);
-    texture.on('update', positionContent);
+    texture.on('update', refreshPosition);
 
     return () => {
       style.off('update', updateStyle);
-      texture.off('update', positionContent);
+      texture.off('update', refreshPosition);
     };
   });
 

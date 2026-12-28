@@ -26,6 +26,8 @@ A `Panel` uses its allocated size to draw its rounded fill and stroke. A `Button
 
 ## Add panel and button art
 
+Requires Pixora `1.0.0-beta.1` or later.
+
 Set `art` to draw a nine-slice texture in place of fill, stroke, and radius. `slice` sets the borders in texture pixels, either as a single number or as `{ top, right, bottom, left }`. `scale` sets logical units per texture pixel and defaults to 1. Corners shrink to fit small boxes. Your game or `AssetRegistry` owns the textures.
 
 Buttons can override `art` with `hoverArt`, `pressedArt`, or `disabledArt`. A state without either texture uses its fill. An `icon` sits 8 logical units before the caption, and `iconSize` sets its longest side (24 by default). For a centered icon on its own, use `label: ''` and give the button an `accessibleName`.
