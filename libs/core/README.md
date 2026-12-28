@@ -213,6 +213,8 @@ Use `anchor` and `offset` for overlays, or `direction: 'row'` or `'column'` with
 
 `Button` calls `onTap` for a pointer tap, Enter, Space, or screen reader activation. Its accessible name follows `label` unless you supply `accessibleName`. Tab skips disabled buttons and reaches only the topmost modal's buttons while it is open. Browser Tab order continues into the surrounding page. See the [input guide](../../apps/web/docs/guides/input-and-events.md#navigate-buttons).
 
+Set `minFontSize` to let a `Label` or `Button` shrink from its style size. Requires Pixora `1.0.0-beta.1` or later. `Label` fits explicitly sized slot axes and uses its style size outside layout. `Button` fits a single line with 4 logical units per edge and space for the visible icon and its 8-unit gap.
+
 Use `hoverArt`, `pressedArt`, and `disabledArt` to override a button's `art` by state. Add `icon` and optionally `iconSize` to place an image before the caption. Set `label: ''` and supply `accessibleName` for an icon-only button. Your game or `AssetRegistry` owns background and icon textures.
 
 ## Events

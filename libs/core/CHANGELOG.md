@@ -6,6 +6,7 @@
 - Inject `RenderRequest` in scenes, game objects, or services to request a draw after direct PixiJS changes without holding the app.
 - Opt in to game keyboard input on focused buttons with `createApp({ mount, shareButtonKeys: true })`. Enter (including NumpadEnter), Space, and Tab keep their native behavior. Requires Pixora `1.0.0-beta.1` or later.
 - `Panel` and `Button` support nine-slice backgrounds. Buttons can choose art by state and place an icon next to the caption or on its own.
+- `Label` and `Button` accept `minFontSize` to shrink text to fit. Requires Pixora `1.0.0-beta.1` or later.
 
 ### Fixes
 
@@ -14,6 +15,7 @@
 ### Upgrade notes
 
 - Games that extend `Panel` or `Button`, or define objects on either base, must rename existing inputs named `art`, `hoverArt`, `pressedArt`, `disabledArt`, `icon`, or `iconSize` before upgrading.
+- Games that extend `Label` or `Button`, or define objects on either base, must rename an existing input named `minFontSize` before upgrading.
 
 ## 1.0.0-beta.0
 
