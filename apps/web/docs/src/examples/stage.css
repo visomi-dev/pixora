@@ -100,6 +100,10 @@ canvas {
   touch-action: pan-y !important;
 }
 
+body[data-example='scroll-list'] canvas {
+  touch-action: none !important;
+}
+
 canvas:focus-visible {
   outline-offset: -3px;
 }

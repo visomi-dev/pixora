@@ -54,7 +54,14 @@ type Press = {
   moved: boolean;
 };
 
-const tapTolerance = 4;
+export const tapTolerance = 4;
+
+// Each capture has a unique viewport point that survives the shallow copies used for drag phases.
+const sampleTimes = new WeakMap<Readonly<PointData>, number>();
+
+export function pointerSampleTime(sample: PointerSample): number | undefined {
+  return sampleTimes.get(sample.viewport);
+}
 
 function distance(a: Readonly<PointData>, b: Readonly<PointData>): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
@@ -140,9 +147,16 @@ function bindPointer(
 
   function sample(event: FederatedPointerEvent): PointerSample {
     const { x, y } = target.toLocal(event.global);
-    const viewport = view.toViewport(event.global);
+    const { x: viewportX, y: viewportY } = view.toViewport(event.global);
+    const viewport = Object.freeze({ x: viewportX, y: viewportY });
+    const native = event.nativeEvent;
+    const time = native && 'timeStamp' in native ? native.timeStamp : undefined;
 
-    return { x, y, pointerId: event.pointerId, viewport: Object.freeze({ x: viewport.x, y: viewport.y }) };
+    if (typeof time === 'number' && Number.isFinite(time) && time >= 0) {
+      sampleTimes.set(viewport, time);
+    }
+
+    return { x, y, pointerId: event.pointerId, viewport };
   }
 
   function enqueue(publish: () => void): void {
@@ -179,7 +193,7 @@ function bindPointer(
     const point = sample(event);
 
     enqueue(() => {
-      if (presses.has(point.pointerId)) {
+      if (presses.has(point.pointerId) || !view.canPress(point.pointerId, scope)) {
         return;
       }
 
@@ -222,6 +236,7 @@ function bindPointer(
       presses.delete(point.pointerId);
       pressed.value = presses.size > 0;
       publishDrag({ ...point, phase: 'end' });
+      view.releasePointer(point.pointerId, scope);
 
       if (inside && !press.moved && distance(point.viewport, press.start) <= tapTolerance) {
         bus.emit('tap', point);
@@ -249,9 +264,12 @@ function bindPointer(
     hovered.value = hovering.size > 0;
     pressed.value = presses.size > 0;
 
-    if (press) {
-      publishDrag({ ...press.last, phase: 'cancel' });
+    if (!press) {
+      return;
     }
+
+    view.releasePointer(pointerId, scope);
+    publishDrag({ ...press.last, phase: 'cancel' });
   }
 
   function onDrag(handler: (sample: PointerDrag) => void, owner = getActiveScope() ?? scope): () => void {

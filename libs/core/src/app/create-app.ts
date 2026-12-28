@@ -46,7 +46,7 @@ export type AppOptions = {
   /**
    * Shares keyboard input between the canvas and this app's focused Button overlays. Defaults to false.
    * Enter (including NumpadEnter), Space, and Tab keep their native behavior on buttons.
-   * Held keys persist across focus moves within the app's canvas and buttons.
+   * Held keys persist across focus moves within the app's canvas, buttons, and scroll regions.
    * Requires Pixora `1.0.0-beta.1` or later.
    */
   shareButtonKeys?: boolean;
@@ -190,6 +190,7 @@ function mountApp<Scenes extends object>(
   const inputRuntime = createInputRuntime(
     {
       canvas: pixi.canvas,
+      screen: () => pixi.screen,
       document: mount.ownerDocument,
       sharedButtons: shareButtonKeys
         ? { mount, isFocusable: (target): boolean => buttons.isFocusable(target) }

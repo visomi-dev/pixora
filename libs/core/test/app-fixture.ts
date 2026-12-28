@@ -250,8 +250,19 @@ export function syncTransforms(display: Container): void {
   }
 }
 
-export function pixiPointer(boundary: EventBoundary, type: string, pointerId: number, x: number, y: number): void {
+export function pixiPointer(
+  boundary: EventBoundary,
+  type: string,
+  pointerId: number,
+  ...[x, y, timeStamp]: [x: number, y: number, timeStamp?: number]
+): void {
   const event = new FederatedPointerEvent(boundary);
+
+  if (timeStamp !== undefined) {
+    const nativeEvent = Object.defineProperty(new Event(type), 'timeStamp', { value: timeStamp });
+
+    Object.assign(event, { nativeEvent });
+  }
 
   syncTransforms(boundary.rootTarget);
   Object.assign(event, { pointerId, type, pointerType: pointerId === 1 ? 'mouse' : 'touch', button: 0 });

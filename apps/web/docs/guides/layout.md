@@ -36,7 +36,23 @@ Read the logical rectangle from `app.viewport.safeArea.value`. It equals the ful
 - Use `direction: 'row'` or `'column'` with a `gap` for a stack. Set `align` for the cross axis and `justify` for placement of the whole stack on its main axis. A child's cross-axis anchor overrides `align`. Offsets move items independently of stack spacing.
 - Use numbers for fixed sizes, `'intrinsic'` for measured content, and strings such as `'50%'` for a fraction of the immediate parent's content size. A percentage requires an explicit parent size on that axis. Padding can be one number or an object with individual edges.
 
-A `Panel` uses its allocated size to draw its rounded fill and stroke. A `Button` provides a caption, tap handler, and visual states driven by pointer input. A `Label` uses PixiJS text styles and wraps at its allocated width. For plain `TextObject` content, set `wordWrap: true` on its style to opt into width constraints.
+A `Panel` uses its allocated size to draw its rounded fill and stroke. A `Button` provides a caption, tap handler, and visual states driven by pointer input. A `Label` uses PixiJS text styles and wraps at its allocated width. A `ScrollList` puts a column of items in a scrollable window. For plain `TextObject` content, set `wordWrap: true` on its style to opt into width constraints.
+
+## Scroll a list
+
+Requires Pixora `1.0.0-beta.2` or later.
+
+Use a `ScrollList` for a column of controls in a fixed-height window. Give the list an `accessibleName`, add each item to `list.content`, and register it with `list.layout.add(item, options)`. A width of `100%` fills the window inside the list's padding. This example uses 56-unit rows for touch targets and fits a phone-width canvas.
+
+```ts include=scroll-list forms demo
+
+```
+
+Drag vertically to scroll and flick to coast. Tap to activate a button. The list claims a vertical drag after four logical viewport units and cancels the other object presses for that pointer in the same input view. Scene-level gestures and independently registered pointer listeners still receive their input. Keep Pixi's canvas touch action or set `touch-action: none` on the canvas if page styles enable native touch panning there.
+
+A mouse wheel scrolls the list and chains to the page at an end. Tab to the named region and use Arrow Up, Arrow Down, Page Up, Page Down, Home, End, or Space and Shift+Space. The same navigation keys work on a focused item button, with Space and Enter reserved for button activation. Tab can reach every button and brings it into view.
+
+Read `position` and `maxPosition` to draw a custom scroll indicator. Call `scrollTo(position)` to move directly or `scrollIntoView(item)` to reveal a live descendant of `content`. An item taller than the window aligns at the top. Passing an object outside the list's content throws. All items stay live, including items outside the window.
 
 ## Shrink text to fit
 

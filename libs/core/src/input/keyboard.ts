@@ -18,6 +18,10 @@ export type Keyboard = {
 };
 
 const scrollKeys = new Set(['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Space']);
+
+// Records scroll keys offered to a scroll region before the shared keyboard listener.
+export const scrollRegionKeys = new WeakMap<KeyboardEvent, boolean>();
+
 const buttonKeys = new Set(['Enter', 'NumpadEnter', ' ', 'Space', 'Spacebar', 'Tab']);
 
 export type SharedButtons = {
@@ -84,7 +88,15 @@ export function createKeyboard({
 
     const { code } = event;
 
-    if (down && scrollKeys.has(code) && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+    if (
+      down &&
+      !scrollRegionKeys.has(event) &&
+      scrollKeys.has(code) &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.shiftKey
+    ) {
       event.preventDefault();
     }
 
@@ -103,7 +115,13 @@ export function createKeyboard({
     const reserved = buttonKeys.has(event.code) || buttonKeys.has(event.key);
 
     // A key pressed on the canvas can still be released on a button.
-    if (sharedButtons?.isFocusable(event.target) && (!down || !reserved)) {
+    const handled = scrollRegionKeys.get(event);
+
+    if (down && (reserved || handled)) {
+      return;
+    }
+
+    if (sharedButtons?.isFocusable(event.target)) {
       capture(event, down);
     }
   }

@@ -105,6 +105,7 @@ export type {
 export { Button, type ButtonState } from './ui/button';
 export { Label } from './ui/label';
 export { Panel, type PanelArt } from './ui/panel';
+export { ScrollList } from './ui/scroll-list';
 
 // PixiJS's own exports are re-exported unchanged. Pixora's exports are listed above.
 export * from 'pixi.js';

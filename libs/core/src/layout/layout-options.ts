@@ -46,7 +46,7 @@ function alignment(value: LayoutAlignment | undefined): LayoutAlignment | undefi
   return value;
 }
 
-function insets(padding: LayoutPadding = 0): Insets {
+export function insets(padding: LayoutPadding = 0): Insets {
   const p = typeof padding === 'number' ? { top: padding, right: padding, bottom: padding, left: padding } : padding;
 
   return {

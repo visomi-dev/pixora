@@ -128,6 +128,14 @@ async function openSound(controls: Controls, functional: boolean) {
   );
 }
 
+async function openScrollList(controls: Controls, functional: boolean) {
+  const { Menu } = await (functional
+    ? import('../../samples/scroll-list-functional')
+    : import('../../samples/scroll-list'));
+
+  await openScene(controls, Menu, {}, { width: 280, height: 216 });
+}
+
 export async function runSample(name: Exclude<Example, 'signals'>, functional: boolean, controls: Controls) {
   TextStyle.defaultTextStyle.fill = 0xe2e8f0;
 
@@ -165,6 +173,10 @@ export async function runSample(name: Exclude<Example, 'signals'>, functional: b
 
       break;
     }
+    case 'scroll-list':
+      await openScrollList(controls, functional);
+
+      break;
     case 'assets-and-tweens': {
       const { Play, manifest } = await (functional
         ? import('../../samples/assets-and-tweens-functional')

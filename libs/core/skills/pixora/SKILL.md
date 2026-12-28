@@ -132,7 +132,7 @@ Open a supporting reference when the task involves that topic.
 - **Construction and inputs.** Capture dependencies during setup and read connected inputs in `onInit`. [Game objects and inputs](references/objects.md)
 - **Scenes and drawing.** Use typed scene payloads for entry data. Keep state in `signal`, derive values with `computed`, and bind values or signals through `add(..., { inputs })`. Use `GraphicsObject.draw` for custom shapes. `onUpdate` receives the frame delta in milliseconds. [Scenes and rendering](references/scenes-and-rendering.md)
 - **Player input.** Use `inject(Input).keyboard` and gestures for scene-wide input, `injectPointer()` for object interactions, and `Button` for accessible controls. See [Lifetimes and input](references/lifetimes-and-input.md) for canvas focus, drag samples, and resets.
-- **Layout and assets.** Use `Layout` anchors and stacks for HUDs and menus. Load scene assets through the scene's `AssetRegistry` in `onPrepare` and forward the abort signal. [Layout and assets](references/layout-and-assets.md)
+- **Layout and assets.** Use `Layout` anchors and stacks for HUDs and menus and `ScrollList` for scrolling columns. Load scene assets through the scene's `AssetRegistry` in `onPrepare` and forward the abort signal. [Layout and assets](references/layout-and-assets.md)
 - **Cleanup.** Give subscriptions, listeners, and timers an owning scope. Pass it to APIs that accept it and use `scope.onDestroy` for other cleanup. [Lifetimes and input](references/lifetimes-and-input.md)
 
 ## Verify
