@@ -12,17 +12,18 @@ const guides = {
   'optional-3d': 'optional-3d',
 } as const;
 
-function embed(page: Page) {
-  const stage = page.locator('.sample-stage');
+function embed(page: Page, name: string) {
+  const stage = page.locator(`.sample-stage[data-example="${name}"]`);
+  const sample = page.locator('figure.code').filter({ has: stage });
   const iframe = stage.locator('iframe');
 
-  return { stage, iframe, frame: iframe.contentFrame() };
+  return { sample, stage, iframe, frame: iframe.contentFrame() };
 }
 
 async function openGuide(page: Page, guide: keyof typeof guides) {
   await page.goto(`./guides/${guide}/`);
 
-  const example = embed(page);
+  const example = embed(page, guides[guide]);
 
   await example.stage.scrollIntoViewIfNeeded();
 
@@ -270,9 +271,9 @@ async function expectPilotX(body: Locator, attribute: string, target: number) {
     .toBeLessThan(3);
 }
 
-async function selectForm(page: Page, form: string) {
+async function selectForm(sample: Locator, form: string) {
   if (form === 'class/') {
-    await page.getByRole('button', { name: 'Class', exact: true }).click();
+    await sample.getByRole('button', { name: 'Class', exact: true }).click();
   }
 }
 
@@ -295,10 +296,10 @@ for (const [guide, name] of Object.entries(guides) as [keyof typeof guides, stri
       }
     });
 
-    const { stage, iframe, frame } = await openGuide(page, guide);
+    const { sample, stage, iframe, frame } = await openGuide(page, guide);
 
     for (const form of forms) {
-      await selectForm(page, form);
+      await selectForm(sample, form);
 
       await stage.scrollIntoViewIfNeeded();
 
@@ -331,7 +332,7 @@ test('loads near the viewport and follows the code form from another tab', async
     .getByRole('link', { name: /Layout/ })
     .click();
 
-  const { stage, iframe, frame } = embed(page);
+  const { stage, iframe, frame } = embed(page, 'layout');
 
   await expect(page.locator('html')).toHaveAttribute('data-docs-ready');
 
@@ -356,7 +357,7 @@ test('loads near the viewport and follows the code form from another tab', async
 
   await other.goto('./guides/layout/');
 
-  await other.getByRole('button', { name: 'Class', exact: true }).click();
+  await embed(other, 'layout').sample.getByRole('button', { name: 'Class', exact: true }).click();
 
   await other.close();
 
@@ -495,7 +496,7 @@ test('shows the start of the tween after loading in a short landscape viewport',
 
   await page.goto('./guides/assets-and-tweens/');
 
-  const { stage, frame } = embed(page);
+  const { stage, frame } = embed(page, 'assets-and-tweens');
 
   await stage.evaluate((element) =>
     window.scrollBy({ top: element.getBoundingClientRect().top - innerHeight + 24, behavior: 'instant' }),

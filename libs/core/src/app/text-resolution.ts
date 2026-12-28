@@ -7,6 +7,7 @@ import { effect } from '../reactive/effect';
 import { RenderRequest } from './render-request';
 
 export const TextResolution = new InjectionToken<ReadonlySignal<number | undefined>>('Pixora text resolution');
+export const FontVersion = new InjectionToken<ReadonlySignal<number>>('Pixora font version');
 
 export function bindTextResolution(text: Text): void {
   const resolution = inject(TextResolution, { optional: true });
