@@ -3,13 +3,14 @@ import { CanvasTextMetrics, type Container, Graphics, Sprite, Text, Texture, typ
 
 import type { Scope } from '../reactive/scope';
 
+import { createTextFit } from './fit-text';
 import type { Measurement, Size } from './layout-adapter';
 import { layoutBoxes } from './layout-box';
 import type { LayoutRect } from './layout-types';
 
 const absent = { x: 0, y: 0, width: 0, height: 0, ready: false } satisfies Measurement;
 
-export const wrapLabels = new WeakSet<Text>();
+export const labelMinFontSizes = new WeakMap<Text, number | undefined>();
 
 function fontReady(fonts: FontFaceSet | undefined, style: TextStyle, text: string): boolean {
   const family = Array.isArray(style.fontFamily) ? style.fontFamily.join(',') : style.fontFamily;
@@ -23,7 +24,9 @@ export function createDisplayMeasurement(display: Container, scope: Scope, inval
   const probe = text && new Text();
   let sourceStyle = text?.style;
   let appliedStyle: TextStyle | undefined;
+  let layoutStyle: TextStyle | undefined;
   let measuredStyle: TextStyle | undefined;
+  let fitText: ReturnType<typeof createTextFit> | undefined;
   let styleKey: string | undefined;
   let initialFontVersion: number | undefined;
   let observed: readonly unknown[] = [];
@@ -49,7 +52,14 @@ export function createDisplayMeasurement(display: Container, scope: Scope, inval
         sourceStyle = text.style;
       }
 
-      values.push(text.text, sourceStyle?.styleKey, text.anchor.x, text.anchor.y, fontVersion);
+      values.push(
+        text.text,
+        sourceStyle?.styleKey,
+        text.anchor.x,
+        text.anchor.y,
+        fontVersion,
+        labelMinFontSizes.get(text),
+      );
     } else if (display instanceof Sprite) {
       const { texture, anchor } = display;
 
@@ -106,21 +116,29 @@ export function createDisplayMeasurement(display: Container, scope: Scope, inval
     }
 
     initialFontVersion ??= fontVersion;
-    const wrapWidth = wrapLabels.has(displayText) || style.wordWrap ? size.width : undefined;
+    const wrapWidth = labelMinFontSizes.has(displayText) || style.wordWrap ? size.width : undefined;
     const key = `${style.styleKey}:${wrapWidth}:${fontVersion}`;
 
     if (key !== styleKey) {
-      measuredStyle = wrapWidth === undefined && initialFontVersion === fontVersion ? style : style.clone();
+      layoutStyle = wrapWidth === undefined && initialFontVersion === fontVersion ? style : style.clone();
 
       if (wrapWidth !== undefined) {
-        measuredStyle.wordWrap = true;
-        measuredStyle.wordWrapWidth = Math.max(1, wrapWidth);
+        layoutStyle.wordWrap = true;
+        layoutStyle.wordWrapWidth = Math.max(1, wrapWidth);
       }
 
       styleKey = key;
     }
 
-    measuringText.style = measuredStyle ?? style;
+    const minimum = labelMinFontSizes.get(displayText);
+    const base = layoutStyle ?? style;
+
+    measuredStyle = minimum === undefined ? base : (fitText ??= createTextFit())(displayText.text, base, minimum, size);
+
+    if (minimum === undefined || measuringText.style !== measuredStyle) {
+      measuringText.style = measuredStyle;
+    }
+
     measuringText.text = displayText.text;
     measuringText.anchor.copyFrom(displayText.anchor);
     // Pixi measures these bounds in logical units, independently of the texture's pixel density.

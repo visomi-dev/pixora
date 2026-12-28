@@ -4,11 +4,21 @@ import { type FillInput, Rectangle, Sprite, Text, TextStyle, type TextStyleOptio
 import { bindTextResolution, FontVersion } from '../app/text-resolution';
 import { inject } from '../di/injector';
 import { injectPointer } from '../input/inject-pointer';
+import { createTextFit, validateMinFontSize } from '../layout/fit-text';
 import { input } from '../objects/input';
 import { effect } from '../reactive/effect';
 
 import { ButtonAccessibility } from './button-accessibility';
 import { Panel, type PanelArt, requestPanelRender, validatePanelArt } from './panel';
+
+const captionInset = 4;
+
+type CaptionAppearance = {
+  source: TextStyle | TextStyleOptions;
+  style: TextStyle;
+  displayStyle: TextStyle;
+  fontVersion: number;
+};
 
 /** Visual state with disabled taking precedence over pressed, then hovered, then idle. */
 export type ButtonState = 'idle' | 'hovered' | 'pressed' | 'disabled';
@@ -23,9 +33,10 @@ export class Button extends Panel {
   private readonly fontVersion = inject(FontVersion);
   private readonly hit = new Rectangle();
   private readonly caption = this.display.addChild(new Text({ anchor: 0.5 }));
+  private readonly fitCaption = createTextFit(true);
   private readonly armed = new Set<number>();
 
-  private captionAppearance?: { source: TextStyle | TextStyleOptions; style: TextStyle; fontVersion: number };
+  private captionAppearance?: CaptionAppearance;
   private iconSprite?: Sprite;
   private released = false;
 
@@ -42,6 +53,12 @@ export class Button extends Panel {
   readonly accessibleName = input<string | undefined>(undefined);
   /** Caption style. Defaults to white text at 16 logical pixels. */
   readonly textStyle = input<TextStyle | TextStyleOptions>({ fill: 0xffffff, fontSize: 16 });
+  /**
+   * Smallest font size allowed when fitting the single-line caption. The style size is the maximum.
+   * Fitting reserves 4 logical units at each edge, plus the visible icon width and its 8-unit gap.
+   * Requires Pixora `1.0.0-beta.1` or later.
+   */
+  readonly minFontSize = input<number | undefined>(undefined);
   /** Optional icon before the caption. The caller owns the texture. */
   readonly icon = input<Texture | undefined>(undefined);
   /** Longest side of the icon in logical units. Defaults to 24. */
@@ -146,21 +163,18 @@ export class Button extends Panel {
     }
   }
 
-  private applyCaptionStyle(fontVersion: number): TextStyle {
+  private getCaptionAppearance(fontVersion: number): CaptionAppearance {
     const source = this.textStyle.value;
     const current = this.captionAppearance;
 
     if (current?.source === source && current.fontVersion === fontVersion) {
-      return current.style;
+      return current;
     }
 
     const style = source instanceof TextStyle ? source : new TextStyle(source);
 
     // A fresh style key refreshes Pixi's cached measurements and rendered texture after fonts change.
-    this.caption.style = fontVersion ? style.clone() : style;
-    this.captionAppearance = { source, style, fontVersion };
-
-    return style;
+    return (this.captionAppearance = { source, style, displayStyle: fontVersion ? style.clone() : style, fontVersion });
   }
 
   private readonly updateHitArea = effect(() => {
@@ -175,39 +189,52 @@ export class Button extends Panel {
     const { caption } = this;
     const label = this.label.value;
     const texture = this.icon.value;
-    const fontVersion = texture && label ? this.fontVersion.value : 0;
+    const minimum = validateMinFontSize(this.minFontSize.value);
+    const fontVersion = label && (texture || minimum !== undefined) ? this.fontVersion.value : 0;
+    const appearance = this.getCaptionAppearance(fontVersion);
+    const icon = texture
+      ? (this.iconSprite ??= this.display.addChild(new Sprite({ anchor: 0.5, eventMode: 'none' })))
+      : undefined;
 
     this[requestPanelRender]?.();
-    caption.text = label;
-    const style = this.applyCaptionStyle(fontVersion);
+    caption.text = minimum === undefined ? label : label.replaceAll(/\r\n|[\n\r]/g, ' ');
+    caption.visible = !texture || label !== '';
 
-    if (!texture) {
-      caption.position.set(width / 2, height / 2);
-      caption.visible = true;
-
-      if (this.iconSprite) {
-        this.iconSprite.visible = false;
-        this.iconSprite.texture = Texture.EMPTY;
-      }
-
-      return;
+    if (icon && texture) {
+      icon.texture = texture;
+    } else if (this.iconSprite) {
+      this.iconSprite.visible = false;
+      this.iconSprite.texture = Texture.EMPTY;
     }
 
-    const size = this.iconSize.value;
-    const icon = (this.iconSprite ??= this.display.addChild(new Sprite({ anchor: 0.5, eventMode: 'none' })));
+    const positionContent = (refreshStyle = false) => {
+      let iconWidth = 0;
+      let gap = 0;
 
-    icon.texture = texture;
-    caption.visible = label !== '';
+      if (icon && texture) {
+        const longestSide = Math.max(texture.width, texture.height);
+        const size = this.iconSize.value;
 
-    const positionContent = () => {
-      const longestSide = Math.max(texture.width, texture.height);
+        icon.visible = Number.isFinite(size) && size > 0 && longestSide > 0;
+        icon.scale.set(icon.visible ? size / longestSide : 0);
+        iconWidth = icon.width;
+        gap = icon.visible && label ? 8 : 0;
+      }
 
-      icon.visible = Number.isFinite(size) && size > 0 && longestSide > 0;
-      icon.scale.set(icon.visible ? size / longestSide : 0);
-      const gap = icon.visible && label ? 8 : 0;
+      const style =
+        minimum === undefined || !label
+          ? appearance.displayStyle
+          : this.fitCaption(caption.text, appearance.displayStyle, minimum, {
+              width: Math.max(0, width - 2 * captionInset - iconWidth - gap),
+              height: Math.max(0, height - 2 * captionInset),
+            });
 
-      icon.position.set((width - (label ? caption.width : 0) - gap) / 2, height / 2);
-      caption.position.set((width + icon.width + gap) / 2, height / 2);
+      if (refreshStyle || caption.style !== style) {
+        caption.style = style;
+      }
+
+      icon?.position.set((width - (label ? caption.width : 0) - gap) / 2, height / 2);
+      caption.position.set((width + iconWidth + gap) / 2, height / 2);
     };
 
     const refreshPosition = () => {
@@ -217,19 +244,25 @@ export class Button extends Panel {
 
     const updateStyle = () => {
       if (fontVersion) {
-        caption.style = style.clone();
+        appearance.displayStyle = appearance.style.clone();
       }
 
-      refreshPosition();
+      // The source can emit before the caption's own listener invalidates its cached bounds.
+      positionContent(minimum !== undefined);
+      this[requestPanelRender]?.();
     };
 
     positionContent();
-    style.on('update', updateStyle);
-    texture.on('update', refreshPosition);
+
+    if (texture || minimum !== undefined) {
+      appearance.style.on('update', updateStyle);
+    }
+
+    texture?.on('update', refreshPosition);
 
     return () => {
-      style.off('update', updateStyle);
-      texture.off('update', refreshPosition);
+      appearance.style.off('update', updateStyle);
+      texture?.off('update', refreshPosition);
     };
   });
 

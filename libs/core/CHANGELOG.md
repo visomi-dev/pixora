@@ -5,6 +5,7 @@
 - Opt HUDs into phone safe areas with `layout.root(host, { bounds: 'safe-area' })` or read the logical rectangle from `Viewport.safeArea`. The default root still uses the full viewport. Code that builds its own `Viewport` object, including test doubles, must supply the new `safeArea` signal.
 - Inject `RenderRequest` in scenes, game objects, or services to request a draw after direct PixiJS changes without holding the app.
 - `Panel` and `Button` support nine-slice backgrounds. Buttons can choose art by state and place an icon next to the caption or on its own.
+- `Label` and `Button` accept `minFontSize` to shrink text to fit. Requires Pixora `1.0.0-beta.1` or later.
 
 ### Fixes
 
@@ -13,6 +14,7 @@
 ### Upgrade notes
 
 - Games that extend `Panel` or `Button`, or define objects on either base, must rename existing inputs named `art`, `hoverArt`, `pressedArt`, `disabledArt`, `icon`, or `iconSize` before upgrading.
+- Games that extend `Label` or `Button`, or define objects on either base, must rename an existing input named `minFontSize` before upgrading.
 
 ## 1.0.0-beta.0
 

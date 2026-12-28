@@ -286,7 +286,7 @@ class TestElement extends EventTarget {
   }
 }
 
-export function stubTextCanvas() {
+export function stubTextCanvas(glyphWidth?: (fontSize: number) => number) {
   vi.stubGlobal('CanvasRenderingContext2D', class TestCanvasContext {});
 
   // Let Pixi run its real word-wrap algorithm with deterministic glyph widths in Node.
@@ -295,8 +295,15 @@ export function stubTextCanvas() {
     class TestCanvas {
       getContext() {
         return {
+          font: '',
           measureText(text: string) {
-            return { width: text.length * 5, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 };
+            const size = glyphWidth ? Number(/([\d.]+)px/.exec(this.font)?.[1] ?? 10) : 10;
+
+            return {
+              width: text.length * (glyphWidth?.(size) ?? 5),
+              actualBoundingBoxAscent: size * 0.8,
+              actualBoundingBoxDescent: size * 0.2,
+            };
           },
         };
       }

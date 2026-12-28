@@ -38,6 +38,20 @@ Read the logical rectangle from `app.viewport.safeArea.value`. It equals the ful
 
 A `Panel` uses its allocated size to draw its rounded fill and stroke. A `Button` provides a caption, tap handler, and visual states driven by pointer input. A `Label` uses PixiJS text styles and wraps at its allocated width. For plain `TextObject` content, set `wordWrap: true` on its style to opt into width constraints.
 
+## Shrink text to fit
+
+Requires Pixora `1.0.0-beta.1` or later.
+
+Set `minFontSize` to a positive, finite size to fit text up to its style's font size. Text that still overflows uses the minimum. A minimum at or above the style size leaves the font size unchanged.
+
+`Label` wraps at its allocated width and fits explicitly sized axes. Intrinsic axes can grow with the text, and a `Label` outside layout uses its style size. `Button` fits a single line with a 4-unit inset on each side and reserves the visible icon's width and its 8-unit gap when present.
+
+Explicit line height, letter spacing, and leading scale with the font size. Stroke width and text padding stay fixed in logical units.
+
+```ts include=fit-text
+
+```
+
 ## Add panel and button art
 
 Requires Pixora `1.0.0-beta.1` or later.
