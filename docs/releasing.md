@@ -26,12 +26,12 @@ Run the npm CLI commands below outside the Pixora workspace root, which requires
 
 ## Prepare the next prerelease
 
-Finish the current release before bumping the version on `main`. On the next release PR branch, use `--preid=beta` to advance the beta version. This example bumps `1.0.0-beta.1` to `1.0.0-beta.2` and generates the changelog from the previous release tag. Use the previous release's tag for each later bump.
+Finish the current release before bumping the version on `main`. On the next release PR branch, use `--preid=beta` to advance the beta version. This example bumps `1.0.0-beta.2` to `1.0.0-beta.3` and generates the changelog from the previous release tag. Use the previous release's tag for each later bump.
 
 ```sh
 pnpm nx release version prerelease --preid=beta --git-commit=false --git-tag=false --git-push=false --stage-changes=false
 version=$(node -p 'require("./libs/core/package.json").version')
-pnpm nx release changelog "$version" --from='pixora@1.0.0-beta.1' --git-commit=false --git-tag=false --git-push=false --stage-changes=false
+pnpm nx release changelog "$version" --from='pixora@1.0.0-beta.2' --git-commit=false --git-tag=false --git-push=false --stage-changes=false
 ```
 
 Review the generated manifest and changelog before opening the PR. Edit the release entry for npm users, put any upgrade notes first, and use an exact `## <version>` heading so the workflow can extract the notes. When the release status or installation advice changes, review these places for matching updates.
