@@ -5,8 +5,10 @@ import {
   type App,
   type AppOptions,
   Button,
+  type Container,
   ContainerObject,
   createApp,
+  defineObject,
   defineScene,
   GraphicsObject,
   inject,
@@ -15,6 +17,7 @@ import {
   type LayoutItem,
   onInit,
   onUpdate,
+  RenderRequest,
   Scene,
   signal,
   tween,
@@ -298,6 +301,128 @@ test.each(['class', 'registered'] as const)('draws direct display changes in eac
   nextFrame(app);
   nextFrame(app);
   expect(draws.mock.calls).toEqual([[2], [3]]);
+});
+
+test.each(['class', 'function'] as const)(
+  'draws on request after a %s object changes outside the frame',
+  async (style) => {
+    let sceneRequestRender!: () => void;
+    let object!: ContainerObject & { requestRender: () => void; move: (x: number, redraw: boolean) => void };
+
+    class Marker extends ContainerObject {
+      readonly requestRender = inject(RenderRequest);
+
+      move(x: number, redraw: boolean) {
+        this.display.x = x;
+
+        if (redraw) {
+          this.requestRender();
+        }
+      }
+    }
+
+    class Screen extends Scene {
+      readonly requestRender = inject(RenderRequest);
+
+      override onInit() {
+        sceneRequestRender = this.requestRender;
+        object = this.add(Marker);
+      }
+    }
+
+    const FunctionalMarker = defineObject((host) => {
+      const requestRender = inject(RenderRequest);
+
+      return {
+        requestRender,
+        move(x: number, redraw: boolean) {
+          host.display.x = x;
+
+          if (redraw) {
+            requestRender();
+          }
+        },
+      };
+    });
+
+    const FunctionalScreen = defineScene((host) => {
+      sceneRequestRender = inject(RenderRequest);
+      onInit(() => {
+        object = host.add(FunctionalMarker);
+      });
+    });
+
+    await start({ mount: mountFixture().mount }, style === 'class' ? Screen : FunctionalScreen);
+
+    await commit();
+
+    expect(sceneRequestRender).toBe(app.requestRender);
+    expect(object.requestRender).toBe(app.requestRender);
+    pixiCalls.render.mockClear();
+
+    await Promise.resolve().then(() => object.move(12, false));
+
+    nextFrame(app);
+    expect(object.display.x).toBe(12);
+    expect(pixiCalls.render).not.toHaveBeenCalled();
+
+    const atRender = vi.fn();
+
+    pixiCalls.render.mockImplementationOnce(() => atRender(object.display.x));
+
+    await Promise.resolve().then(() => object.move(24, true));
+
+    expect(pixiCalls.render).not.toHaveBeenCalled();
+    nextFrame(app);
+    expect(pixiCalls.render).toHaveBeenCalledOnce();
+    expect(atRender).toHaveBeenCalledWith(24);
+    nextFrame(app);
+    expect(pixiCalls.render).toHaveBeenCalledOnce();
+  },
+);
+
+test('injects the app redraw function into app and scene services', async () => {
+  class DisplayService {
+    readonly requestRender = inject(RenderRequest);
+
+    dim(display: Container) {
+      display.alpha = 0.5;
+      this.requestRender();
+    }
+  }
+
+  let scene!: Scene;
+  let service!: DisplayService;
+  const Screen = defineScene((host) => {
+    scene = host;
+    service = inject(DisplayService);
+  });
+
+  const created = await createApp<Scenes>({ mount: mountFixture().mount, providers: [DisplayService] });
+
+  app = created;
+  app.scenes.register('base', Screen, { providers: [DisplayService] });
+  app.scenes.register('overlay', Scene);
+
+  await commit();
+
+  const appService = app.injector.get<DisplayService>(DisplayService);
+  const requestRender = service.requestRender;
+
+  expect(service).not.toBe(appService);
+  expect(appService.requestRender).toBe(app.requestRender);
+  expect(requestRender).toBe(app.requestRender);
+  drawsOnce(() => service.dim(scene.display));
+
+  await commit(app.scenes.goTo('overlay'));
+
+  expect(scene.scope.disposed).toBe(true);
+  expect(requestRender).not.toThrow();
+
+  app.destroy();
+  pixiCalls.render.mockClear();
+  expect(requestRender).not.toThrow();
+  expect(pixiCalls.render).not.toHaveBeenCalled();
 });
 
 test('draws during a tween delay, during interpolation and on completion', async () => {

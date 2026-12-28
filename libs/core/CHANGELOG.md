@@ -1,3 +1,9 @@
+## Unreleased
+
+### Features
+
+- Inject `RenderRequest` in scenes, game objects, or services to request a draw after direct PixiJS changes without holding the app.
+
 ## 1.0.0-beta.0
 
 The first Pixora beta reports interrupted drags and adds an ESLint preset and a coding agent skill.
