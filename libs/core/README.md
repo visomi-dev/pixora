@@ -207,9 +207,11 @@ Inject `Layout` and call `layout.root(host)` in setup or `layout.root(this)` in 
 
 Use `anchor` and `offset` for overlays, or `direction: 'row'` or `'column'` with padding, gap, and alignment. A size can be a number of logical pixels, `'intrinsic'`, or a percentage of the immediate parent's padded content area. Each option accepts a signal. Handles provide `update`, `invalidate`, `detach`, and the last applied `rect`.
 
-`Panel` is a rounded box and layout container. `Label` wraps to its allocated width. See the [layout guide](../../apps/web/docs/guides/layout.md) for a complete scene.
+`Panel` is a layout container with a rounded fill or a nine-slice background set by `art: { texture, slice, scale }`. Set `slice` in texture pixels and optionally set `scale` in logical units per texture pixel. `Label` wraps to its allocated width. See the [layout guide](../../apps/web/docs/guides/layout.md) for a complete scene.
 
 `Button` calls `onTap` for a pointer tap, Enter, Space, or screen reader activation. Its accessible name follows `label` unless you supply `accessibleName`. Tab skips disabled buttons and reaches only the topmost modal's buttons while it is open. Browser Tab order continues into the surrounding page. See the [input guide](../../apps/web/docs/guides/input-and-events.md#navigate-buttons).
+
+Use `hoverArt`, `pressedArt`, and `disabledArt` to override a button's `art` by state. Add `icon` and optionally `iconSize` to place an image before the caption. Set `label: ''` and supply `accessibleName` for an icon-only button. Your game or `AssetRegistry` owns background and icon textures.
 
 ## Events
 

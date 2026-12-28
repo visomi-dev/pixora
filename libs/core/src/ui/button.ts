@@ -1,14 +1,15 @@
 import { computed } from '@preact/signals-core';
-import { type FillInput, Rectangle, Text, type TextStyle, type TextStyleOptions } from 'pixi.js';
+import { type FillInput, Rectangle, Sprite, Text, TextStyle, type TextStyleOptions, Texture } from 'pixi.js';
 
-import { bindTextResolution } from '../app/text-resolution';
+import { RenderRequest } from '../app/render-request';
+import { bindTextResolution, FontVersion } from '../app/text-resolution';
 import { inject } from '../di/injector';
 import { injectPointer } from '../input/inject-pointer';
 import { input } from '../objects/input';
 import { effect } from '../reactive/effect';
 
-import { Panel } from './panel';
 import { ButtonAccessibility } from './button-accessibility';
+import { Panel, type PanelArt, validatePanelArt } from './panel';
 
 /** Visual state with disabled taking precedence over pressed, then hovered, then idle. */
 export type ButtonState = 'idle' | 'hovered' | 'pressed' | 'disabled';
@@ -20,17 +21,21 @@ export type ButtonState = 'idle' | 'hovered' | 'pressed' | 'disabled';
 export class Button extends Panel {
   private readonly pointer = injectPointer();
   private readonly registerAccessibility = inject(ButtonAccessibility);
+  private readonly requestContentRender = inject(RenderRequest, { optional: true });
+  private readonly fontVersion = inject(FontVersion);
   private readonly hit = new Rectangle();
   private readonly caption = this.display.addChild(new Text({ anchor: 0.5 }));
   private readonly armed = new Set<number>();
 
+  private captionAppearance?: { source: TextStyle | TextStyleOptions; style: TextStyle; fontVersion: number };
+  private iconSprite?: Sprite;
   private released = false;
 
   /** Intrinsic and standalone width in logical units. Defaults to 160. */
   override readonly width = input(160);
   /** Intrinsic and standalone height in logical units. Defaults to 44. */
   override readonly height = input(44);
-  /** Required caption displayed at the center of the button. */
+  /** Required caption. Use an empty string and supply accessibleName for an icon-only button. */
   readonly label = input.required<string>();
   /**
    * Name read by assistive technology. Supply a descriptive name for an icon such as “×”.
@@ -39,6 +44,10 @@ export class Button extends Panel {
   readonly accessibleName = input<string | undefined>(undefined);
   /** Caption style. Defaults to white text at 16 logical pixels. */
   readonly textStyle = input<TextStyle | TextStyleOptions>({ fill: 0xffffff, fontSize: 16 });
+  /** Optional icon before the caption. The caller owns the texture. */
+  readonly icon = input<Texture | undefined>(undefined);
+  /** Longest side of the icon in logical units. Defaults to 24. */
+  readonly iconSize = input(24);
   /** Runs after an enabled pointer tap, Enter or Space activation, or assistive technology click. */
   readonly onTap = input.required<() => void>();
   /** Blocks activation, skips the button in Tab order, and changes the cursor and fill. Defaults to false. */
@@ -49,6 +58,12 @@ export class Button extends Panel {
   readonly pressedFill = input<FillInput>(0x152438);
   /** Fill while disabled. Defaults to 0x4d535c. */
   readonly disabledFill = input<FillInput>(0x4d535c);
+  /** Art while hovered. Defaults to the art input. */
+  readonly hoverArt = input<PanelArt | undefined>(undefined);
+  /** Art while pressed. Defaults to the art input. */
+  readonly pressedArt = input<PanelArt | undefined>(undefined);
+  /** Art while disabled. Defaults to the art input. */
+  readonly disabledArt = input<PanelArt | undefined>(undefined);
   /** Visual state derived from scoped pointer input. */
   readonly state = computed<ButtonState>(() => {
     if (this.disabled.value) {
@@ -70,6 +85,14 @@ export class Button extends Panel {
     this.display.hitArea = this.hit;
     this.display.interactiveChildren = false;
     this.scope.onDestroy(() => this.caption.destroy());
+    this.scope.onDestroy(() => {
+      if (!this.iconSprite) {
+        return;
+      }
+
+      this.iconSprite.texture = Texture.EMPTY;
+      this.iconSprite.destroy();
+    });
     bindTextResolution(this.caption);
   }
 
@@ -106,17 +129,114 @@ export class Button extends Panel {
     }
   }
 
+  /** Uses the art for the current interaction state, falling back to the panel art. */
+  protected override get backgroundArt(): PanelArt | undefined {
+    const idle = super.backgroundArt;
+    const hovered = validatePanelArt(this.hoverArt.value, 'button hoverArt');
+    const pressed = validatePanelArt(this.pressedArt.value, 'button pressedArt');
+    const disabled = validatePanelArt(this.disabledArt.value, 'button disabledArt');
+
+    switch (this.state.value) {
+      case 'hovered':
+        return hovered ?? idle;
+      case 'pressed':
+        return pressed ?? idle;
+      case 'disabled':
+        return disabled ?? idle;
+      default:
+        return idle;
+    }
+  }
+
+  /** Redraws fallback fills while state art or an icon is configured. */
+  protected override get redrawBackground(): boolean {
+    return Boolean(this.hoverArt.value ?? this.pressedArt.value ?? this.disabledArt.value ?? this.icon.value);
+  }
+
+  private applyCaptionStyle(fontVersion: number): TextStyle {
+    const source = this.textStyle.value;
+    const current = this.captionAppearance;
+
+    if (current?.source === source && current.fontVersion === fontVersion) {
+      return current.style;
+    }
+
+    const style = source instanceof TextStyle ? source : new TextStyle(source);
+
+    // A fresh style key refreshes Pixi's cached measurements and rendered texture after fonts change.
+    this.caption.style = fontVersion ? style.clone() : style;
+    this.captionAppearance = { source, style, fontVersion };
+
+    return style;
+  }
+
   private readonly updateHitArea = effect(() => {
     const { width, height } = this.boxSize.value;
 
     this.hit.width = width;
     this.hit.height = height;
-    this.caption.position.set(width / 2, height / 2);
   });
 
-  private readonly updateCaption = effect(() => {
-    this.caption.text = this.label.value;
-    this.caption.style = this.textStyle.value;
+  private readonly updateContent = effect(() => {
+    const { width, height } = this.boxSize.value;
+    const { caption } = this;
+    const label = this.label.value;
+    const texture = this.icon.value;
+    const fontVersion = texture && label ? this.fontVersion.value : 0;
+
+    caption.text = label;
+    const style = this.applyCaptionStyle(fontVersion);
+
+    if (!texture) {
+      caption.position.set(width / 2, height / 2);
+      caption.visible = true;
+
+      if (this.iconSprite) {
+        this.iconSprite.visible = false;
+        this.iconSprite.texture = Texture.EMPTY;
+      }
+
+      if (this.iconSprite || this.art.value || this.redrawBackground) {
+        this.requestContentRender?.();
+      }
+
+      return;
+    }
+
+    const size = this.iconSize.value;
+    const icon = (this.iconSprite ??= this.display.addChild(new Sprite({ anchor: 0.5, eventMode: 'none' })));
+
+    icon.texture = texture;
+    caption.visible = label !== '';
+
+    const positionContent = () => {
+      const longestSide = Math.max(texture.width, texture.height);
+
+      icon.visible = Number.isFinite(size) && size > 0 && longestSide > 0;
+      icon.scale.set(icon.visible ? size / longestSide : 0);
+      const gap = icon.visible && label ? 8 : 0;
+
+      icon.position.set((width - (label ? caption.width : 0) - gap) / 2, height / 2);
+      caption.position.set((width + icon.width + gap) / 2, height / 2);
+      this.requestContentRender?.();
+    };
+
+    const updateStyle = () => {
+      if (fontVersion) {
+        caption.style = style.clone();
+      }
+
+      positionContent();
+    };
+
+    positionContent();
+    style.on('update', updateStyle);
+    texture.on('update', positionContent);
+
+    return () => {
+      style.off('update', updateStyle);
+      texture.off('update', positionContent);
+    };
   });
 
   private readonly updateDisabled = effect(() => {

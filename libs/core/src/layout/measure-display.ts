@@ -1,3 +1,4 @@
+import { type ReadonlySignal, signal } from '@preact/signals-core';
 import { CanvasTextMetrics, type Container, Graphics, Sprite, Text, Texture, type TextStyle } from 'pixi.js';
 
 import type { Scope } from '../reactive/scope';
@@ -142,12 +143,16 @@ export function createDisplayMeasurement(display: Container, scope: Scope, inval
   };
 }
 
-export function watchFonts(fonts: FontFaceSet | undefined, scope: Scope, requestRender: () => void) {
-  let version = 0;
+export function watchFonts(
+  fonts: FontFaceSet | undefined,
+  scope: Scope,
+  requestRender: () => void,
+): ReadonlySignal<number> {
+  const version = signal(0);
 
   function changed(): void {
     CanvasTextMetrics.clearMetrics();
-    version++;
+    version.value = version.peek() + 1;
     requestRender();
   }
 
@@ -156,5 +161,5 @@ export function watchFonts(fonts: FontFaceSet | undefined, scope: Scope, request
     scope.onDestroy(() => fonts?.removeEventListener(event, changed));
   }
 
-  return () => version;
+  return version;
 }
