@@ -16,6 +16,20 @@ Call `layout.root(host)` in a function definition or `layout.root(this)` in a cl
 
 The panel's `50%` width comes from the root's content width. Its label and button take the panel's full content width after padding. The panel grows vertically with its children. Change `margin.value` to move the panel, or change `score.value` to update the label.
 
+## Keep HUDs inside the safe area
+
+Requires Pixora `1.0.0-beta.1` or later.
+
+Use `bounds: 'viewport'` (the default) for backgrounds and `bounds: 'safe-area'` for HUDs. The safe area avoids cutouts and other edges reserved by the browser. Its bounds are in the root host's local space. In fit mode, letterbox bars can absorb some or all of an inset.
+
+Add this tag to the page head so the canvas can extend into the inset areas.
+
+```html
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+```
+
+Read the logical rectangle from `app.viewport.safeArea.value`. It equals the full logical viewport when the browser supplies no insets. Pixora remeasures when the inset probe, mount, or window changes size, or when the screen orientation changes. Measurements publish at the start of the frame. If scrolling moves the mount, Pixora picks up its new position on the next remeasurement.
+
 ## Choose how siblings are placed
 
 - Use the default anchor layout for HUD corners or centered overlays. Set each child's `anchor.x` and `anchor.y` to `start`, `center`, or `end`. An `offset` adds logical pixels after alignment.
