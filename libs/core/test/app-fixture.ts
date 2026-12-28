@@ -92,34 +92,53 @@ vi.mock('pixi.js', async (importOriginal) => {
   return { ...pixi, Application: TestApplication };
 });
 
-export let resize: (width: number, height: number) => void;
+type NotifyResize = (width: number, height: number) => void;
 
+export let resize: NotifyResize;
+export const resizeObservations = new WeakMap<object, { box: ResizeObserverBoxOptions; notify: NotifyResize }>();
 export const disconnect: Mock<() => void> = vi.fn();
 
 class TestResizeObserver {
-  constructor(callback: ResizeObserverCallback) {
-    resize = (width, height) => {
-      callback([{ contentRect: { width, height } } as ResizeObserverEntry], this);
+  private readonly targets = new Set<Element>();
+
+  constructor(private readonly callback: ResizeObserverCallback) {}
+
+  observe(target: Element, { box = 'content-box' }: ResizeObserverOptions = {}) {
+    const notify: NotifyResize = (width, height) => {
+      this.callback([{ target, contentRect: { width, height } } as ResizeObserverEntry], this);
     };
+
+    this.targets.add(target);
+    resizeObservations.set(target, { box, notify });
+
+    if (box === 'content-box') {
+      resize = notify;
+    }
   }
 
-  observe() {
-    // Resize delivery is driven by the test.
-  }
-
-  unobserve() {
-    // Pixora observes a single mount and disconnects it on teardown.
+  unobserve(target: Element) {
+    this.targets.delete(target);
+    resizeObservations.delete(target);
   }
 
   disconnect() {
+    for (const target of this.targets) {
+      this.unobserve(target);
+    }
     disconnect();
   }
 }
 
 export function mountFixture(width = 640, height = 480, devicePixelRatio = 1) {
+  const probes = new Set<object>();
+  const zeroInsets = { paddingLeft: '0px', paddingRight: '0px', paddingTop: '0px', paddingBottom: '0px' };
+  const insets = { ...zeroInsets };
+  const canvasRect = { left: 0, top: 0, width, height };
   const view = Object.assign(new EventTarget(), {
     devicePixelRatio,
-    getComputedStyle: () => ({ paddingLeft: '0', paddingRight: '0' }),
+    innerWidth: width,
+    innerHeight: height,
+    getComputedStyle: (element: object) => (probes.has(element) ? insets : zeroInsets),
   });
   const documentTarget = Object.assign(new EventTarget(), {
     hidden: false,
@@ -129,6 +148,16 @@ export function mountFixture(width = 640, height = 480, devicePixelRatio = 1) {
   const canvases: (EventTarget & { remove: Mock<() => boolean> })[] = [];
   const mounted = new Set<object>();
   const document = Object.assign(documentTarget, {
+    documentElement: {
+      appendChild(element: TestElement) {
+        probes.add(element);
+        element.remove.mockImplementation(() => {
+          probes.delete(element);
+        });
+
+        return element;
+      },
+    },
     createElement(tag: string) {
       if (tag !== 'canvas') {
         return new TestElement();
@@ -140,7 +169,7 @@ export function mountFixture(width = 640, height = 480, devicePixelRatio = 1) {
         tabIndex: -1,
         ownerDocument: documentTarget,
         after: vi.fn<(element: TestElement) => void>(),
-        getBoundingClientRect: () => ({ left: 0, top: 0, width, height }),
+        getBoundingClientRect: () => canvasRect,
         remove: vi.fn(() => mounted.delete(canvas)),
       });
 
@@ -156,7 +185,17 @@ export function mountFixture(width = 640, height = 480, devicePixelRatio = 1) {
     ownerDocument: document,
   };
 
-  return { mount: mount as unknown as HTMLElement, appendChild: mount.appendChild, view, document, mounted, canvases };
+  return {
+    mount: mount as unknown as HTMLElement,
+    appendChild: mount.appendChild,
+    view,
+    document,
+    mounted,
+    canvases,
+    canvasRect,
+    insets,
+    probes,
+  };
 }
 
 function frame(ticker: Ticker, dt = 16): void {

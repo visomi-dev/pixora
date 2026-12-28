@@ -327,7 +327,7 @@ export function createLayoutRuntime({
         const resolved = readOptions(options);
         const bounds = resolved.bounds ?? 'viewport';
 
-        if (bounds !== 'viewport') {
+        if (bounds !== 'viewport' && bounds !== 'safe-area') {
           length(bounds.x, 'root x', true);
           length(bounds.y, 'root y', true);
           length(bounds.width, 'root width');
@@ -338,7 +338,7 @@ export function createLayoutRuntime({
           ...resolved,
           padding: resolved.padding ?? layoutBoxes.get(host.display)?.padding(),
         });
-        state.bounds = bounds;
+        state.bounds = bounds === 'safe-area' ? viewport.safeArea.value : bounds;
         state.snap = resolved.snap ?? false;
       });
 

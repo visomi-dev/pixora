@@ -49,7 +49,7 @@ export type AppOptions = {
 export type App<Scenes extends object = Record<string, unknown>> = {
   /** Registers scenes and schedules scene transitions. */
   readonly scenes: SceneManager<Scenes>;
-  /** The logical viewport and its fit scale. */
+  /** The logical viewport, safe area, and fit scale. */
   readonly viewport: Viewport;
   /** Resolves the app's services outside a scene. */
   readonly injector: Injector;
@@ -160,6 +160,10 @@ function mountApp<Scenes extends object>(
 
   const root = pixi.stage.addChild(new Container());
   const { viewport, textResolution, apply, fitBounds } = createViewport(mount, pixi, root, scope, design);
+
+  mount.appendChild(pixi.canvas);
+  apply();
+
   const draw = createRenderRequest();
   const requestRender = draw.request;
   let inFrame = false;
@@ -351,7 +355,6 @@ function mountApp<Scenes extends object>(
     ticker.remove(frame);
   });
   ticker.add(frame);
-  mount.appendChild(pixi.canvas);
   pixi.start();
 
   return {

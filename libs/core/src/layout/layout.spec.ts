@@ -20,6 +20,7 @@ import {
   Label,
   Layout,
   type LayoutItem,
+  type LayoutRoot,
   Panel,
   Scene,
   signal,
@@ -458,6 +459,96 @@ test('renders button inputs and publishes pointer states while respecting disabl
   disabled.value = false;
   pointer('pointerup');
   expect(onTap).toHaveBeenCalledTimes(1);
+});
+
+test('relayouts safe-area roots when same-size rotation swaps the insets', async () => {
+  const { mount, view, insets } = mountFixture(800, 400);
+  const orientation = new EventTarget();
+
+  Object.assign(view, { screen: { orientation } });
+  insets.paddingLeft = '40px';
+
+  let hud!: LayoutRoot;
+  let background!: LayoutRoot;
+  let marker!: ContainerObject;
+
+  const game = await open(mount, (scene, layout) => {
+    background = layout.root(scene);
+    const host = scene.add(ContainerObject, { inputs: { x: 10, scale: 2 } });
+
+    hud = layout.root(host, { bounds: 'safe-area' });
+    marker = host.add(ContainerObject);
+    hud.add(marker, { width: 20, height: 20 });
+  });
+
+  const size = game.viewport.size.value;
+  const full = background.rect;
+
+  expect(hud.rect).toEqual({ x: 40, y: 0, width: 760, height: 400 });
+  expect(marker.display.toGlobal(new Point()).x).toBe(90);
+
+  insets.paddingLeft = '0px';
+  insets.paddingRight = '40px';
+  orientation.dispatchEvent(new Event('change'));
+  expect(game.viewport.safeArea.value.x).toBe(40);
+  nextFrame(game);
+  expect(game.viewport.size.value).toBe(size);
+  expect(game.viewport.safeArea.value).toEqual({ x: 0, y: 0, width: 760, height: 400 });
+  expect(hud.rect).toEqual(game.viewport.safeArea.value);
+  expect(marker.display.toGlobal(new Point()).x).toBe(10);
+  expect(background.rect).toBe(full);
+  expect(pixiCalls.resize).toHaveBeenCalledOnce();
+  expect(pixiCalls.render).toHaveBeenCalledTimes(2);
+
+  const safeArea = game.viewport.safeArea.value;
+  const rect = hud.rect;
+
+  view.dispatchEvent(new Event('resize'));
+  nextFrame(game);
+  expect(game.viewport.safeArea.value).toBe(safeArea);
+  expect(hud.rect).toBe(rect);
+  expect(pixiCalls.render).toHaveBeenCalledTimes(2);
+});
+
+test('switches between viewport and safe-area bounds with update and a signal', async () => {
+  const { mount, view, insets } = mountFixture(400, 800);
+  const bounds = signal<'viewport' | 'safe-area'>('safe-area');
+
+  insets.paddingTop = '50px';
+
+  let root!: LayoutRoot;
+
+  const game = await open(mount, (scene, layout) => {
+    root = layout.root(scene);
+  });
+
+  const full = root.rect;
+
+  expect(full).toEqual({ x: 0, y: 0, width: 400, height: 800 });
+  root.update({ bounds: 'safe-area' });
+  nextFrame(game);
+  expect(root.rect).toEqual({ x: 0, y: 50, width: 400, height: 750 });
+
+  root.update({ bounds });
+  nextFrame(game);
+  expect(root.rect).toEqual(game.viewport.safeArea.value);
+  bounds.value = 'viewport';
+  nextFrame(game);
+  expect(root.rect).toEqual(full);
+
+  const viewportRect = root.rect;
+  const draws = pixiCalls.render.mock.calls.length;
+
+  insets.paddingTop = '30px';
+  view.dispatchEvent(new Event('orientationchange'));
+  nextFrame(game);
+  expect(game.viewport.safeArea.value.y).toBe(30);
+  expect(root.rect).toBe(viewportRect);
+  expect(pixiCalls.render).toHaveBeenCalledTimes(draws);
+
+  bounds.value = 'safe-area';
+  nextFrame(game);
+  expect(root.rect).toEqual({ x: 0, y: 30, width: 400, height: 770 });
 });
 
 test('retains viewport bounds while empty and places a late child in the latest viewport', async () => {
