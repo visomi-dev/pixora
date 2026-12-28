@@ -2,6 +2,7 @@ import { batch, computed, type ReadonlySignal, signal } from '@preact/signals-co
 import { type Application, Bounds, type Container, Graphics, Matrix } from 'pixi.js';
 
 import { InjectionToken } from '../di/injector';
+import type { LayoutRect } from '../layout/layout-types';
 import type { Scope } from '../reactive/scope';
 
 /** Logical width and height in game units. */
@@ -31,6 +32,13 @@ export type ViewportOptions =
 export type Viewport = {
   /** The design size in fit mode, or the mount content size in CSS pixels in resize mode. */
   readonly size: ReadonlySignal<ViewportSize>;
+  /**
+   * The rectangle in logical viewport coordinates that avoids the browser's safe-area insets.
+   * Equals the full viewport without insets. Mount and window resizes, orientation changes,
+   * and changes to the inset probe's size refresh the measurement.
+   * Scrolling alone does not refresh the canvas position.
+   */
+  readonly safeArea: ReadonlySignal<LayoutRect>;
   /** CSS pixels per logical unit. A collapsed fit viewport has a scale of zero. */
   readonly scale: ReadonlySignal<number>;
   /** Orientation of the mount, with square mounts treated as landscape. */
@@ -93,6 +101,75 @@ export function rendererSize({ width, height }: ViewportSize, resolution: number
   };
 }
 
+function intersectAxis(
+  canvasStart: number,
+  canvasExtent: number,
+  contentFraction: number,
+  logicalExtent: number,
+  [safeStart, safeEnd]: [number, number],
+): [start: number, extent: number] {
+  // Center the fitted content within the canvas client rectangle before clipping to the safe edges.
+  const contentExtent = canvasExtent * contentFraction;
+  const contentStart = canvasStart + (canvasExtent - contentExtent) / 2;
+  const pixelsPerUnit = contentExtent / logicalExtent;
+  const toLogical = (point: number) => {
+    const offset = Math.max(0, point - contentStart);
+
+    return offset >= contentExtent ? logicalExtent : offset / pixelsPerUnit;
+  };
+  const start = toLogical(safeStart);
+
+  return [start, Math.max(0, toLogical(safeEnd) - start)];
+}
+
+function readSafeArea(
+  canvas: HTMLCanvasElement,
+  probe: HTMLElement,
+  mountSize: ViewportSize,
+  logicalSize: ViewportSize,
+  scale: number,
+): LayoutRect {
+  const fullArea = { x: 0, y: 0, ...logicalSize };
+  const view = canvas.ownerDocument.defaultView;
+
+  if (!view) {
+    return fullArea;
+  }
+
+  const style = view.getComputedStyle(probe);
+  const left = Number.parseFloat(style.paddingLeft) || 0;
+  const right = Number.parseFloat(style.paddingRight) || 0;
+  const top = Number.parseFloat(style.paddingTop) || 0;
+  const bottom = Number.parseFloat(style.paddingBottom) || 0;
+
+  if (!(left || right || top || bottom)) {
+    return fullArea;
+  }
+
+  const rect = canvas.getBoundingClientRect();
+
+  if (canvas.hidden || scale === 0 || rect.width <= 0 || rect.height <= 0) {
+    return { x: 0, y: 0, width: 0, height: 0 };
+  }
+
+  const [x, width] = intersectAxis(
+    rect.left,
+    rect.width,
+    (logicalSize.width * scale) / mountSize.width,
+    logicalSize.width,
+    [left, view.innerWidth - right],
+  );
+  const [y, height] = intersectAxis(
+    rect.top,
+    rect.height,
+    (logicalSize.height * scale) / mountSize.height,
+    logicalSize.height,
+    [top, view.innerHeight - bottom],
+  );
+
+  return { x, y, width, height };
+}
+
 export function createViewport(
   mount: HTMLElement,
   pixi: Application,
@@ -102,52 +179,96 @@ export function createViewport(
 ) {
   let desired = readMount(mount);
   const size = signal<ViewportSize>(design ?? Object.freeze(desired));
+  const safeArea = signal<LayoutRect>(Object.freeze({ x: 0, y: 0, ...size.peek() }));
   const scale = signal(1);
   const textResolution = design ? signal<number>() : undefined;
   const orientation = signal<'landscape' | 'portrait'>('landscape');
   const viewport: Viewport = {
     size: computed(() => size.value),
+    safeArea: computed(() => safeArea.value),
     scale: computed(() => scale.value),
     orientation: computed(() => orientation.value),
   };
   const mask = design ? pixi.stage.addChild(new Graphics()) : undefined;
   let applied: ViewportSize | undefined;
   let resolution: number | undefined;
+  let safeAreaDirty = true;
 
   if (mask) {
     root.mask = mask;
   }
 
-  const observer = new ResizeObserver(([entry]) => {
-    if (!entry) {
-      return;
+  const document = mount.ownerDocument;
+  const view = document.defaultView;
+  const probe = document.createElement('div');
+
+  probe.style.cssText = `
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    box-sizing: content-box;
+    visibility: hidden;
+    pointer-events: none;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+      env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  `;
+  scope.onDestroy(() => probe.remove());
+  document.documentElement.appendChild(probe);
+
+  const invalidateSafeArea = () => {
+    safeAreaDirty = true;
+  };
+  const screenOrientation = view?.screen?.orientation;
+  const orientationTarget = screenOrientation ?? view;
+  const orientationEvent = screenOrientation ? 'change' : 'orientationchange';
+
+  view?.addEventListener('resize', invalidateSafeArea);
+  orientationTarget?.addEventListener(orientationEvent, invalidateSafeArea);
+  scope.onDestroy(() => {
+    view?.removeEventListener('resize', invalidateSafeArea);
+    orientationTarget?.removeEventListener(orientationEvent, invalidateSafeArea);
+  });
+
+  const observer = new ResizeObserver((entries) => {
+    const mountEntry = entries.find(({ target }) => target === mount);
+
+    if (mountEntry) {
+      const { width, height } = mountEntry.contentRect;
+
+      desired = { width, height };
     }
 
-    const { width, height } = entry.contentRect;
-
-    desired = { width, height };
+    invalidateSafeArea();
   });
 
   scope.onDestroy(() => observer.disconnect());
   observer.observe(mount);
+  // The insets change the probe's padding even when its content size stays at zero.
+  observer.observe(probe, { box: 'border-box' });
 
   function apply(): boolean {
     const nextResolution = readResolution(mount);
     const { width, height } = desired;
     const sizeChanged = applied?.width !== width || applied.height !== height;
+    const rendererChanged = sizeChanged || resolution !== nextResolution;
 
-    if (!sizeChanged && resolution === nextResolution) {
+    if (!rendererChanged && !safeAreaDirty) {
       return false;
     }
 
-    const backing = rendererSize(desired, nextResolution);
     const { canvas } = pixi;
 
-    pixi.renderer.resize(backing.width, backing.height, backing.resolution);
-    applied = desired;
-    resolution = nextResolution;
-    canvas.hidden = width === 0 || height === 0;
-    canvas.style.display = canvas.hidden ? 'none' : 'block';
+    if (rendererChanged) {
+      const backing = rendererSize(desired, nextResolution);
+
+      pixi.renderer.resize(backing.width, backing.height, backing.resolution);
+      applied = desired;
+      resolution = nextResolution;
+      canvas.hidden = width === 0 || height === 0;
+      canvas.style.display = canvas.hidden ? 'none' : 'block';
+    }
 
     const factor = design ? Math.min(width / design.width, height / design.height) : 1;
 
@@ -162,8 +283,13 @@ export function createViewport(
       mask.clear().rect(x, y, contentWidth, contentHeight).fill(0xffffff);
     }
 
+    const nextSafeArea = readSafeArea(canvas, probe, desired, design ?? desired, factor);
+    const previousSafeArea = safeArea.peek();
+
+    safeAreaDirty = false;
+
     batch(() => {
-      if (textResolution && factor > 0) {
+      if (rendererChanged && textResolution && factor > 0) {
         // Keep downscaled glyphs at least 1x and cap the cost of magnifying them.
         // Include the native DPR in the range so a unit fit scale uses native density.
         const min = Math.min(1, nextResolution);
@@ -178,12 +304,19 @@ export function createViewport(
       if (!design && sizeChanged) {
         size.value = Object.freeze(desired);
       }
+
+      if (
+        nextSafeArea.x !== previousSafeArea.x ||
+        nextSafeArea.y !== previousSafeArea.y ||
+        nextSafeArea.width !== previousSafeArea.width ||
+        nextSafeArea.height !== previousSafeArea.height
+      ) {
+        safeArea.value = Object.freeze(nextSafeArea);
+      }
     });
 
-    return true;
+    return rendererChanged;
   }
-
-  apply();
 
   const bounds = new Bounds();
   const matrix = new Matrix();

@@ -113,7 +113,7 @@ await app.scenes.pop();
 // Call app.destroy() when the game is unmounted.
 ```
 
-Fit mode centers a fixed logical size and clips the scene to its bounds. The default resize mode tracks the mount's content area. Read `app.viewport.size.value`, `scale.value`, and `orientation.value` for viewport state. The app tries WebGPU, then WebGL with WebGL2 preferred. Set `renderer.preference` to select a backend.
+Fit mode centers a fixed logical size and clips the scene to its bounds. The default resize mode tracks the mount's content area. Read `app.viewport.size.value`, `scale.value`, and `orientation.value` for viewport state. Read `app.viewport.safeArea.value` for the logical rectangle inside the browser's safe-area insets. The app tries WebGPU, then WebGL with WebGL2 preferred. Set `renderer.preference` to select a backend.
 
 The ticker runs continuously. The default `render: 'on-demand'` draws the first frame and redraws when Pixora applies visual changes or runs active `onUpdate` hooks or tweens. Prefer signal-bound inputs for display changes. After direct PixiJS mutations from timers, promises, or DOM or PixiJS event handlers, call `app.requestRender()` to schedule one draw on the next frame. Use `render: 'always'` to draw every visible tick, such as when shared-ticker sprites, 3D model clips, video, or canvas textures update independently.
 
@@ -204,6 +204,8 @@ Children added in `onInit` finish initializing and start their effects before th
 ## Layout and UI
 
 Inject `Layout` and call `layout.root(host)` in setup or `layout.root(this)` in a scene or container class. The root uses the logical viewport by default and accepts explicit `bounds`. Register existing direct children through `root.add(object, options)` and nest their children through the returned handles.
+
+Use `bounds: 'viewport'` for backgrounds and `bounds: 'safe-area'` for HUDs. Set `viewport-fit=cover` in the viewport meta tag to let the page extend into the device insets. [Layout and UI](https://pixora.visomi.dev/docs/guides/layout/#keep-huds-inside-the-safe-area)
 
 Use `anchor` and `offset` for overlays, or `direction: 'row'` or `'column'` with padding, gap, and alignment. A size can be a number of logical pixels, `'intrinsic'`, or a percentage of the immediate parent's padded content area. Each option accepts a signal. Handles provide `update`, `invalidate`, `detach`, and the last applied `rect`.
 

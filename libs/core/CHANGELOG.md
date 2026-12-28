@@ -1,3 +1,9 @@
+## Unreleased
+
+### Features
+
+- Opt HUDs into phone safe areas with `layout.root(host, { bounds: 'safe-area' })` or read the logical rectangle from `Viewport.safeArea`. The default root still uses the full viewport. Code that builds its own `Viewport` object, including test doubles, must supply the new `safeArea` signal.
+
 ## 1.0.0-beta.0
 
 The first Pixora beta reports interrupted drags and adds an ESLint preset and a coding agent skill.

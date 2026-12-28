@@ -48,8 +48,11 @@ type ContainerOptions = {
 /** Options for laying out a host's children. Each field accepts a value or a read-only signal. */
 export type LayoutRootOptions = Reactive<
   ContainerOptions & {
-    /** Defaults to the logical viewport, expressed in the host's local space. */
-    bounds?: 'viewport' | LayoutRect;
+    /**
+     * Defaults to the full logical viewport. Use 'safe-area' to avoid browser safe-area insets.
+     * All bounds are expressed in the host's local space.
+     */
+    bounds?: 'viewport' | 'safe-area' | LayoutRect;
     /** Align slot edges to renderer pixels for axis-aligned roots. Defaults to false. */
     snap?: boolean;
   }

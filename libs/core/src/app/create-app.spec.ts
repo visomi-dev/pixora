@@ -1,7 +1,16 @@
 import { Text } from 'pixi.js';
 import { expect, test, vi } from 'vitest';
 
-import { disconnect, mountFixture, nextFrame, pixiCalls, resize, rootOf, stubTextCanvas } from '../../test/app-fixture';
+import {
+  disconnect,
+  mountFixture,
+  nextFrame,
+  pixiCalls,
+  resize,
+  resizeObservations,
+  rootOf,
+  stubTextCanvas,
+} from '../../test/app-fixture';
 import {
   AppTicker,
   Button,
@@ -36,6 +45,7 @@ test('prefers WebGPU, retries with WebGL2 preferred, and owns the canvas and tic
   expect(canvases[0].remove).toHaveBeenCalledOnce();
   expect([...mounted]).toEqual([app.pixi.canvas]);
   expect(app.injector.get(Viewport)).toBe(app.viewport);
+  expect(app.viewport.safeArea.value).toEqual({ x: 0, y: 0, width: 640, height: 480 });
   expect(app.injector.get(AppTicker)).toBe(app.pixi.ticker);
   expect(app.injector.get(SceneManager)).toBe(app.scenes);
   nextFrame(app);
@@ -69,7 +79,7 @@ test('reports a pinned renderer failure and removes its canvas', async () => {
 });
 
 test('cleans up after a failure mounting the initialized canvas', async () => {
-  const { mount, appendChild, mounted } = mountFixture();
+  const { mount, appendChild, mounted, probes } = mountFixture();
 
   appendChild.mockImplementationOnce((canvas) => {
     mounted.add(canvas);
@@ -80,9 +90,103 @@ test('cleans up after a failure mounting the initialized canvas', async () => {
   await expect(createApp({ mount })).rejects.toThrow(/mount failed/);
 
   expect(mounted.size).toBe(0);
+  expect(probes.size).toBe(0);
   expect(disconnect).toHaveBeenCalledOnce();
   expect(pixiCalls.destroy).toHaveBeenCalledOnce();
   expect(requestAnimationFrame).not.toHaveBeenCalled();
+});
+
+test('measures resize-mode insets in logical units and publishes mount changes on the next frame', async () => {
+  const { mount, canvasRect, insets } = mountFixture(375, 812, 2);
+
+  Object.assign(insets, { paddingLeft: '40px', paddingRight: '20px', paddingTop: '59px', paddingBottom: '30px' });
+
+  const app = await createApp({ mount });
+  const initial = app.viewport.safeArea.value;
+
+  expect(initial).toEqual({ x: 40, y: 59, width: 315, height: 723 });
+  Object.assign(canvasRect, { width: 300, height: 400 });
+  resize(300, 400);
+  expect(app.viewport.safeArea.value).toBe(initial);
+
+  nextFrame(app);
+  expect(app.viewport.size.value).toEqual({ width: 300, height: 400 });
+  expect(app.viewport.safeArea.value).toEqual({ x: 40, y: 59, width: 260, height: 341 });
+  app.destroy();
+});
+
+test('publishes late insets from a probe resize without changing the logical or renderer size', async () => {
+  const { mount, insets, probes } = mountFixture(375, 812);
+  const app = await createApp({ mount });
+  const size = app.viewport.size.value;
+  const initial = app.viewport.safeArea.value;
+  const [probe] = probes;
+
+  expect(initial).toEqual({ x: 0, y: 0, width: 375, height: 812 });
+  expect(resizeObservations.get(probe)?.box).toBe('border-box');
+
+  Object.assign(insets, { paddingTop: '59px', paddingBottom: '34px' });
+  nextFrame(app);
+  expect(app.viewport.safeArea.value).toBe(initial);
+
+  resizeObservations.get(probe)?.notify(0, 0);
+  expect(app.viewport.safeArea.value).toBe(initial);
+  nextFrame(app);
+  expect(app.viewport.safeArea.value).toEqual({ x: 0, y: 59, width: 375, height: 719 });
+  expect(app.viewport.size.value).toBe(size);
+  expect(pixiCalls.resize).toHaveBeenCalledOnce();
+
+  app.destroy();
+  expect(resizeObservations.has(probe)).toBe(false);
+});
+
+test('accounts for letterbox bars that partly or fully absorb fit-mode insets', async () => {
+  const { mount, insets } = mountFixture(800, 300, 3);
+
+  Object.assign(insets, { paddingLeft: '240px', paddingRight: '180px', paddingTop: '30px' });
+
+  const app = await createApp({ mount, viewport: { mode: 'fit', width: 200, height: 150 } });
+
+  expect(app.viewport.safeArea.value).toEqual({ x: 20, y: 15, width: 180, height: 135 });
+  app.destroy();
+});
+
+test('uses only the overlap between the canvas and window safe area, clamping disjoint rectangles', async () => {
+  const { mount, view, canvasRect, insets } = mountFixture(300, 180);
+
+  Object.assign(view, { innerWidth: 450, innerHeight: 320 });
+  Object.assign(canvasRect, { left: 75, top: 60 });
+  Object.assign(insets, { paddingLeft: '40px', paddingRight: '40px', paddingTop: '42px', paddingBottom: '20px' });
+
+  const app = await createApp({ mount });
+
+  expect(app.viewport.safeArea.value).toEqual({ x: 0, y: 0, width: 300, height: 180 });
+  Object.assign(insets, { paddingLeft: '380px', paddingTop: '250px' });
+  view.dispatchEvent(new Event('resize'));
+  nextFrame(app);
+  expect(app.viewport.safeArea.value).toEqual({ x: 300, y: 180, width: 0, height: 0 });
+  app.destroy();
+});
+
+test('removes the safe-area probe and window and screen orientation listeners on destruction', async () => {
+  const { mount, view, probes } = mountFixture();
+  const orientation = new EventTarget();
+
+  Object.assign(view, { screen: { orientation } });
+
+  const windowOn = vi.spyOn(view, 'addEventListener');
+  const windowOff = vi.spyOn(view, 'removeEventListener');
+  const orientationOn = vi.spyOn(orientation, 'addEventListener');
+  const orientationOff = vi.spyOn(orientation, 'removeEventListener');
+  const app = await createApp({ mount });
+
+  expect(probes.size).toBe(1);
+  expect(windowOn.mock.calls).toEqual([['resize', expect.any(Function)]]);
+  expect(orientationOn.mock.calls).toEqual([['change', expect.any(Function)]]);
+  app.destroy();
+  expect(probes.size).toBe(0);
+  expect(windowOff.mock.calls).toEqual(windowOn.mock.calls);
+  expect(orientationOff.mock.calls).toEqual(orientationOn.mock.calls);
 });
 
 test('fits and centers the scene root on the next frame, keeping object transforms and scene identity', async () => {
@@ -112,6 +216,7 @@ test('fits and centers the scene root on the next frame, keeping object transfor
   expect(root.mask).toBeTruthy();
   expect(marker.x).toBe(24);
   expect(app.viewport.size.value).toEqual({ width: 320, height: 200 });
+  expect(app.viewport.safeArea.value).toEqual({ x: 0, y: 0, width: 320, height: 200 });
   expect(app.viewport.scale.value).toBe(1.5);
   expect(app.viewport.orientation.value).toBe('landscape');
 

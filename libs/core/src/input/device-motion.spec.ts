@@ -10,8 +10,8 @@ test.each([true, false])('motion is safe without sensors (window present: %s)', 
     Object.assign(mount.ownerDocument, { defaultView: null });
   }
 
-  const add = vi.spyOn(view, 'addEventListener');
   const app = await createApp({ mount });
+  const add = vi.spyOn(view, 'addEventListener');
   const { motion } = app.injector.get<Input>(Input);
 
   expect(motion.isSupported).toBe(false);
@@ -33,9 +33,9 @@ test('asks explicitly, snapshots readings into the input phase, and ignores stal
 
   Object.assign(view, { DeviceMotionEvent: { requestPermission: request }, DeviceOrientationEvent: {} });
 
+  const app = await createApp({ mount });
   const add = vi.spyOn(view, 'addEventListener');
   const remove = vi.spyOn(view, 'removeEventListener');
-  const app = await createApp({ mount });
   const { motion } = app.injector.get<Input>(Input);
 
   expect(motion.isSupported).toBe(true);
@@ -88,7 +88,7 @@ test('asks explicitly, snapshots readings into the input phase, and ignores stal
   expect(motion.orientation.value?.alpha).toBe(2);
   app.destroy();
   expect(motion.isActive.value).toBe(false);
-  expect(remove).toHaveBeenCalledTimes(4);
+  expect(remove.mock.calls.filter(([name]) => name === 'devicemotion' || name === 'deviceorientation')).toHaveLength(4);
   expect(motion.start()).toBe(false);
 });
 
@@ -105,8 +105,8 @@ test('handles rejection and ignores permission resolved after disposal', async (
 
   Object.assign(view, { DeviceMotionEvent: { requestPermission } });
 
-  const add = vi.spyOn(view, 'addEventListener');
   const app = await createApp({ mount });
+  const add = vi.spyOn(view, 'addEventListener');
   const { motion } = app.injector.get<Input>(Input);
 
   await expect(motion.requestPermission()).resolves.toBe(false);
