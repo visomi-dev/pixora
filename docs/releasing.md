@@ -8,7 +8,7 @@ The workflow builds Nx project `core` into `dist/libs/core` and stages its tarba
 
 Run the npm CLI commands below outside the Pixora workspace root, which requires pnpm.
 
-1. **Create the GitHub environment once.** In `visomi-dev/pixora`, go to **Settings → Environments → New environment**. Enter `npm` and click **Configure environment**. Under **Deployment branches and tags**, choose **Selected branches and tags**, click **Add deployment branch or tag rule**, choose **Branch**, enter `main`, and click **Add rule**. This should be the only branch or tag rule for the environment. [GitHub environment setup](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
+1. **Create the GitHub environment once.** In `visomi-dev/pixora`, go to **Settings → Environments → New environment**. Enter `npm` and click **Configure environment**. Leave required reviewers and branch rules unset because the package owner approves the release on npm with 2FA in step 5. [GitHub environment setup](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
 2. **Set up a stage-only trusted publisher for the existing `pixora` npm package.** In a terminal signed in as the npm owner, use npm CLI 11.15.0 or newer and Node 22.14.0 or newer. Run these commands and complete the 2FA prompt. The list should show the repository, workflow, environment, and stage-publish permission.
 
    ```sh
