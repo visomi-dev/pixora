@@ -1,21 +1,24 @@
-## Unreleased
+## 1.0.0-beta.1
 
-### Features
-
-- Opt HUDs into phone safe areas with `layout.root(host, { bounds: 'safe-area' })` or read the logical rectangle from `Viewport.safeArea`. The default root still uses the full viewport. Code that builds its own `Viewport` object, including test doubles, must supply the new `safeArea` signal.
-- Inject `RenderRequest` in scenes, game objects, or services to request a draw after direct PixiJS changes without holding the app.
-- Opt in to game keyboard input on focused buttons with `createApp({ mount, shareButtonKeys: true })`. Enter (including NumpadEnter), Space, and Tab keep their native behavior. Requires Pixora `1.0.0-beta.1` or later.
-- `Panel` and `Button` support nine-slice backgrounds. Buttons can choose art by state and place an icon next to the caption or on its own.
-- `Label` and `Button` accept `minFontSize` to shrink text to fit. Requires Pixora `1.0.0-beta.1` or later.
-
-### Fixes
-
-- `Panel` and `Button` redraw on demand when their appearance changes, including when they are used outside a layout.
+The second Pixora beta adds phone safe areas for HUDs, customizable panel and button art, and text that shrinks to fit.
 
 ### Upgrade notes
 
 - Games that extend `Panel` or `Button`, or define objects on either base, must rename existing inputs named `art`, `hoverArt`, `pressedArt`, `disabledArt`, `icon`, or `iconSize` before upgrading.
 - Games that extend `Label` or `Button`, or define objects on either base, must rename an existing input named `minFontSize` before upgrading.
+- Code that builds its own `Viewport` object, including test doubles, must supply the `safeArea` signal.
+
+### Features
+
+- Keep HUDs inside phone safe areas with `layout.root(host, { bounds: 'safe-area' })` or read the logical rectangle from `Viewport.safeArea`. The default root still uses the full viewport. ([48a1ba1](https://github.com/visomi-dev/pixora/commit/48a1ba1))
+- Inject `RenderRequest` in scenes, game objects, or services to request a redraw after changing PixiJS objects directly. ([7736102](https://github.com/visomi-dev/pixora/commit/7736102))
+- Keep game keyboard input active when a button has focus with `createApp({ mount, shareButtonKeys: true })`. Enter (including NumpadEnter), Space, and Tab keep their native behavior. ([5024efa](https://github.com/visomi-dev/pixora/commit/5024efa))
+- Use nine-slice backgrounds on `Panel` and `Button`. Buttons can use different art for each state and show an icon beside the label or on its own. ([052da3f](https://github.com/visomi-dev/pixora/commit/052da3f))
+- Set `minFontSize` on `Label` or `Button` to shrink text to fit. ([9429671](https://github.com/visomi-dev/pixora/commit/9429671))
+
+### Fixes
+
+- Fixed a bug in `1.0.0-beta.0` where a `Button` or `Panel` outside a layout did not redraw in an idle scene after a hover, press, or input change. ([d6eeeb6](https://github.com/visomi-dev/pixora/commit/d6eeeb6))
 
 ## 1.0.0-beta.0
 
