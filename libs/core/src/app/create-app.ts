@@ -16,7 +16,7 @@ import { requestRenderOnHtmlTextReady } from './html-text-render';
 import { initPixiApplication, type AppRendererOptions } from './pixi-application';
 import { createRenderRequest, RenderRequest } from './render-request';
 import { reportFrameError, runFrameStep } from './report-frame-error';
-import { TextResolution } from './text-resolution';
+import { FontVersion, TextResolution } from './text-resolution';
 import { type AnchorUpdate, UpdateAnchors } from './update-anchors';
 import {
   createViewport,
@@ -231,6 +231,7 @@ function mountApp<Scenes extends object>(
     { provide: DestroyRef, useValue: services },
     { provide: Viewport, useValue: viewport },
     { provide: TextResolution, useValue: textResolution ?? null },
+    { provide: FontVersion, useValue: layout.fontVersion },
     { provide: Layout, useValue: layout.layout },
     { provide: AppTicker, useValue: pixi.ticker },
     { provide: UpdateAnchors, useValue: updateAnchors },

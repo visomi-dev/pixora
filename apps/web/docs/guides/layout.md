@@ -38,6 +38,18 @@ Read the logical rectangle from `app.viewport.safeArea.value`. It equals the ful
 
 A `Panel` uses its allocated size to draw its rounded fill and stroke. A `Button` provides a caption, tap handler, and visual states driven by pointer input. A `Label` uses PixiJS text styles and wraps at its allocated width. For plain `TextObject` content, set `wordWrap: true` on its style to opt into width constraints.
 
+## Add panel and button art
+
+Requires Pixora `1.0.0-beta.1` or later.
+
+Set `art` to draw a nine-slice texture in place of fill, stroke, and radius. `slice` sets the borders in texture pixels, either as a single number or as `{ top, right, bottom, left }`. `scale` sets logical units per texture pixel and defaults to 1. Corners shrink to fit small boxes. Your game or `AssetRegistry` owns the textures.
+
+Buttons can override `art` with `hoverArt`, `pressedArt`, or `disabledArt`. A state without either texture uses its fill. An `icon` sits 8 logical units before the caption, and `iconSize` sets its longest side (24 by default). For a centered icon on its own, use `label: ''` and give the button an `accessibleName`.
+
+```ts include=panel-art forms
+
+```
+
 ## Change layout at runtime
 
 Pass a signal for any top-level option or call `handle.update({ ... })` to replace selected options. Read `handle.rect` after layout for the most recent allocation in the parent's content coordinates. The root uses host-local coordinates. Call `handle.invalidate()` when custom display content changes its intrinsic size. Pixora observes text, font, texture, and graphics changes for registered items.

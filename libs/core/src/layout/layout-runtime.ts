@@ -378,7 +378,7 @@ export function createLayoutRuntime({
         }
       }
 
-      observe(root.node, fontVersion());
+      observe(root.node, fontVersion.peek());
 
       if (dirty.delete(root) || (viewportChanged && root.bounds === 'viewport')) {
         const bounds = root.bounds === 'viewport' ? { x: 0, y: 0, ...viewport.size.peek() } : root.bounds;
@@ -392,7 +392,7 @@ export function createLayoutRuntime({
 
   function flush(viewportChanged: boolean): void {
     const pending = prepare(viewportChanged);
-    const version = fontVersion();
+    const version = fontVersion.peek();
     const errors: unknown[] = [];
 
     for (const { root, tree, bounds, snap } of pending) {
@@ -413,5 +413,5 @@ export function createLayoutRuntime({
     throwCollectedErrors(errors, 'Pixora layout failed.');
   }
 
-  return { layout: { root: createRoot } satisfies Layout, flush };
+  return { layout: { root: createRoot } satisfies Layout, flush, fontVersion };
 }
