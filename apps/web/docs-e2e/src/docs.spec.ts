@@ -1,4 +1,8 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
+
+function pairedSamples(page: Page) {
+  return page.locator('figure.code:has([data-sample-form], [data-form-choice])');
+}
 
 test('serves the beta install guides, contributor setup, API reference, and text indexes', async ({
   page,
@@ -97,9 +101,16 @@ test('keeps the selector position, shows and copies the selected form across doc
 
   await other.goto('./guides/layout/');
 
-  await expect(other.getByRole('button', { name: 'Function', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  const layoutSamples = await pairedSamples(other).all();
 
-  const classButton = page.getByRole('button', { name: 'Class', exact: true });
+  expect(layoutSamples.length).toBeGreaterThan(0);
+
+  for (const sample of layoutSamples) {
+    await expect(sample.getByRole('button', { name: 'Function', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  }
+
+  const homeSample = pairedSamples(page);
+  const classButton = homeSample.getByRole('button', { name: 'Class', exact: true });
 
   await classButton.scrollIntoViewIfNeeded();
 
@@ -117,20 +128,20 @@ test('keeps the selector position, shows and copies the selected form across doc
 
   expect(Math.abs(after!.y - before!.y)).toBeLessThanOrEqual(1);
 
-  await expect(other.getByRole('button', { name: 'Class', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  for (const sample of [homeSample, ...layoutSamples]) {
+    await expect(sample.getByRole('button', { name: 'Class', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
-  for (const tab of [page, other]) {
-    await expect(tab.locator('[data-sample-form="class"]')).toBeVisible();
+    await expect(sample.locator('[data-sample-form="class"]')).toBeVisible();
 
-    await expect(tab.locator('[data-sample-form="function"]')).toBeHidden();
+    await expect(sample.locator('[data-sample-form="function"]')).toBeHidden();
   }
-  const sample = page.locator('[data-sample-form="class"] pre code');
+  const codeBlock = homeSample.locator('[data-sample-form="class"] pre code');
 
-  await page.locator('figure').filter({ has: sample }).getByRole('button', { name: 'Copy', exact: true }).click();
+  await homeSample.getByRole('button', { name: 'Copy', exact: true }).click();
 
   await expect(page.locator('[data-copy-status]')).toHaveText('Code copied to clipboard.');
 
-  const code = await sample.textContent();
+  const code = await codeBlock.textContent();
 
   await expect(page.locator('html')).toHaveAttribute('data-copied-code', code!.trimEnd());
 
@@ -633,9 +644,19 @@ test.describe('without JavaScript', () => {
       0,
     );
 
-    await expect(page.getByText('Function definition', { exact: true })).toBeVisible();
+    const samples = await pairedSamples(page).all();
 
-    await expect(page.getByText('Class definition', { exact: true })).toBeVisible();
+    expect(samples.length).toBeGreaterThan(0);
+
+    for (const sample of samples) {
+      await expect(
+        sample.locator('[data-sample-form="function"]').getByText('Function definition', { exact: true }),
+      ).toBeVisible();
+
+      await expect(
+        sample.locator('[data-sample-form="class"]').getByText('Class definition', { exact: true }),
+      ).toBeVisible();
+    }
 
     await page.getByText('Browse documentation', { exact: true }).click();
 
