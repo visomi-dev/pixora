@@ -43,6 +43,13 @@ export type AppOptions = {
   renderer?: AppRendererOptions;
   /** Defaults to 'on-demand'. Use 'always' to draw on every visible tick. */
   render?: 'on-demand' | 'always';
+  /**
+   * Shares keyboard input between the canvas and this app's focused Button overlays. Defaults to false.
+   * Enter (including NumpadEnter), Space, and Tab keep their native behavior on buttons.
+   * Held keys persist across focus moves within the app's canvas and buttons.
+   * Requires Pixora `1.0.0-beta.1` or later.
+   */
+  shareButtonKeys?: boolean;
 };
 
 /** An initialized Pixora app mounted in the browser. */
@@ -88,7 +95,7 @@ export const AppTicker = new InjectionToken<Ticker>('Pixora app ticker');
  * when needed, including during active updates and tweens. The ticker keeps running between draws.
  * Call `destroy()` on the returned app to release the canvas and its resources.
  *
- * @param options - The mount and optional render mode, renderer, viewport, assets, and services.
+ * @param options - The mount and optional settings for rendering, viewport, assets, services, and keyboard input.
  * @throws Rejects if initialization fails, including an invalid mount, fit size, or asset manifest.
  * If cleanup also fails, rejects with an `AggregateError` containing both failures.
  *
@@ -149,7 +156,7 @@ export async function createApp<Scenes extends object = Record<string, unknown>>
 }
 
 function mountApp<Scenes extends object>(
-  { mount, providers, assets, render: renderMode = 'on-demand' }: AppOptions,
+  { mount, providers, assets, render: renderMode = 'on-demand', shareButtonKeys = false }: AppOptions,
   pixi: Application,
   scope: Scope,
   design?: ViewportSize,
@@ -184,6 +191,9 @@ function mountApp<Scenes extends object>(
     {
       canvas: pixi.canvas,
       document: mount.ownerDocument,
+      sharedButtons: shareButtonKeys
+        ? { mount, isFocusable: (target): boolean => buttons.isFocusable(target) }
+        : undefined,
       toViewport,
       position(event, requireInside): Point | undefined {
         if (pixi.canvas.hidden) {
@@ -212,7 +222,7 @@ function mountApp<Scenes extends object>(
     createAssets,
     requestRender,
   });
-  const buttons = createButtonAccessibility(pixi, scope, scenes.buttonScenes, fitBounds);
+  const buttons = createButtonAccessibility(pixi, scope, scenes.buttonScenes, fitBounds, shareButtonKeys);
   const injector = createInjector([
     ...(providers ?? []),
     { provide: AssetRegistry, useFactory: () => createAssets(services) },

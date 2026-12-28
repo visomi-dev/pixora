@@ -48,10 +48,12 @@ export function createButtonAccessibility(
   owner: Scope,
   getScenes: () => readonly Container[],
   fitBounds?: () => Bounds,
+  shareButtonKeys = false,
 ) {
   const { canvas, stage } = pixi;
   const document = canvas.ownerDocument;
   const buttons = new Map<Container, { element: HTMLButtonElement; boxSize: Button['boxSize'] }>();
+  const keyboardButtons = shareButtonKeys ? new WeakMap<EventTarget, HTMLButtonElement>() : undefined;
   const matrix = new Matrix();
   const bounds = new Bounds();
   let layer: HTMLDivElement | undefined;
@@ -64,6 +66,12 @@ export function createButtonAccessibility(
   function focusCanvas(): void {
     if (!owner.disposed && !canvas.hidden) {
       canvas.focus({ preventScroll: true });
+    }
+  }
+
+  function preserveFocusBeforeChange(element: HTMLButtonElement): void {
+    if (shareButtonKeys && element === document.activeElement) {
+      focusCanvas();
     }
   }
 
@@ -126,6 +134,8 @@ export function createButtonAccessibility(
       visible.push(element);
 
       if (element !== next) {
+        // Moving the focused node can blur it. Keep the transfer within the app.
+        preserveFocusBeforeChange(element);
         overlay.insertBefore(element, next);
       }
 
@@ -157,6 +167,10 @@ export function createButtonAccessibility(
       const hidden = !visible.has(element);
 
       if (element.hidden !== hidden) {
+        if (hidden) {
+          preserveFocusBeforeChange(element);
+        }
+
         element.hidden = hidden;
       }
     }
@@ -168,7 +182,9 @@ export function createButtonAccessibility(
     const retained = order.find((element) => element === focused && !element.disabled);
 
     if (!retained) {
-      focusCanvas();
+      if (!shareButtonKeys || document.activeElement !== canvas) {
+        focusCanvas();
+      }
     } else if (retained !== document.activeElement) {
       // Moving a focused DOM node to its new scene order can blur it.
       retained.focus({ preventScroll: true });
@@ -187,6 +203,7 @@ export function createButtonAccessibility(
     const element = document.createElement('button');
 
     buttons.set(display, { element, boxSize: button.boxSize });
+    keyboardButtons?.set(element, element);
     element.type = 'button';
     element.hidden = true;
     Object.assign(element.style, {
@@ -205,6 +222,7 @@ export function createButtonAccessibility(
       }
 
       buttons.delete(display);
+      keyboardButtons?.delete(element);
       element.remove();
     });
 
@@ -245,5 +263,11 @@ export function createButtonAccessibility(
     });
   }
 
-  return { register, sync };
+  function isFocusable(target: EventTarget | null): boolean {
+    const element = target && keyboardButtons?.get(target);
+
+    return Boolean(element && !element.hidden && !element.disabled);
+  }
+
+  return { register, sync, isFocusable };
 }

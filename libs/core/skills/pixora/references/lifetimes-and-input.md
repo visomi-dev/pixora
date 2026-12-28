@@ -9,10 +9,10 @@ Read this when adding services, subscriptions, controls, or teardown.
 
 ## Keyboard and button focus
 
-- `inject(Input).keyboard` receives keys only while the canvas has focus and the input view is active. Use `keyboard.isHeld(code).value` for held keys and `onDown` or `onUp` for transitions. Game shortcuts stay inactive while a `Button` has focus. Enter and Space activate that button's `onTap`. Give icon-only buttons an `accessibleName`. [Route player actions through one event](https://pixora.visomi.dev/docs/guides/input-and-events/#route-player-actions-through-one-event)
+- By default, `inject(Input).keyboard` receives keys while the canvas has focus and the input view is active. Use `keyboard.isHeld(code).value` for held keys and `onDown` or `onUp` for transitions. Enter and Space activate a focused button's `onTap`. Give icon-only buttons an `accessibleName`. [Route player actions through one event](https://pixora.visomi.dev/docs/guides/input-and-events/#route-player-actions-through-one-event)
 - Pixora returns focus to the canvas when a focused button is hidden, disabled, or removed, including when its modal closes. The game needs no focus code for these cases. [Navigate buttons](https://pixora.visomi.dev/docs/guides/input-and-events/#navigate-buttons)
 - Wire essential actions to `Button.onTap` and reuse the same actions for canvas shortcuts. Players can Tab or click back to the canvas. If a game action deliberately returns focus to play, app code can call `app.pixi.canvas.focus({ preventScroll: true })` directly. Use a typed `EventBus` to reach current subscribers and signals for lasting state. [Send messages with EventBus](https://pixora.visomi.dev/docs/guides/style-guide/#send-messages-with-eventbus)
-- A shortcut that must fire while a button keeps focus needs a native `keydown` listener, since `Input.keyboard` has no button-focused shortcut API. Listen on the game mount for events from its buttons, route the shortcut only to the active scene or modal, and preserve native Enter and Space activation.
+- Set `createApp({ mount, shareButtonKeys: true })` to route game keys to the active input view while one of the app's buttons has focus. Enter (including NumpadEnter), Space, and Tab keep their native behavior. Held keys persist across focus moves between the canvas and its buttons. Requires Pixora `1.0.0-beta.1` or later.
 
 ## Pointer drags
 

@@ -225,7 +225,9 @@ Use `inject<EventBus<PlayEvents>>(EventBus)` in a field to access the app bus. T
 
 ## Input
 
-Declare `readonly keyboard = inject(Input).keyboard` and read `keyboard.isHeld('ArrowRight').value` in updates. Give the game canvas focus by clicking or tabbing to it. Unmodified arrows and Space suppress scrolling on the focused canvas. Text fields and contenteditable elements keep their keyboard input. `onDown` and `onUp` publish before updates, so a press and release in one frame delivers both events while the update sees the key released. Blur, document hiding, and loss of routing clear held keys.
+Declare `readonly keyboard = inject(Input).keyboard` and read `keyboard.isHeld('ArrowRight').value` in updates. Give the game canvas focus by clicking or tabbing to it. Unmodified arrows and Space suppress scrolling on the focused canvas. Text fields and contenteditable elements keep their keyboard input. `onDown` and `onUp` publish before updates, so a press and release in one frame delivers both events while the update sees the key released. Leaving the game's keyboard focus, document hiding, and loss of routing clear held keys.
+
+Set `createApp({ mount, shareButtonKeys: true })` to keep game keys active on this app's focused buttons. Enter (including NumpadEnter), Space, and Tab keep their native behavior. Held keys persist as focus moves between the canvas and its buttons. Requires Pixora `1.0.0-beta.1` or later.
 
 `inject(Input).gestures` exposes `isTouching`, `lastGesture`, and `onGesture` in logical viewport coordinates. `inject(Input).motion` exposes sensor readings and permission state. Call `requestPermission()` from a native click or tap handler, then call `start()` after access is granted.
 

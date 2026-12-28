@@ -12,13 +12,15 @@ Use `inject(Input).keyboard` for key presses and `Button` for accessible control
 
 ```
 
-Tap **Fire** or focus the canvas and press Space to see the event in the example console. The canvas needs focus to receive keyboard input. Tab to it or click it. When focused, unmodified arrows and Space suppress scrolling. Use `keyboard.isHeld(code).value` for movement that continues while a key is down. Use `onDown` and `onUp` for transitions. Pixora publishes both before game updates if they occur in the same frame.
+Tap **Fire** or focus the canvas and press Space to see the event in the example console. By default, keyboard input requires canvas focus. Tab to the canvas or click it. When focused, unmodified arrows and Space suppress scrolling. Use `keyboard.isHeld(code).value` for movement that continues while a key is down. Use `onDown` and `onUp` for transitions. Pixora publishes both before game updates if they occur in the same frame.
 
 ## Navigate buttons
 
 Tab and Shift+Tab move between enabled `Button` controls in scene order. A focus ring shows which button has focus. Enter, Space, and screen reader activation call the same `onTap` as a pointer tap. Screen readers announce the current `label` and disabled state. Use `accessibleName` to give a descriptive name to a caption such as “×”.
 
 Only the topmost modal's buttons are reachable while it is open. Tab and Shift+Tab still move between the game and the surrounding page. A focused button keeps focus while it is available. If it is hidden, disabled, or removed, including when its modal closes, focus returns to the canvas without scrolling the page.
+
+Set `createApp({ mount, shareButtonKeys: true })` to keep game keys active while a `Button` has focus. Enter (including NumpadEnter) and Space still activate the button, and Tab still moves focus. Unmodified arrows suppress scrolling, and Pixora ignores events during IME composition. Held keys survive focus moves between the canvas and its buttons and clear when focus leaves them. Requires Pixora `1.0.0-beta.1` or later.
 
 ## Match the input to the device
 
