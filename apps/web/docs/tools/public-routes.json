@@ -1902,6 +1902,7 @@
   "api/variables/EventBus/index.html": [],
   "api/variables/Input-1/index.html": ["example"],
   "api/variables/Layout/index.html": ["example"],
+  "api/variables/RenderRequest/index.html": ["example"],
   "api/variables/SceneManager/index.html": [],
   "api/variables/Viewport/index.html": ["example"],
   "api/variables/input/index.html": ["type-declaration", "required", "type-parameters", "t", "returns", "example"],

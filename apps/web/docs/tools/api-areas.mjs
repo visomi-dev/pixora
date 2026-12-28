@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 export const apiAreas = {
   App: {
     introduction: 'Start the game, size its viewport, and pick a renderer.',
-    exports: 'createApp App AppOptions AppRendererOptions Viewport ViewportOptions ViewportSize AppTicker version',
+    exports:
+      'createApp App AppOptions AppRendererOptions Viewport ViewportOptions ViewportSize RenderRequest AppTicker version',
   },
   Signals: {
     introduction: 'Hold state and react when it changes.',
