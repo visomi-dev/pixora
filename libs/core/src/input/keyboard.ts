@@ -18,10 +18,17 @@ export type Keyboard = {
 };
 
 const scrollKeys = new Set(['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Space']);
+const buttonKeys = new Set(['Enter', 'NumpadEnter', ' ', 'Space', 'Spacebar', 'Tab']);
+
+export type SharedButtons = {
+  mount: HTMLElement;
+  isFocusable: (target: EventTarget | null) => boolean;
+};
 
 export function createKeyboard({
   canvas,
   document,
+  sharedButtons,
   scope,
   enqueue,
   resets,
@@ -29,6 +36,7 @@ export function createKeyboard({
 }: {
   canvas: HTMLCanvasElement;
   document: Document;
+  sharedButtons?: SharedButtons;
   scope: Scope;
   enqueue: (publish: () => void) => void;
   resets: Set<() => void>;
@@ -70,7 +78,7 @@ export function createKeyboard({
   }
 
   function capture(event: KeyboardEvent, down: boolean): void {
-    if (!isActive() || event.target !== canvas || canvas.isContentEditable || event.isComposing || document.hidden) {
+    if (!isActive() || canvas.isContentEditable || event.isComposing || document.hidden) {
       return;
     }
 
@@ -85,6 +93,21 @@ export function createKeyboard({
     }
   }
 
+  function captureCanvas(event: KeyboardEvent, down: boolean): void {
+    if (event.target === canvas) {
+      capture(event, down);
+    }
+  }
+
+  function captureButton(event: KeyboardEvent, down: boolean): void {
+    const reserved = buttonKeys.has(event.code) || buttonKeys.has(event.key);
+
+    // A key pressed on the canvas can still be released on a button.
+    if (sharedButtons?.isFocusable(event.target) && (!down || !reserved)) {
+      capture(event, down);
+    }
+  }
+
   function reset(): void {
     if (held.peek().size > 0) {
       held.value = new Set();
@@ -95,11 +118,36 @@ export function createKeyboard({
     enqueue(reset);
   }
 
+  function leave({ relatedTarget }: FocusEvent): void {
+    if (sharedButtons && (relatedTarget === canvas || sharedButtons.isFocusable(relatedTarget))) {
+      return;
+    }
+
+    resetLater();
+  }
+
   if (!scope.disposed) {
     canvas.tabIndex = 0;
-    listen(scope, canvas, 'keydown', (event: KeyboardEvent) => capture(event, true));
-    listen(scope, canvas, 'keyup', (event: KeyboardEvent) => capture(event, false));
-    listen(scope, canvas, 'blur', resetLater);
+    listen(scope, canvas, 'keydown', (event: KeyboardEvent) => captureCanvas(event, true));
+    listen(scope, canvas, 'keyup', (event: KeyboardEvent) => captureCanvas(event, false));
+    listen(scope, canvas, 'blur', leave);
+
+    if (sharedButtons) {
+      listen(scope, sharedButtons.mount, 'keydown', (event: KeyboardEvent) => captureButton(event, true));
+      listen(scope, sharedButtons.mount, 'keyup', (event: KeyboardEvent) => captureButton(event, false));
+      listen(
+        scope,
+        sharedButtons.mount,
+        'blur',
+        (event: FocusEvent) => {
+          if (sharedButtons.isFocusable(event.target)) {
+            leave(event);
+          }
+        },
+        true,
+      );
+    }
+
     listen(scope, document.defaultView, 'blur', resetLater);
     listen(scope, document, 'visibilitychange', () => {
       if (document.hidden) {
