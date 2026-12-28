@@ -4,6 +4,18 @@ function pairedSamples(page: Page) {
   return page.locator('figure.code:has([data-sample-form], [data-form-choice])');
 }
 
+async function expectInlineExportLinks(page: Page, name: string, href: RegExp) {
+  const links = await page.locator('main .doc-body').getByRole('link', { name, exact: true }).all();
+
+  expect(links.length).toBeGreaterThan(0);
+
+  for (const link of links) {
+    await expect(link).toHaveAttribute('href', href);
+
+    await expect(link).toHaveCSS('text-decoration-style', 'dotted');
+  }
+}
+
 test('serves the beta install guides, contributor setup, API reference, and text indexes', async ({
   page,
   request,
@@ -579,18 +591,11 @@ test('shows defaults once and uses the required input color in both themes', asy
 test('links exact inline exports in guide prose with a dotted underline', async ({ page }) => {
   await page.goto('./guides/layout/');
 
-  const layout = page.locator('main .doc-body').getByRole('link', { name: 'Layout', exact: true });
+  await expectInlineExportLinks(page, 'Layout', /api\/type-aliases\/Layout\/$/);
 
-  await expect(layout).toHaveCount(1);
+  const buttonHref = /api\/classes\/Button\/$/;
 
-  await expect(layout).toHaveAttribute('href', /api\/type-aliases\/Layout\/$/);
-
-  await expect(layout).toHaveCSS('text-decoration-style', 'dotted');
-
-  await expect(page.locator('main .doc-body').getByRole('link', { name: 'Button', exact: true })).toHaveAttribute(
-    'href',
-    /api\/classes\/Button\/$/,
-  );
+  await expectInlineExportLinks(page, 'Button', buttonHref);
 
   await expect(page.locator('main .doc-body pre a')).toHaveCount(0);
 
@@ -598,13 +603,16 @@ test('links exact inline exports in guide prose with a dotted underline', async 
 
   await expect(page.getByText(/Tab and Shift\+Tab still move between the game and the surrounding page/)).toBeVisible();
 
+  await expectInlineExportLinks(page, 'Button', buttonHref);
+
   await page
     .locator('main .doc-body p')
     .filter({ hasText: 'Tab and Shift+Tab move between enabled' })
     .getByRole('link', { name: 'Button', exact: true })
+    .first()
     .click();
 
-  await expect(page).toHaveURL(/api\/classes\/Button\/$/);
+  await expect(page).toHaveURL(buttonHref);
 
   await expect(page.getByText(/Tab continues into the surrounding page/)).toBeVisible();
 });
