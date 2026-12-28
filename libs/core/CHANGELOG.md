@@ -1,5 +1,8 @@
 ## Unreleased
 
+### Features
+
+- Inject `RenderRequest` in scenes, game objects, or services to request a draw after direct PixiJS changes without holding the app.
 - `Panel` and `Button` support nine-slice backgrounds. Buttons can choose art by state and place an icon next to the caption or on its own.
 - Games that extend `Panel` or `Button`, or define objects on either base, must rename existing inputs named `art`, `hoverArt`, `pressedArt`, `disabledArt`, `icon`, or `iconSize` before upgrading.
 

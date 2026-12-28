@@ -67,6 +67,7 @@ export { ContainerObject, GraphicsObject, SpriteObject, TextObject } from './obj
 
 export { AppTicker, createApp, type App, type AppOptions } from './app/create-app';
 export type { AppRendererOptions } from './app/pixi-application';
+export { RenderRequest } from './app/render-request';
 export { Viewport, type ViewportOptions, type ViewportSize } from './app/viewport';
 export { defineScene } from './scenes/define-scene';
 export { SceneManager } from './scenes/scene-manager';
