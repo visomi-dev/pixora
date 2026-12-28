@@ -217,6 +217,8 @@ Set `minFontSize` to let a `Label` or `Button` shrink from its style size. Requi
 
 Use `hoverArt`, `pressedArt`, and `disabledArt` to override a button's `art` by state. Add `icon` and optionally `iconSize` to place an image before the caption. Set `label: ''` and supply `accessibleName` for an icon-only button. Your game or `AssetRegistry` owns background and icon textures.
 
+Use `ScrollList` for a scrollable column of items. Requires Pixora `1.0.0-beta.2` or later.
+
 ## Events
 
 Use `inject<EventBus<PlayEvents>>(EventBus)` in a field to access the app bus. To give a scene its own bus, register `{ provide: EventBus, useFactory: createEventBus<PlayEvents>, deps: [DestroyRef] }` in its providers. Declare each event name and payload in `PlayEvents`, then call `bus.emit(name, payload)`. Subscribers receive transient messages synchronously. A throwing handler is reported and the remaining handlers still run.

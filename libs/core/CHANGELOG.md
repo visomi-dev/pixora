@@ -1,3 +1,12 @@
+## 1.0.0-beta.2
+
+This Pixora beta adds scrollable menus and lists to the UI toolkit.
+
+### Features
+
+- Use `ScrollList` for a clipped vertical list with inertial touch and mouse dragging, wheel scrolling, and keyboard and screen reader support. Buttons do not activate during a drag, and off-window buttons scroll into view on focus. ([48b041f](https://github.com/visomi-dev/pixora/commit/48b041f))
+- Add items to `list.content` and place them with `list.layout.add(item, options)`. All items stay live, including those outside the window. Read `position` and `maxPosition` to draw a custom scroll indicator.
+
 ## 1.0.0-beta.1
 
 The second Pixora beta adds phone safe areas for HUDs, customizable panel and button art, and text that shrinks to fit.
