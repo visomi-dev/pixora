@@ -1280,6 +1280,7 @@ body:has(dialog[open]) {
 .sample-stage[data-example='signals'] iframe {
   height: 132px;
 }
+.sample-stage[data-example='scroll-list'] iframe,
 .sample-stage[data-example='optional-3d'] iframe {
   height: 270px;
 }

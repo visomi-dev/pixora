@@ -209,6 +209,7 @@ test('ships an independent core JS and declaration graph', () => {
     const core = await import(${JSON.stringify(new URL('index.js', dist).href)});
     const pixi = await import('pixi.js');
     assert.equal(core.Container, pixi.Container);
+    assert.ok(core.ScrollList.prototype instanceof core.Panel);
     assert.equal(core.version, ${JSON.stringify(sourceManifest.version)});
     assert.equal(core.signal(42).value, 42);
     assert.ok(core.defineObject(() => ({})).prototype instanceof core.ContainerObject);

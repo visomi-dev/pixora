@@ -49,16 +49,21 @@ type Platform = {
   document: Document;
   sharedButtons?: SharedButtons;
   toViewport: (global: PointData) => PointData;
+  screen: () => { width: number; height: number };
   position: (event: PointerEvent, requireInside: boolean) => PointData | undefined;
 };
 
 export function createInputRuntime(platform: Platform, isClosing: () => boolean) {
   let pending: (() => void)[] = [];
 
-  function enqueue(publish: () => void): void {
-    if (!isClosing()) {
-      pending.push(publish);
+  function enqueue(publish: () => void): boolean {
+    if (isClosing()) {
+      return false;
     }
+
+    pending.push(publish);
+
+    return true;
   }
 
   function flush(): void {
@@ -91,7 +96,9 @@ export function createInputView(runtime: InputRuntime, scope: Scope, initiallyAc
   const { canvas, document, sharedButtons, position, toViewport } = runtime.platform;
   const view = document.defaultView;
   const resets = new Set<() => void>();
-  const pointerResets = new Set<(pointerId?: number) => void>();
+  const pointerResets = new Map<(pointerId?: number) => void, Scope>();
+  const claims = new Map<number, Scope>();
+  const candidates = new Map<number, Map<Scope, () => boolean>>();
   let pointerListeners: Scope | undefined;
   let keyboard: Keyboard | undefined;
   let gestures: TouchGestures | undefined;
@@ -99,15 +106,15 @@ export function createInputView(runtime: InputRuntime, scope: Scope, initiallyAc
   let active = initiallyActive;
   let generation = 0;
 
-  function enqueue(publish: () => void): void {
+  function enqueue(publish: () => void): boolean {
     if (!active || scope.disposed) {
-      return;
+      return false;
     }
 
     // A modal can change input routing between capture and the input phase.
     const captured = generation;
 
-    runtime.enqueue(() => {
+    return runtime.enqueue(() => {
       if (!scope.disposed && captured === generation) {
         publish();
       }
@@ -134,7 +141,15 @@ export function createInputView(runtime: InputRuntime, scope: Scope, initiallyAc
   }
 
   function resetPointers(pointerId?: number): void {
-    for (const reset of pointerResets) {
+    if (pointerId === undefined) {
+      claims.clear();
+      candidates.clear();
+    } else {
+      claims.delete(pointerId);
+      candidates.delete(pointerId);
+    }
+
+    for (const reset of pointerResets.keys()) {
       runFrameStep(() => reset(pointerId));
     }
   }
@@ -158,9 +173,15 @@ export function createInputView(runtime: InputRuntime, scope: Scope, initiallyAc
       });
     }
 
-    pointerResets.add(reset);
+    pointerResets.set(reset, owner);
     owner.onDestroy(() => {
       pointerResets.delete(reset);
+
+      for (const [pointerId, claimant] of claims) {
+        if (claimant === owner) {
+          claims.delete(pointerId);
+        }
+      }
 
       if (pointerResets.size > 0) {
         return;
@@ -169,6 +190,63 @@ export function createInputView(runtime: InputRuntime, scope: Scope, initiallyAc
       pointerListeners?.dispose();
       pointerListeners = undefined;
     });
+  }
+
+  function offerPointer(pointerId: number, owner: Scope, eligible: () => boolean): void {
+    const offers = candidates.get(pointerId) ?? new Map<Scope, () => boolean>();
+
+    offers.set(owner, eligible);
+    candidates.set(pointerId, offers);
+  }
+
+  function withdrawPointer(pointerId: number, owner: Scope): void {
+    const offers = candidates.get(pointerId);
+
+    if (offers?.delete(owner) && !offers.size) {
+      candidates.delete(pointerId);
+    }
+  }
+
+  function claimPointer(pointerId: number, owner: Scope): boolean {
+    const claimant = claims.get(pointerId);
+
+    if (claimant) {
+      return claimant === owner;
+    }
+
+    // Pointerdown bubbles from the innermost target. Keep that priority even
+    // when Pixi broadcasts a global move to the outer list first.
+    for (const [candidate, eligible] of candidates.get(pointerId) ?? []) {
+      if (candidate === owner) {
+        break;
+      }
+
+      if (!candidate.disposed && eligible()) {
+        return false;
+      }
+    }
+
+    claims.set(pointerId, owner);
+
+    for (const [reset, target] of pointerResets) {
+      if (target !== owner) {
+        runFrameStep(() => reset(pointerId));
+      }
+    }
+
+    return true;
+  }
+
+  function canPress(pointerId: number, owner: Scope): boolean {
+    const claimant = claims.get(pointerId);
+
+    return !claimant || claimant === owner;
+  }
+
+  function releasePointer(pointerId: number, owner: Scope): void {
+    if (claims.get(pointerId) === owner) {
+      claims.delete(pointerId);
+    }
   }
 
   const input: Input = {
@@ -191,7 +269,23 @@ export function createInputView(runtime: InputRuntime, scope: Scope, initiallyAc
     },
   };
 
-  return { input, enqueue, onPointerReset, setActive, toViewport };
+  return {
+    input,
+    canvas,
+    screen: runtime.platform.screen,
+    get generation() {
+      return generation;
+    },
+    enqueue,
+    onPointerReset,
+    setActive,
+    toViewport,
+    offerPointer,
+    withdrawPointer,
+    claimPointer,
+    canPress,
+    releasePointer,
+  };
 }
 
 export const InputView = new InjectionToken<ReturnType<typeof createInputView>>('Pixora input view');

@@ -31,7 +31,7 @@ export const apiAreas = {
   'Layout and UI': {
     introduction: 'Place HUDs and menus, and draw simple controls.',
     exports:
-      'Layout Panel PanelArt Button Label ButtonState LayoutRootOptions LayoutItemOptions LayoutRoot LayoutItem LayoutSize LayoutAlignment LayoutPadding LayoutRect',
+      'Layout Panel PanelArt Button Label ScrollList ButtonState LayoutRootOptions LayoutItemOptions LayoutRoot LayoutItem LayoutSize LayoutAlignment LayoutPadding LayoutRect',
   },
   'Assets and animation': {
     introduction: 'Load textures and fonts, and animate values.',

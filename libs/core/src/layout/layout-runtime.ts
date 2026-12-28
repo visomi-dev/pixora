@@ -9,7 +9,7 @@ import { throwCollectedErrors } from '../reactive/throw-collected-errors';
 
 import { createAnchorStack } from './anchor-stack';
 import type { LayoutNode, Placement } from './layout-adapter';
-import { layoutBoxes } from './layout-box';
+import { allocationDependentRoots, layoutBoxes } from './layout-box';
 import { checkKeys, length, normalize, readOptions } from './layout-options';
 import type { LayoutItem, LayoutItemOptions, LayoutRect, LayoutRoot, LayoutRootOptions } from './layout-types';
 import { createDisplayMeasurement, watchFonts } from './measure-display';
@@ -350,55 +350,54 @@ export function createLayoutRuntime({
     }
   }
 
-  function prepare(viewportChanged: boolean) {
-    const pending: { root: Root; tree: LayoutNode<Node>; bounds: LayoutRect; snap: Snap }[] = [];
+  function prepare(root: Root, viewportChanged: boolean) {
+    const { display } = root.node.object;
+    let ancestor: Container | null = display;
 
-    for (const root of roots) {
-      const { display } = root.node.object;
-      let ancestor: Container | null = display;
+    while (ancestor && ancestor !== stage) {
+      ancestor = ancestor.parent;
+    }
 
-      while (ancestor && ancestor !== stage) {
-        ancestor = ancestor.parent;
-      }
+    if (!ancestor) {
+      return;
+    }
 
-      if (!ancestor) {
-        continue;
-      }
+    const matrix = root.snap ? display.getGlobalTransform() : undefined;
+    const dpr = resolution();
 
-      const matrix = root.snap ? display.getGlobalTransform() : undefined;
-      const dpr = resolution();
+    if (matrix) {
+      const { a, b, c, d, tx, ty } = matrix;
+      const transform = [a, b, c, d, tx, ty, dpr];
 
-      if (matrix) {
-        const { a, b, c, d, tx, ty } = matrix;
-        const transform = [a, b, c, d, tx, ty, dpr];
-
-        if (transform.some((value, i) => value !== root.transform?.[i])) {
-          root.transform = transform;
-          dirty.add(root);
-        }
-      }
-
-      observe(root.node, fontVersion.peek());
-
-      if (dirty.delete(root) || (viewportChanged && root.bounds === 'viewport')) {
-        const bounds = root.bounds === 'viewport' ? { x: 0, y: 0, ...viewport.size.peek() } : root.bounds;
-
-        pending.push({ root, tree: snapshot(root.node), bounds, snap: pixelSnap(matrix, dpr) });
+      if (transform.some((value, i) => value !== root.transform?.[i])) {
+        root.transform = transform;
+        dirty.add(root);
       }
     }
 
-    return pending;
+    observe(root.node, fontVersion.peek());
+
+    if (dirty.delete(root) || (viewportChanged && root.bounds === 'viewport')) {
+      const bounds = root.bounds === 'viewport' ? { x: 0, y: 0, ...viewport.size.peek() } : root.bounds;
+
+      return { root, tree: snapshot(root.node), bounds, snap: pixelSnap(matrix, dpr) };
+    }
+
+    return undefined;
   }
 
   function flush(viewportChanged: boolean): void {
-    const pending = prepare(viewportChanged);
+    const pending: NonNullable<ReturnType<typeof prepare>>[] = [];
+    const dependent: { root: Root; depth: number }[] = [];
     const version = fontVersion.peek();
     const errors: unknown[] = [];
 
-    for (const { root, tree, bounds, snap } of pending) {
-      if (root.node.scope.disposed) {
-        continue;
+    function apply(placement: ReturnType<typeof prepare>): void {
+      if (!placement || placement.root.node.scope.disposed) {
+        return;
       }
+
+      const { root, tree, bounds, snap } = placement;
 
       try {
         const result = root.adapter.compute(tree, bounds, (id, size) => id.measurement!.measure(size, fonts, version));
@@ -408,6 +407,33 @@ export function createLayoutRuntime({
       } catch (error) {
         errors.push(error);
       }
+    }
+
+    for (const root of roots) {
+      const display = root.node.object.display;
+
+      if (allocationDependentRoots.has(display)) {
+        let depth = 0;
+
+        for (let parent = display.parent; parent; parent = parent.parent) {
+          depth++;
+        }
+
+        dependent.push({ root, depth });
+      } else {
+        const placement = prepare(root, viewportChanged);
+
+        if (placement) {
+          pending.push(placement);
+        }
+      }
+    }
+
+    pending.forEach(apply);
+
+    // An inner scroll window can inherit its allocation from another list.
+    for (const { root } of dependent.sort((a, b) => a.depth - b.depth)) {
+      apply(prepare(root, viewportChanged));
     }
 
     throwCollectedErrors(errors, 'Pixora layout failed.');

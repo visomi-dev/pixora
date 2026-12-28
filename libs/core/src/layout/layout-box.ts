@@ -10,3 +10,6 @@ export const layoutBoxes = new WeakMap<
     apply: (size?: Pick<LayoutRect, 'width' | 'height'>) => void;
   }
 >();
+
+// A nested root whose bounds are derived from an ancestor's layout allocation.
+export const allocationDependentRoots = new WeakSet<Container>();
