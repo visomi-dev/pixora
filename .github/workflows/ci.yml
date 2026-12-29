@@ -131,9 +131,14 @@ jobs:
           odin_bin=$(find "$odin_dir" -name odin -xtype f -executable -print -quit)
           test -n "$odin_bin"
           dirname "$odin_bin" >> "$GITHUB_PATH"
-      - name: Check and test Odin
+      - name: Install the WebAssembly linker
         if: steps.selection.outputs.has-odin == 'true'
-        run: pnpm nx "$NX_TASK_COMMAND" -t odin-test
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends lld
+      - name: Check, test and build Odin
+        if: steps.selection.outputs.has-odin == 'true'
+        run: pnpm nx "$NX_TASK_COMMAND" -t odin-test odin-build
 
   e2e:
     name: E2E (${{ matrix.project }})

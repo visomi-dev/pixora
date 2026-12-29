@@ -1,3 +1,5 @@
+#+build !js
+
 package pixora
 
 import "core:mem"
