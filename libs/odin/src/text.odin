@@ -30,6 +30,7 @@ Text :: struct {
 	value: string,
 	font, fallback: ^Font,
 	size, spacing, line_height: f32,
+	wrap_width: f32,
 	color, stroke_color: Color,
 	stroke_width: f32,
 	align: Text_Align,
@@ -93,12 +94,12 @@ line_width :: proc(t: ^Text, line: string) -> f32 {
 @(private)
 line_at :: proc(value: string) -> (line, tail: string, more: bool) {
 	for c, i in value {
-		if c == '\n' {
-			end := i
+		if c == '\n' || c == '\r' {
+			next := i + 1
 
-			if end > 0 && value[end - 1] == '\r' { end -= 1 }
+			if c == '\r' && next < len(value) && value[next] == '\n' { next += 1 }
 
-			return value[:end], value[i + 1:], true
+			return value[:i], value[next:], true
 		}
 	}
 
@@ -115,17 +116,15 @@ text_measure :: proc(t: ^Text) -> Vec2 {
 	if t.font == nil || t.size <= 0 { return {} }
 
 	size: Vec2
-	tail := t.value
+	lines := text_lines(t)
 
 	for {
-		line, rest, more := line_at(tail)
+		line, more := next_text_line(t, &lines)
 
 		size.x = max(size.x, line_width(t, line))
 		size.y += text_line_height(t)
 
 		if !more { break }
-
-		tail = rest
 	}
 
 	return size
@@ -292,12 +291,16 @@ blend_glyph_bitmap :: proc(dst: []u8, offset: int, bitmap: [^]u8, size: [2]int) 
 }
 
 @(private)
-frame_text :: proc(f: ^Frame, t: ^Text, transform: Transform) {
+frame_text :: proc(f: ^Frame, t: ^Text, transform: Draw_State) {
 	if t.font == nil || t.size <= 0 || t.value == "" { return }
 
 	size := text_measure(t)
-	scale := f.atlas.device_scale * abs(transform.scale)
-	tail := t.value
+	// Rotation, skew and per-axis scaling reuse the same raster as the untransformed text.
+	scale := f.atlas.device_scale * transform.text_scale
+
+	if !(scale > 0 && scale <= max(f32) / t.size) { return }
+
+	lines := text_lines(t)
 	ascent, descent: i32
 
 	stb.GetFontVMetrics(&t.font.info, &ascent, &descent, nil)
@@ -306,7 +309,7 @@ frame_text :: proc(f: ^Frame, t: ^Text, transform: Transform) {
 	y := baseline - size.y * t.anchor.y
 
 	for {
-		line, rest, more := line_at(tail)
+		line, more := next_text_line(t, &lines)
 		align := f32(int(t.align)) / 2
 		left := (size.x - line_width(t, line)) * align - size.x * t.anchor.x
 
@@ -320,14 +323,13 @@ frame_text :: proc(f: ^Frame, t: ^Text, transform: Transform) {
 
 		if !more { break }
 
-		tail = rest
 		y += line_height
 	}
 }
 
 @(private)
 Text_Line :: struct {
-	transform: Transform,
+	transform: Draw_State,
 	origin: Vec2,
 	scale: f32,
 	outline: int,

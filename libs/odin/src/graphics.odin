@@ -163,7 +163,7 @@ move_to :: proc(g: ^Graphics, x, y: f32) {
 
 // Appends a distinct point, starting from the origin if no open path is active.
 line_to :: proc(g: ^Graphics, x, y: f32) {
-	if g.styled || len(g.paths) == 0 { move_to(g, 0, 0) }
+	if !open_path(g) { move_to(g, 0, 0) }
 
 	if g.points[len(g.points) - 1] != (Vec2{x, y}) { add_point(g, {x, y}) }
 }

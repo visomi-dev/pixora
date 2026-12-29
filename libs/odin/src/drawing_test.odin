@@ -22,7 +22,10 @@ tree_inherits_transform_alpha_and_visibility_in_draw_order :: proc(t: ^testing.T
 	sprite := object_add(panel, .Sprite)
 
 	sprite.x, sprite.y, sprite.alpha = 1, 2, 0.5
-	sprite.sprite = {&texture, {2, 4}}
+	sprite.sprite = {
+		texture = &texture,
+		size = {2, 4},
+	}
 	overlay := object_add(panel, .Graphics)
 
 	rect(&overlay.graphics, 0, 0, 2, 2)
@@ -43,8 +46,8 @@ tree_inherits_transform_alpha_and_visibility_in_draw_order :: proc(t: ^testing.T
 	testing.expect_value(t, frame.vertices[2].position, Vec2{34, 64})
 	testing.expect_value(t, frame.vertices[0].color[3], f32(0.1))
 	testing.expect_value(t, len(frame.commands), 2)
-	testing.expect_value(t, frame.commands[0], Draw_Command{&texture, 0, 6})
-	testing.expect_value(t, frame.commands[1], Draw_Command{nil, 6, 6})
+	testing.expect_value(t, frame.commands[0], Draw_Command{texture = &texture, first = 0, count = 6, blend = .Normal})
+	testing.expect_value(t, frame.commands[1], Draw_Command{texture = nil, first = 6, count = 6, blend = .Normal})
 	destroy(panel)
 	frame_build(&frame, root, 1)
 	testing.expect_value(t, len(frame.vertices), 0)
@@ -108,7 +111,7 @@ frame_draw_places_shared_meshes_in_order_and_reuses_warm_storage :: proc(t: ^tes
 	testing.expect_value(t, frame.vertices[4].position, Vec2{22, 40})
 	testing.expect_value(t, frame.vertices[8].position, Vec2{46, 58})
 	testing.expect_value(t, len(frame.commands), 3)
-	testing.expect_value(t, frame.commands[1], Draw_Command{&texture, 6, 6})
+	testing.expect_value(t, frame.commands[1], Draw_Command{texture = &texture, first = 6, count = 6, blend = .Normal})
 	allocated := tracker.total_memory_allocated
 
 	for _ in 0 ..< 12 {
@@ -187,7 +190,7 @@ vertical_gradient_draws_a_textureless_strip_at_each_stop :: proc(t: ^testing.T) 
 	testing.expect_value(t, len(frame.vertices), 6)
 	testing.expect_value(t, len(frame.indices), 12)
 	testing.expect_value(t, len(frame.commands), 1)
-	testing.expect_value(t, frame.commands[0], Draw_Command{nil, 0, 12})
+	testing.expect_value(t, frame.commands[0], Draw_Command{texture = nil, first = 0, count = 12, blend = .Normal})
 	colors := [?][4]f32{{1, 0, 0, 0.4}, {0, 1, 0, 0.25}, {0, 0, 1, 0}}
 	rows := [?]f32{10, 35, 110}
 

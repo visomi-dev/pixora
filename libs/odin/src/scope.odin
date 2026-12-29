@@ -124,21 +124,24 @@ make_scope :: proc(parent: ^Scope_State) -> ^Scope_State {
 	owner := new(Scope_State, state.allocator)
 
 	owner.key = insert_slot(owner)
-	owner.parent = parent
 
-	if parent != nil {
-		owner.previous_sibling = parent.last_child
-
-		if parent.last_child == nil {
-			parent.first_child = owner
-		} else {
-			parent.last_child.next_sibling = owner
-		}
-
-		parent.last_child = owner
-	}
+	if parent != nil { attach_child_scope(owner, parent) }
 
 	return owner
+}
+
+@(private)
+attach_child_scope :: proc(owner, parent: ^Scope_State) {
+	owner.parent = parent
+	owner.previous_sibling = parent.last_child
+
+	if parent.last_child == nil {
+		parent.first_child = owner
+	} else {
+		parent.last_child.next_sibling = owner
+	}
+
+	parent.last_child = owner
 }
 
 @(private)
@@ -161,7 +164,7 @@ detach_child :: proc(owner: ^Scope_State) {
 		owner.next_sibling.previous_sibling = owner.previous_sibling
 	}
 
-	owner.parent = nil
+	owner.parent, owner.previous_sibling, owner.next_sibling = nil, nil, nil
 }
 
 @(private)

@@ -24,7 +24,8 @@ Texture :: struct {
 // A textured quad whose zero size uses the texture dimensions.
 Sprite :: struct {
 	texture: ^Texture,
-	size: Vec2,
+	size, anchor: Vec2,
+	source: Rect,
 }
 
 // Selects the payload interpreted during scene traversal.
@@ -41,6 +42,13 @@ Object :: struct {
 	scope: Scope,
 	kind: Object_Kind,
 	x, y, scale, alpha: f32,
+	rotation: f32,
+	scale_axes, skew, pivot: Vec2,
+	tint: Color,
+	blend: Blend_Mode,
+	filters: []Filter,
+	mask: Mask,
+	first_mask_user, previous_mask_user, next_mask_user: ^Object,
 	visible: bool,
 	graphics: Graphics,
 	sprite: Sprite,
@@ -68,24 +76,15 @@ object_create :: proc(owner: Scope, kind: Object_Kind = .Container, parent: ^Obj
 		scope = create_child(owner if parent == nil else parent.scope),
 		kind = kind,
 		scale = 1,
+		scale_axes = {1, 1},
+		tint = 0xffffff,
 		alpha = 1,
 		visible = true,
-		parent = parent,
 		allocator = allocator,
 	}
 	obj.graphics.allocator = allocator
 
-	if parent != nil {
-		obj.previous = parent.last_child
-
-		if obj.previous == nil {
-			parent.first_child = obj
-		} else {
-			obj.previous.next = obj
-		}
-
-		parent.last_child = obj
-	}
+	if parent != nil { link_object(obj, parent, nil) }
 
 	on_destroy(obj.scope, obj, release_object)
 
@@ -104,19 +103,10 @@ destroy :: proc(obj: ^Object) {
 
 @(private)
 release_object :: proc(obj: ^Object) {
-	if obj.parent != nil {
-		if obj.previous == nil {
-			obj.parent.first_child = obj.next
-		} else {
-			obj.previous.next = obj.next
-		}
+	unlink_object(obj)
+	object_set_mask(obj, nil)
 
-		if obj.next == nil {
-			obj.parent.last_child = obj.previous
-		} else {
-			obj.next.previous = obj.previous
-		}
-	}
+	for obj.first_mask_user != nil { object_set_mask(obj.first_mask_user, nil) }
 
 	graphics_destroy(&obj.graphics)
 	free(obj, obj.allocator)
