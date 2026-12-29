@@ -17,19 +17,24 @@ export function createTextures(gl) {
   }
 
   function upload(entry, words, start, bytes) {
-    const rgba = words[start + 3] === 1;
+    const offset = words[start];
+    const width = words[start + 1];
+    const height = words[start + 2];
+    const format = words[start + 3];
+    const rgba = format !== 2;
+    const pixels = format === 1 ? premultiply(bytes.subarray(offset, offset + width * height * 4)) : bytes;
 
     gl.texImage2D(
       gl.TEXTURE_2D,
       0,
       rgba ? gl.RGBA8 : gl.R8,
-      words[start + 1],
-      words[start + 2],
+      width,
+      height,
       0,
       rgba ? gl.RGBA : gl.RED,
       gl.UNSIGNED_BYTE,
-      bytes,
-      words[start],
+      pixels,
+      format === 1 ? 0 : offset,
     );
 
     entry.revision = words[start + 4];
@@ -79,4 +84,19 @@ export function createTextures(gl) {
       watched.clear();
     },
   };
+}
+
+// Convert caller-owned straight pixels at upload, without mutating their WASM storage.
+function premultiply(source) {
+  const pixels = new Uint8Array(source);
+
+  for (let i = 0; i < pixels.length; i += 4) {
+    const alpha = pixels[i + 3] / 255;
+
+    pixels[i] = Math.round(pixels[i] * alpha);
+    pixels[i + 1] = Math.round(pixels[i + 1] * alpha);
+    pixels[i + 2] = Math.round(pixels[i + 2] * alpha);
+  }
+
+  return pixels;
 }

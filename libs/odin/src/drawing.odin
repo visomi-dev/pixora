@@ -9,8 +9,9 @@ Color :: u32
 
 // Describes whether the renderer reads four color channels or an alpha mask.
 Texture_Format :: enum {
-	Rgba,
-	Alpha,
+	Rgba, // Straight RGBA8 supplied by the caller.
+	Alpha, // Single-channel coverage.
+	Premultiplied_Rgba, // RGBA8 whose RGB channels already include alpha.
 }
 
 // Pixel data and a revision counter that lets renderers detect updates.
@@ -20,6 +21,21 @@ Texture :: struct {
 	pixels: []u8,
 	revision: u32,
 	lifetime: Scope, // Managed textures notify backend caches before releasing the pixels.
+}
+
+// Copies straight RGBA8 pixels into an equally sized destination, which may be the source.
+premultiply_rgba :: proc(destination, source: []u8) {
+	assert(len(destination) == len(source) && len(source) % 4 == 0)
+
+	for i := 0; i < len(source); i += 4 {
+		alpha := u16(source[i + 3])
+
+		for channel in i ..< i + 3 {
+			destination[channel] = u8((u16(source[channel]) * alpha + 127) / 255)
+		}
+
+		destination[i + 3] = u8(alpha)
+	}
 }
 
 // A textured quad whose zero size uses the texture dimensions.

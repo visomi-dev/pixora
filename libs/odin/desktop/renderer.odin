@@ -16,6 +16,7 @@ Renderer :: struct {
 	program, vao, vertices, indices: u32,
 	mode, premultiply, projection: i32,
 	blend: px.Blend_Mode,
+	rgba: bool,
 	effects: Render_Effects,
 	textures: map[^px.Texture]Gpu_Texture,
 }
@@ -169,7 +170,12 @@ renderer_draw :: proc(r: ^Renderer, render: px.App_Render, backing: [2]i32) {
 draw_command :: proc(r: ^Renderer, frame: ^px.Frame, command: px.Draw_Command) {
 	switch command.kind {
 	case .Draw:
-		if command.blend != r.blend { set_blend(r, command.blend) }
+		rgba := command.texture != nil && command.texture.format != .Alpha
+
+		if command.blend != r.blend || rgba != r.rgba {
+			r.rgba = rgba
+			set_blend(r, command.blend)
+		}
 
 		bind_texture(r, command.texture)
 		draw_indices(command)
@@ -193,7 +199,9 @@ set_blend :: proc(r: ^Renderer, mode: px.Blend_Mode) {
 	gl.Uniform1i(r.premultiply, i32(mode != .Normal))
 	switch mode {
 	case .Normal, .Inherit:
-		gl.BlendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+		source: u32 = gl.ONE if r.rgba else gl.SRC_ALPHA
+
+		gl.BlendFuncSeparate(source, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
 	case .Add:
 		gl.BlendFunc(gl.ONE, gl.ONE)
 	case .Multiply:
@@ -211,7 +219,7 @@ bind_texture :: proc(r: ^Renderer, texture: ^px.Texture) {
 		return
 	}
 
-	rgba := texture.format == .Rgba
+	rgba := texture.format != .Alpha
 
 	gl.Uniform1i(r.mode, 1 if rgba else 2)
 	entry, exists := r.textures[texture]
@@ -230,6 +238,17 @@ bind_texture :: proc(r: ^Renderer, texture: ^px.Texture) {
 		gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
 	}
 
+	pixels := texture.pixels
+	converted: []u8
+
+	defer delete(converted)
+
+	if texture.format == .Rgba {
+		converted = make([]u8, len(pixels))
+		px.premultiply_rgba(converted, pixels)
+		pixels = converted
+	}
+
 	gl.TexImage2D(
 		gl.TEXTURE_2D,
 		0,
@@ -239,7 +258,7 @@ bind_texture :: proc(r: ^Renderer, texture: ^px.Texture) {
 		0,
 		gl.RGBA if rgba else gl.RED,
 		gl.UNSIGNED_BYTE,
-		raw_data(texture.pixels),
+		raw_data(pixels),
 	)
 	entry.revision = texture.revision
 	r.textures[texture] = entry

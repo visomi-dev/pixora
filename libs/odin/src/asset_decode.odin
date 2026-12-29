@@ -68,11 +68,15 @@ asset_decode_texture :: proc(registry: ^Asset_Registry, entry: ^Asset_Entry, byt
 
 	if pixels == nil { return false }
 
+	rgba := pixels[:int(width) * int(height) * 4]
+
+	premultiply_rgba(rgba, rgba)
 	entry.scope = create_child(registry.scope)
 	entry.texture = {
 		width = int(width),
 		height = int(height),
-		pixels = pixels[:int(width) * int(height) * 4],
+		format = .Premultiplied_Rgba,
+		pixels = rgba,
 		lifetime = entry.scope,
 	}
 

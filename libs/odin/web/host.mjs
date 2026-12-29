@@ -82,6 +82,7 @@ export async function runWeb({ canvas, wasm, status, exports = {}, createAudio }
       mode: gl.getUniformLocation(program, 'mode'),
       premultiply: gl.getUniformLocation(program, 'premultiply'),
       blend: 1,
+      rgba: false,
       effects: undefined,
       x: 0,
       y: 0,
@@ -295,7 +296,15 @@ export async function runWeb({ canvas, wasm, status, exports = {}, createAudio }
     use_texture(key, info, managed) {
       const start = info / 4;
 
-      gl.uniform1i(renderer.mode, key === 0 ? 0 : words[start + 3]);
+      const format = key === 0 ? 0 : words[start + 3];
+      const rgba = format === 1 || format === 3;
+
+      if (rgba !== renderer.rgba) {
+        renderer.rgba = rgba;
+        setBlend(gl, renderer, renderer.blend);
+      }
+
+      gl.uniform1i(renderer.mode, rgba ? 1 : format);
 
       return key !== 0 && textures.use(key, words, start, bytes, managed);
     },

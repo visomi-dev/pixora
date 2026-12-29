@@ -58,3 +58,21 @@ function fakeGl() {
     },
   };
 }
+
+test('premultiplies straight uploads once and preserves premultiplied pixels and coverage', () => {
+  const { gl, uploaded } = fakeGl();
+  const textures = createTextures(gl);
+  const straight = Uint8Array.of(200, 100, 50, 128);
+  const premultiplied = Uint8Array.of(100, 50, 25, 128);
+  const coverage = Uint8Array.of(200);
+
+  textures.use(1, [0, 1, 1, 1, 0], 0, straight, false);
+  textures.use(2, [0, 1, 1, 3, 0], 0, premultiplied, true);
+  textures.use(3, [0, 1, 1, 2, 0], 0, coverage, false);
+  straight.set([255, 64, 32, 0]);
+  textures.use(1, [0, 1, 1, 1, 1], 0, straight, false);
+
+  assert.deepEqual(uploaded, [[100, 50, 25, 128], [100, 50, 25, 128], [200], [0, 0, 0, 0]]);
+  assert.deepEqual([...straight], [255, 64, 32, 0]);
+  textures.destroy();
+});

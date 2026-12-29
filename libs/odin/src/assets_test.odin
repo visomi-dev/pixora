@@ -170,3 +170,56 @@ assets_reject_duplicate_names_and_unknown_bundle_members :: proc(t: ^testing.T) 
 	testing.expect_value(t, asset_registry_init(&registry, scope, {assets = definitions[:]}), .Invalid_Manifest)
 	testing.expect_value(t, asset_registry_init(&registry, scope, {definitions[:1], bundles[:]}), .Invalid_Manifest)
 }
+
+@(test)
+decoded_textures_premultiply_color_before_filtering :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
+	scope := scope_create()
+	defer dispose(scope)
+
+	// A 32-bit TGA with opaque red, transparent blue and half-transparent green.
+	bytes := [?]byte {
+		0,
+		0,
+		2,
+		0,
+		0,
+		0,
+		0,
+		0,
+		0,
+		0,
+		0,
+		0,
+		3,
+		0,
+		1,
+		0,
+		32,
+		40,
+		0,
+		0,
+		255,
+		255,
+		255,
+		0,
+		0,
+		0,
+		0,
+		255,
+		0,
+		128,
+	}
+	definitions := [?]Asset_Definition{{name = "colors", kind = .Texture, source = bytes[:]}}
+	registry: Asset_Registry
+	lease: Asset_Lease
+
+	testing.expect_value(t, asset_registry_init(&registry, scope, {assets = definitions[:]}), .Ready)
+	testing.expect_value(t, asset_load(&registry, &lease, scope, "colors").status, .Ready)
+
+	texture := asset_get(&lease, "colors").(^Texture)
+	expected := [?]byte{255, 0, 0, 255, 0, 0, 0, 0, 0, 128, 0, 128}
+
+	testing.expect_value(t, (^[12]byte)(raw_data(texture.pixels))^, expected)
+}
