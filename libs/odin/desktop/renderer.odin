@@ -12,11 +12,6 @@ VERTEX_SHADER :: #load("../shaders/mesh.vert", string)
 FRAGMENT_SHADER :: #load("../shaders/mesh.frag", string)
 
 @(private)
-Gpu_Texture :: struct {
-	handle, revision: u32,
-}
-
-@(private)
 Renderer :: struct {
 	program, vao, vertices, indices: u32,
 	mode, premultiply, projection: i32,
@@ -140,8 +135,7 @@ compile_shader :: proc(kind: u32, source: [3]cstring) -> u32 {
 renderer_destroy :: proc(r: ^Renderer) {
 	gl.UseProgram(0)
 	destroy_effects(&r.effects)
-	for _, &texture in r.textures { gl.DeleteTextures(1, &texture.handle) }
-	delete(r.textures)
+	release_renderer_textures(r)
 	gl.DeleteBuffers(1, &r.indices)
 	gl.DeleteBuffers(1, &r.vertices)
 	gl.DeleteVertexArrays(1, &r.vao)
@@ -227,6 +221,7 @@ bind_texture :: proc(r: ^Renderer, texture: ^px.Texture) {
 
 		if entry.revision == texture.revision { return }
 	} else {
+		entry.release = watch_texture(r, texture)
 		gl.GenTextures(1, &entry.handle)
 		gl.BindTexture(gl.TEXTURE_2D, entry.handle)
 		gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
