@@ -1,0 +1,195 @@
+package pixora
+
+import "core:math"
+
+// Configuration for the owned frame, viewport and background. Redraws are on demand by default.
+App_Options :: struct {
+	viewport: Viewport_Options,
+	initial: Viewport_Measurement,
+	background: Color,
+	always_render: bool,
+}
+
+// Borrowed render data in logical drawing coordinates. Placement is measured in surface units.
+App_Render :: struct {
+	frame: ^Frame,
+	placement: Viewport_Placement,
+	logical_size: [2]f64,
+	pixel_ratio, density: f32,
+	background: Color,
+}
+
+// Centered drawing viewport in backing pixels, with an OpenGL bottom-left origin.
+App_Pixel_Viewport :: struct {
+	offset, size: [2]i32,
+}
+
+// Rounds the placement against the actual backing size, including fractional pixel density.
+app_pixel_viewport :: proc(placement: Viewport_Placement, backing: [2]i32) -> App_Pixel_Viewport {
+	surface := placement.size + 2 * placement.offset
+
+	if min(surface.x, surface.y) <= 0 || min(backing.x, backing.y) <= 0 { return {} }
+
+	pixels := ([2]f64)(backing) * placement.size / surface
+	size := [2]i32{max(1, i32(math.round(pixels.x))), max(1, i32(math.round(pixels.y)))}
+
+	return {(backing - size) / 2, size}
+}
+
+// A host tick supplies elapsed milliseconds and whether the surface is currently hidden.
+App_Tick :: struct {
+	elapsed_ms: f64,
+	hidden: bool,
+}
+
+// Reports errors by value. The next visible tick retries a failed submission.
+App_Frame_Result :: struct {
+	scene_error: string,
+	submit_failed: bool,
+}
+
+// Owns one frame loop and its resources. Keep this caller-owned struct at a stable address.
+App :: struct($Payload: typeid) {
+	scope: Scope,
+	root: ^Object,
+	viewport: Viewport,
+	scenes: Scene_Manager(Payload),
+	ticker: Ticker,
+	background: Color,
+	frame: Frame,
+	always_render, dirty, hidden, running, closed: bool,
+	tick_data: rawptr,
+	tick_callback: proc(data: rawptr, tick: App_Tick),
+}
+
+// Initializes an app and stages its first draw. Returns false for a live app or an invalid fit size.
+app_create :: proc(app: ^App($Payload), options: App_Options = {}) -> bool {
+	if !disposed(app.scope) || !viewport_valid(options.viewport) { return false }
+
+	app^ = {
+		scope = scope_create(),
+		background = options.background,
+		always_render = options.always_render,
+		dirty = true,
+	}
+	app.root = object_create(app.scope)
+	app.root.redraw_pending = &app.dirty
+
+	if options.viewport.mode == .Fit {
+		object_set_mask(app.root, Rect{{}, Vec2(options.viewport.design)})
+	}
+
+	frame_init(&app.frame)
+	scene_manager_init(&app.scenes, app.scope, app.root)
+	viewport_init(&app.viewport, app.scope, options.viewport, options.initial)
+
+	return true
+}
+
+// Coalesces redraw requests, including requests made while submitting the current frame.
+request_render :: proc(app: ^App($Payload)) {
+	if !app.closed && !disposed(app.scope) { app.dirty = true }
+}
+
+// Sets the app-wide update callback. Its data must live until it is replaced or the app closes.
+// The tick carries capped milliseconds and visibility. Raw display writes can request a draw.
+app_on_tick :: proc(app: ^App($Payload), data: ^$D, callback: proc(data: ^D, tick: App_Tick)) {
+	app.tick_data = data
+	app.tick_callback = transmute(proc(data: rawptr, tick: App_Tick))callback
+}
+
+// Advances one host tick. When idle or hidden the app does not build or submit a frame.
+app_run :: proc(
+	app: ^App($Payload),
+	tick: App_Tick,
+	data: ^$D,
+	submit: proc(data: ^D, render: App_Render) -> bool,
+) -> (
+	result: App_Frame_Result,
+) {
+	if app.running || app.closed || disposed(app.scope) { return }
+
+	app.running = true
+	defer app_end_frame(app, &result.scene_error)
+
+	if viewport_apply(&app.viewport) { app.dirty = true }
+
+	if app.closed { return }
+
+	if scene_manager_advance(&app.scenes, &result.scene_error) { app.dirty = true }
+
+	visible := app_visibility(app, tick.hidden)
+
+	app_update(app, {ticker_delta(app.ticker, tick.elapsed_ms), !visible}, &result.scene_error)
+
+	if app.closed || !visible || !(app.always_render || app.dirty) { return }
+
+	placement := app.viewport.placement
+	ratio := app.viewport.pixel_ratio
+	density := f32(placement.scale) * ratio
+
+	app.dirty = false
+	frame_build(&app.frame, app.root, density)
+
+	if app.closed { return }
+
+	result.submit_failed = !submit(
+		data,
+		{&app.frame, placement, peek(app.viewport.size), ratio, density, app.background},
+	)
+
+	if result.submit_failed { request_render(app) }
+
+	return
+}
+
+@(private)
+app_update :: proc(app: ^App($Payload), tick: App_Tick, report: ^string) {
+	if app.closed || app.ticker.paused { return }
+
+	if app.tick_callback != nil { app.tick_callback(app.tick_data, tick) }
+
+	scene_manager_update(&app.scenes, tick.elapsed_ms, &app.dirty, report)
+}
+
+@(private)
+app_visibility :: proc(app: ^App($Payload), hidden: bool) -> bool {
+	size := app.viewport.placement.size
+	was_hidden := app.hidden
+
+	app.hidden = hidden || size.x <= 0 || size.y <= 0
+
+	if was_hidden && !app.hidden { app.dirty = true }
+
+	return !app.hidden
+}
+
+// Stops the app, releases its resources and closes pending scene changes. Safe to call twice.
+app_destroy :: proc(app: ^App($Payload)) -> (scene_error: string) {
+	if app.closed || disposed(app.scope) { return }
+
+	app.closed = true
+	app.scenes.closed = true
+
+	if !app.running { app_release(app, &scene_error) }
+
+	return
+}
+
+@(private)
+app_end_frame :: proc(app: ^App($Payload), report: ^string) {
+	app.running = false
+
+	if app.closed { app_release(app, report) }
+}
+
+@(private)
+app_release :: proc(app: ^App($Payload), report: ^string) {
+	scene_manager_destroy(&app.scenes, report)
+	dispose(app.scope)
+	frame_destroy(&app.frame)
+	app^ = {
+		closed = true,
+		scenes = {closed = true},
+	}
+}

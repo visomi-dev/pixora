@@ -1,0 +1,336 @@
+package pixora
+
+// Result of registering a scene or finishing a queued change.
+Scene_Status :: enum {
+	Pending,
+	Succeeded,
+	Closed,
+	Duplicate,
+	Unregistered,
+	Missing_Base,
+	Setup_Failed,
+	Prepare_Failed,
+	Attach_Failed,
+}
+
+// Optional caller-owned receipt. Keep it alive until the transition finishes or the manager closes.
+Scene_Result :: struct {
+	status: Scene_Status,
+	error: string,
+}
+
+// A typed scene stack owned by an app. A game can use a union for its different scene payloads.
+Scene_Manager :: struct($Payload: typeid) {
+	owner: Scope,
+	root: ^Object,
+	definitions: map[string]Scene_Definition(Payload),
+	queue: [dynamic]Scene_Request(Payload),
+	head: int,
+	candidate: ^Scene_Entry,
+	entries: [dynamic]^Scene_Entry,
+	keys: [dynamic]string,
+	closed: bool,
+}
+
+@(private)
+Scene_Definition :: struct($Payload: typeid) {
+	data: rawptr,
+	setup: proc(data: rawptr, scene: ^Scene, payload: Payload) -> string,
+}
+
+@(private)
+Scene_Change :: enum {
+	Replace,
+	Push,
+	Pop,
+}
+
+@(private)
+Scene_Request :: struct($Payload: typeid) {
+	change: Scene_Change,
+	key: string,
+	payload: Payload,
+	modal: bool,
+	receipt: ^Scene_Result,
+}
+
+@(private)
+Scene_Entry :: struct {
+	scene: Scene,
+	key: string,
+	modal: bool,
+}
+
+// Registers a setup callback. Keep its data and key alive for the app's lifetime.
+scene_register :: proc(
+	manager: ^Scene_Manager($Payload),
+	key: string,
+	data: ^$D,
+	setup: proc(data: ^D, scene: ^Scene, payload: Payload) -> string,
+) -> Scene_Status {
+	if manager.closed || disposed(manager.owner) { return .Closed }
+
+	if key in manager.definitions { return .Duplicate }
+
+	manager.definitions[key] = {data, transmute(proc(data: rawptr, scene: ^Scene, payload: Payload) -> string)setup}
+
+	return .Succeeded
+}
+
+// Borrows the published stack in drawing order until the next commit. Treat the slice as read-only.
+scene_stack :: proc(manager: ^Scene_Manager($Payload)) -> []string {
+	return manager.keys[:]
+}
+
+// Queues a replacement. On commit, old entries exit from top to bottom before the new scene enters.
+scene_go_to :: proc(manager: ^Scene_Manager($Payload), key: string, payload: Payload, receipt: ^Scene_Result = nil) {
+	scene_enqueue(manager, {.Replace, key, payload, false, receipt})
+}
+
+// Queues an overlay. Modal overlays stop updates and tweens below them.
+scene_push :: proc(
+	manager: ^Scene_Manager($Payload),
+	key: string,
+	payload: Payload,
+	modal := false,
+	receipt: ^Scene_Result = nil,
+) {
+	scene_enqueue(manager, {.Push, key, payload, modal, receipt})
+}
+
+// Queues removal of the top overlay. The base scene stays in place.
+scene_pop :: proc(manager: ^Scene_Manager($Payload), receipt: ^Scene_Result = nil) {
+	scene_enqueue(manager, Scene_Request(Payload){change = .Pop, receipt = receipt})
+}
+
+@(private)
+scene_enqueue :: proc(manager: ^Scene_Manager($Payload), request: Scene_Request(Payload)) {
+	if manager.closed || disposed(manager.owner) {
+		scene_settle(request.receipt, .Closed)
+
+		return
+	}
+
+	scene_settle(request.receipt, .Pending)
+	append(&manager.queue, request)
+}
+
+@(private)
+scene_settle :: proc(receipt: ^Scene_Result, status: Scene_Status, error := "") {
+	if receipt != nil { receipt^ = {status, error} }
+}
+
+@(private)
+scene_manager_init :: proc(manager: ^Scene_Manager($Payload), owner: Scope, root: ^Object) {
+	manager^ = {
+		owner = owner,
+		root = root,
+	}
+	manager.queue.allocator = context.allocator
+	manager.entries.allocator = context.allocator
+	manager.keys.allocator = context.allocator
+	manager.definitions.allocator = context.allocator
+}
+
+@(private)
+scene_begin :: proc(manager: ^Scene_Manager($Payload), request: Scene_Request(Payload)) -> Scene_Result {
+	if request.change == .Push && len(manager.entries) == 0 { return {.Missing_Base, ""} }
+
+	definition, found := manager.definitions[request.key]
+
+	if !found { return {.Unregistered, ""} }
+
+	entry := new(Scene_Entry, manager.entries.allocator)
+
+	manager.candidate = entry
+	entry.key, entry.modal = request.key, request.modal
+	scene_init(&entry.scene, manager.owner)
+	failure := definition.setup(definition.data, &entry.scene, request.payload)
+
+	return {.Succeeded, ""} if failure == "" else {.Setup_Failed, failure}
+}
+
+@(private)
+scene_manager_advance :: proc(manager: ^Scene_Manager($Payload), report: ^string) -> bool {
+	if manager.head == len(manager.queue) { return false }
+
+	request := manager.queue[manager.head]
+
+	if request.change == .Pop {
+		changed := len(manager.entries) > 1
+
+		if changed {
+			scene_remove_top(manager, report)
+			scene_publish(manager, report)
+		}
+
+		if !manager.closed { scene_finish(manager, request.receipt, {.Succeeded, ""}) }
+
+		return changed
+	}
+
+	result := scene_attempt(manager, request, report)
+
+	if result.status != .Pending && !manager.closed { scene_finish(manager, request.receipt, result) }
+
+	return result.status == .Succeeded
+}
+
+@(private)
+scene_attempt :: proc(
+	manager: ^Scene_Manager($Payload),
+	request: Scene_Request(Payload),
+	report: ^string,
+) -> Scene_Result {
+	if manager.candidate == nil {
+		result := scene_begin(manager, request)
+
+		if result.status != .Succeeded { return result }
+	}
+
+	if manager.closed { return {} }
+
+	entry := manager.candidate
+	prepared := scene_prepare(&entry.scene, &manager.closed)
+
+	if prepared.error != "" { return {.Prepare_Failed, prepared.error} }
+
+	if prepared.pending || manager.closed { return {} }
+
+	if !scene_attach(manager, entry) { return {.Attach_Failed, ""} }
+
+	scene_commit(manager, request, entry, report)
+
+	return {.Succeeded, ""}
+}
+
+@(private)
+scene_attach :: proc(manager: ^Scene_Manager($Payload), entry: ^Scene_Entry) -> bool {
+	scene := &entry.scene
+
+	if disposed(scene.root_scope) || scene.root.parent != nil { return false }
+
+	// Keep the scene scope independent so preparation can cancel before its display is destroyed.
+	link_object(scene.root, manager.root, nil)
+
+	return true
+}
+
+@(private)
+scene_commit :: proc(
+	manager: ^Scene_Manager($Payload),
+	request: Scene_Request(Payload),
+	entry: ^Scene_Entry,
+	report: ^string,
+) {
+	if request.change == .Replace {
+		for len(manager.entries) > 0 { scene_remove_top(manager, report) }
+	}
+
+	append(&manager.entries, entry)
+	manager.candidate = nil
+	scene_publish(manager, report)
+	store_scene_error(report, scene_notify(&entry.scene, .Enter))
+}
+
+@(private)
+scene_publish :: proc(manager: ^Scene_Manager($Payload), report: ^string) {
+	clear(&manager.keys)
+	for entry in manager.entries { append(&manager.keys, entry.key) }
+
+	blocked := false
+
+	for i := len(manager.entries) - 1; i >= 0; i -= 1 {
+		entry := manager.entries[i]
+
+		if peek(entry.scene.paused) != blocked {
+			set(entry.scene.paused, blocked)
+			store_scene_error(report, scene_notify(&entry.scene, .Pause if blocked else .Resume))
+		}
+
+		blocked = blocked || entry.modal
+	}
+}
+
+@(private)
+scene_finish :: proc(manager: ^Scene_Manager($Payload), receipt: ^Scene_Result, result: Scene_Result) {
+	scene_drop_candidate(manager)
+	scene_settle(receipt, result.status, result.error)
+	manager.head += 1
+
+	if manager.head == len(manager.queue) {
+		clear(&manager.queue)
+		manager.head = 0
+	} else if manager.head >= len(manager.queue) - manager.head {
+		remaining := copy(manager.queue[:], manager.queue[manager.head:])
+
+		resize(&manager.queue, remaining)
+		manager.head = 0
+	}
+}
+
+@(private)
+scene_remove_top :: proc(manager: ^Scene_Manager($Payload), report: ^string) {
+	entry := pop(&manager.entries)
+
+	store_scene_error(report, scene_release(&entry.scene, true))
+	free(entry, manager.entries.allocator)
+}
+
+@(private)
+scene_drop_candidate :: proc(manager: ^Scene_Manager($Payload)) {
+	entry := manager.candidate
+
+	if entry == nil { return }
+
+	manager.candidate = nil
+	scene_release(&entry.scene, false)
+	free(entry, manager.entries.allocator)
+}
+
+@(private)
+scene_manager_destroy :: proc(manager: ^Scene_Manager($Payload), report: ^string) {
+	manager.closed = true
+	for request in manager.queue[manager.head:] { scene_settle(request.receipt, .Closed) }
+	scene_drop_candidate(manager)
+	for len(manager.entries) > 0 { scene_remove_top(manager, report) }
+
+	delete(manager.entries)
+	delete(manager.keys)
+	delete(manager.definitions)
+	delete(manager.queue)
+	manager^ = {
+		closed = true,
+	}
+}
+
+@(private)
+scene_manager_update :: proc(manager: ^Scene_Manager($Payload), ms: f64, dirty: ^bool, report: ^string) {
+	for entry in manager.entries {
+		if manager.closed { return }
+
+		scene := &entry.scene
+
+		if !peek(scene.paused) { scene_update(scene, manager, ms, dirty, report) }
+	}
+}
+
+@(private)
+scene_update :: proc(scene: ^Scene, manager: ^Scene_Manager($Payload), ms: f64, dirty: ^bool, report: ^string) {
+	if scene.tweens.first != nil {
+		dirty^ = true
+		tweens_advance(&scene.tweens, f32(ms))
+	}
+
+	for update in scene.updates {
+		if manager.closed { return }
+
+		dirty^ = true
+		store_scene_error(report, update.run(update.data, ms))
+	}
+}
+
+@(private)
+store_scene_error :: proc(report: ^string, failure: string) {
+	if report^ == "" { report^ = failure }
+}

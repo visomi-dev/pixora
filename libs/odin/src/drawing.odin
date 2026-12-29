@@ -56,6 +56,7 @@ Object :: struct {
 	frame_draw_data: rawptr,
 	frame_draw_callback: proc(_: rawptr, _: ^Frame_Draw),
 	first_child, last_child: ^Object,
+	redraw_pending: ^bool,
 	previous, next, parent: ^Object,
 	allocator: runtime.Allocator,
 }
@@ -84,7 +85,10 @@ object_create :: proc(owner: Scope, kind: Object_Kind = .Container, parent: ^Obj
 	}
 	obj.graphics.allocator = allocator
 
-	if parent != nil { link_object(obj, parent, nil) }
+	if parent != nil {
+		link_object(obj, parent, nil)
+		object_redraw(obj)
+	}
 
 	on_destroy(obj.scope, obj, release_object)
 
@@ -103,6 +107,7 @@ destroy :: proc(obj: ^Object) {
 
 @(private)
 release_object :: proc(obj: ^Object) {
+	object_redraw(obj)
 	unlink_object(obj)
 	object_set_mask(obj, nil)
 
@@ -112,8 +117,16 @@ release_object :: proc(obj: ^Object) {
 	free(obj, obj.allocator)
 }
 
+@(private)
+object_redraw :: proc(obj: ^Object) {
+	for node := obj; node != nil; node = node.parent {
+		if node.redraw_pending != nil { node.redraw_pending^ = true }
+	}
+}
+
 // Stores the destination and source for a property update owned by the scene node.
 Binding :: struct($T, $Source: typeid) {
+	object: ^Object,
 	property: ^T,
 	source: Source,
 	allocator: runtime.Allocator,
@@ -139,10 +152,13 @@ bind_computed :: proc(obj: ^Object, property: ^$T, source: Computed($S)) -> Effe
 bind_property :: proc(obj: ^Object, property: ^$T, source: $Source) -> Effect {
 	binding := new(Binding(T, Source), obj.allocator)
 
-	binding^ = {property, source, obj.allocator}
+	binding^ = {obj, property, source, obj.allocator}
 	on_destroy(obj.scope, binding, proc(b: ^Binding(T, Source)) { free(b, b.allocator) })
 
-	return effect(obj.scope, binding, proc(b: ^Binding(T, Source)) { b.property^ = T(get(b.source)) })
+	return effect(obj.scope, binding, proc(b: ^Binding(T, Source)) {
+		b.property^ = T(get(b.source))
+		object_redraw(b.object)
+	})
 }
 
 // Registers a reactive callback that rebuilds the graphics when its dependencies change.
@@ -162,15 +178,18 @@ draw_raw :: proc(obj: ^Object, data: rawptr, callback: proc(_: rawptr, _: ^Graph
 	obj.graphics.data = data
 	obj.graphics.callback = callback
 	stop(obj.graphics.effect)
-	obj.graphics.effect = effect(obj.scope, &obj.graphics, redraw)
+	obj.graphics.effect = effect(obj.scope, obj, redraw)
 }
 
 @(private)
-redraw :: proc(g: ^Graphics) {
+redraw :: proc(obj: ^Object) {
+	g := &obj.graphics
+
 	clear(&g.vertices)
 	clear(&g.indices)
 	clear(&g.paths)
 	clear(&g.points)
 	g.styled = false
 	g.callback(g.data, g)
+	object_redraw(obj)
 }

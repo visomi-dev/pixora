@@ -44,6 +44,8 @@ object_set_mask :: proc(obj: ^Object, mask: Mask) -> bool {
 		if source == nil || source == obj || source.kind != .Graphics { return false }
 	}
 
+	if obj.mask == mask { return true }
+
 	unlink_mask_user(obj)
 	obj.mask = mask
 
@@ -53,7 +55,10 @@ object_set_mask :: proc(obj: ^Object, mask: Mask) -> bool {
 		if obj.next_mask_user != nil { obj.next_mask_user.previous_mask_user = obj }
 
 		source.first_mask_user = obj
+		object_redraw(source)
 	}
+
+	object_redraw(obj)
 
 	return true
 }
@@ -73,6 +78,7 @@ unlink_mask_user :: proc(obj: ^Object) {
 	if obj.next_mask_user != nil { obj.next_mask_user.previous_mask_user = obj.previous_mask_user }
 
 	obj.previous_mask_user, obj.next_mask_user = nil, nil
+	object_redraw(source)
 }
 
 @(private)

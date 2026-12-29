@@ -8,9 +8,10 @@ object_move_before :: proc(obj: ^Object, before: ^Object) -> bool {
 
 	if before != nil && before.parent != parent { return false }
 
-	if before != obj {
+	if before != obj && obj.next != before {
 		unlink_object(obj)
 		link_object(obj, parent, before)
+		object_redraw(obj)
 	}
 
 	return true
@@ -38,11 +39,13 @@ object_reparent :: proc(obj, parent: ^Object) -> bool {
 
 	local := affine_compose(inverse, object_world_transform(obj))
 
+	object_redraw(obj)
 	detach_child(owner)
 	attach_child_scope(owner, destination)
 	unlink_object(obj)
 	link_object(obj, parent, nil)
 	set_object_transform(obj, local)
+	object_redraw(obj)
 
 	return true
 }
