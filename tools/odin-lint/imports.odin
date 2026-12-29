@@ -132,12 +132,7 @@ check_boundary :: proc(walk: ^Walk, request: string, pos: tokenizer.Pos, is_impo
 	collection, _, raw_path := strings.partition(request, ":")
 	vendor_path := filepath.clean(raw_path) or_else raw_path
 
-	if is_import &&
-	   collection == "vendor" &&
-	   (vendor_path == "sdl3" || vendor_path == "OpenGL") &&
-	   !app_package(filepath.dir(source), "desktop") {
-		report(walk.file, pos, .Boundaries, "Import this vendor package only from an app's desktop package.")
-	}
+	if is_import && platform_import_denied(walk.file, pos, collection, vendor_path) { return }
 
 	dest := resolve_request(walk, request)
 	real_dest := "" if dest == "" else workspace_path(dest)
@@ -146,9 +141,11 @@ check_boundary :: proc(walk: ^Walk, request: string, pos: tokenizer.Pos, is_impo
 		check_library_boundary(walk.file, pos, collection, dest, real_dest)
 	}
 
-	if is_import &&
-	   app_src_file(source) &&
-	   (imports_own_desktop(source, dest) || imports_own_desktop(source, real_dest)) {
+	if is_import && strings.has_prefix(source, "libs/odin/src/") && (platform_path(dest) || platform_path(real_dest)) {
+		report(walk.file, pos, .Boundaries, "Keep libs/odin/src independent of platform packages.")
+	}
+
+	if is_import && app_src_file(source) && (desktop_package(dest) || desktop_package(real_dest)) {
 		report(walk.file, pos, .Boundaries, "An app's src package cannot import a desktop package.")
 	}
 }
@@ -186,15 +183,47 @@ resolve_request :: proc(walk: ^Walk, request: string) -> string {
 	return filepath.join({filepath.dir(walk.file.tree.fullpath), normalized}) or_else ""
 }
 
-imports_own_desktop :: proc(source, dest: string) -> bool {
-	if !app_package(dest, "desktop") {
-		return false
+platform_import_denied :: proc(file: ^Source_File, pos: tokenizer.Pos, collection, vendor_path: string) -> bool {
+	source := file.tree.fullpath
+
+	if collection == "vendor" &&
+	   (vendor_path == "sdl3" || vendor_path == "OpenGL") &&
+	   !desktop_package(filepath.dir(source)) {
+		report(file, pos, .Boundaries, "Import SDL3 and OpenGL only from a platform desktop package.")
+
+		return true
 	}
 
-	from := strings.split(source, "/")
-	to := strings.split(dest, "/")
+	if strings.has_prefix(source, "libs/odin/src/") && !core_collection(collection, vendor_path) {
+		report(file, pos, .Boundaries, "Use only core, base and vendor:stb in libs/odin/src.")
 
-	return from[1] == to[1] && from[2] == to[2]
+		return true
+	}
+
+	return false
+}
+
+core_collection :: proc(collection, vendor_path: string) -> bool {
+	switch collection {
+	case "", "core", "base", "pixora":
+		return true
+	case "vendor":
+		return vendor_path == "stb" || strings.has_prefix(vendor_path, "stb/")
+	}
+
+	return false
+}
+
+platform_path :: proc(path: string) -> bool {
+	return desktop_package(path) || package_path(path, "libs/odin/web")
+}
+
+desktop_package :: proc(path: string) -> bool {
+	return package_path(path, "libs/odin/desktop") || app_package(path, "desktop")
+}
+
+package_path :: proc(path, root: string) -> bool {
+	return path == root || (len(path) > len(root) && strings.has_prefix(path, root) && path[len(root)] == '/')
 }
 
 app_src_file :: proc(path: string) -> bool {

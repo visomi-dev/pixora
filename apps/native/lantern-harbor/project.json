@@ -17,7 +17,8 @@
           "sh ../../../tools/odin-lint/strict-odin.sh --native-stb check desktop -collection:pixora=../../../libs/odin -target:windows_amd64 -vet -strict-style -vet-tabs"
         ],
         "parallel": false
-      }
+      },
+      "inputs": ["default", "^default"]
     },
     "odin-test": {
       "executor": "nx:run-commands",
@@ -30,7 +31,8 @@
           "sh ../../../tools/odin-lint/strict-odin.sh --native-stb test desktop -collection:pixora=../../../libs/odin -debug -sanitize:address -define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true -out:../../../dist/odin/harbor-desktop-test"
         ],
         "parallel": false
-      }
+      },
+      "inputs": ["default", "^default"]
     },
     "odin-build": {
       "executor": "nx:run-commands",
@@ -40,7 +42,8 @@
       "options": {
         "cwd": "apps/native/lantern-harbor",
         "command": "sh build-web.sh"
-      }
+      },
+      "inputs": ["default", "^default"]
     },
     "odin-build-linux": {
       "executor": "nx:run-commands",
@@ -50,7 +53,8 @@
       "options": {
         "cwd": "apps/native/lantern-harbor",
         "command": "sh build-linux.sh"
-      }
+      },
+      "inputs": ["default", "^default"]
     },
     "odin-smoke-linux": {
       "executor": "nx:run-commands",
@@ -59,7 +63,8 @@
       "options": {
         "cwd": "apps/native/lantern-harbor",
         "command": "xvfb-run -a -e /dev/stderr sh smoke-linux.sh ../../../dist/apps/native/lantern-harbor-linux/lantern-harbor"
-      }
+      },
+      "inputs": ["default", "^default"]
     },
     "odin-lint": {
       "executor": "nx:run-commands",

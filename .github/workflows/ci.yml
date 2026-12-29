@@ -117,8 +117,10 @@ jobs:
           fi
           projects=$(pnpm nx show projects "${selection[@]}" -t odin-lint --json)
           has_odin=$(jq 'length > 0' <<< "$projects")
+          has_platform=$(jq 'index("odin") != null or index("native-lantern-harbor") != null' <<< "$projects")
           has_linux_app=$(jq 'index("native-lantern-harbor") != null' <<< "$projects")
           echo "has-odin=$has_odin" >> "$GITHUB_OUTPUT"
+          echo "has-platform=$has_platform" >> "$GITHUB_OUTPUT"
           echo "has-linux-app=$has_linux_app" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/setup-odin
         if: steps.selection.outputs.has-odin == 'true'
@@ -137,11 +139,15 @@ jobs:
       - name: Install Odin build and smoke test dependencies
         if: steps.selection.outputs.has-odin == 'true'
         env:
+          HAS_PLATFORM: ${{ steps.selection.outputs.has-platform }}
           HAS_LINUX_APP: ${{ steps.selection.outputs.has-linux-app }}
         run: |
           packages=(lld)
+          if [ "$HAS_PLATFORM" = true ]; then
+            packages+=(libsdl3-dev)
+          fi
           if [ "$HAS_LINUX_APP" = true ]; then
-            packages+=(libsdl3-dev xvfb xauth x11-utils imagemagick libgl1-mesa-dri)
+            packages+=(xvfb xauth x11-utils imagemagick libgl1-mesa-dri)
           fi
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends "${packages[@]}"

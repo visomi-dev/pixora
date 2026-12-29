@@ -137,8 +137,7 @@ app_blur :: proc(app: ^App) {
 }
 
 patrol_advance :: proc(app: ^App, ms: f64) {
-	// Pixi's default 10 FPS minimum caps the time passed to a frame at 100 ms.
-	dt := clamp(ms, 0, 100)
+	dt := px.ticker_delta({}, ms)
 
 	px.tweens_advance(&app.scene.tweens, f32(dt), app_screen(app) == .Pause)
 

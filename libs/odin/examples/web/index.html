@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+
+    <title>Pixora example</title>
+
+    <style>
+      body {
+        margin: 0;
+      }
+
+      canvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+      }
+    </style>
+
+    <script src="./odin.js" defer></script>
+
+    <script type="module">
+      import { runWeb } from './host.mjs';
+
+      await runWeb({
+        canvas: document.querySelector('canvas'),
+        wasm: './example.wasm',
+        exports: { destroy: 'close' },
+      });
+    </script>
+  </head>
+
+  <body>
+    <canvas tabindex="0" aria-label="Pixora example"></canvas>
+  </body>
+</html>

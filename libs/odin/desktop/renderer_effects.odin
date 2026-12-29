@@ -1,66 +1,24 @@
-package main
+package desktop
 
 import "core:math"
 import gl "vendor:OpenGL"
 
 import px "pixora:src"
 
-import harbor "../src"
+@(private)
+LAYER_VERTEX :: #load("../shaders/layer.vert", string)
 
-LAYER_VERTEX :: `
-out vec2 texCoord;
-void main() {
-	vec2 corner = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
-	gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
-	texCoord = corner;
-}`
+@(private)
+LAYER_FRAGMENT :: #load("../shaders/layer.frag", string)
 
-LAYER_FRAGMENT :: `
-uniform sampler2D image;
-uniform int operation;
-uniform float opacity;
-uniform float coefficients[20];
-uniform vec2 stepSize;
-in vec2 texCoord;
-out vec4 color;
-
-vec4 sampleLayer(vec2 uv) {
-	if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return vec4(0.0);
-	return texture(image, uv);
-}
-
-vec4 transformColor(vec4 p) {
-	vec4 straight = vec4(p.a > 0.0 ? p.rgb / p.a : vec3(0.0), p.a);
-	vec4 result;
-	for (int row = 0; row < 4; ++row) {
-		int i = row * 5;
-		vec4 weights = vec4(coefficients[i], coefficients[i + 1], coefficients[i + 2], coefficients[i + 3]);
-		result[row] = dot(straight, weights) + coefficients[i + 4];
-	}
-	return vec4(result.rgb * result.a, result.a);
-}
-
-void main() {
-	vec4 p = sampleLayer(texCoord);
-	if (operation == 1) {
-		color = p * opacity;
-	} else if (operation == 2) {
-		color = transformColor(p);
-	} else if (operation == 3) {
-		color = p * 0.250301
-			+ (sampleLayer(texCoord - stepSize) + sampleLayer(texCoord + stepSize)) * 0.221461
-			+ (sampleLayer(texCoord - stepSize * 2.0) + sampleLayer(texCoord + stepSize * 2.0)) * 0.153388;
-	} else {
-		color = p;
-	}
-}`
-
+@(private)
 Surface :: struct {
 	fbo, image, stencil: u32,
 	size: [2]i32,
 	parent_mask_depth: int,
 }
 
+@(private)
 Render_Effects :: struct {
 	version, precision: cstring,
 	program: u32,
@@ -68,10 +26,12 @@ Render_Effects :: struct {
 	surfaces: [dynamic]Surface,
 	scratch: Surface,
 	offset, size: [2]i32,
+	logical: px.Vec2,
 	depth, mask_depth: int,
 	stencil_cleared: bool,
 }
 
+@(private)
 destroy_effects :: proc(e: ^Render_Effects) {
 	for &surface in e.surfaces { destroy_surface(&surface) }
 	delete(e.surfaces)
@@ -80,6 +40,7 @@ destroy_effects :: proc(e: ^Render_Effects) {
 	if e.program != 0 { gl.DeleteProgram(e.program) }
 }
 
+@(private)
 destroy_surface :: proc(surface: ^Surface) {
 	if surface.fbo == 0 { return }
 
@@ -89,6 +50,7 @@ destroy_surface :: proc(surface: ^Surface) {
 	if surface.stencil != 0 { gl.DeleteRenderbuffers(1, &surface.stencil) }
 }
 
+@(private)
 mask_test :: proc(depth: int) {
 	if depth == 0 {
 		gl.Disable(gl.STENCIL_TEST)
@@ -101,6 +63,7 @@ mask_test :: proc(depth: int) {
 	gl.StencilOp(gl.KEEP, gl.KEEP, gl.KEEP)
 }
 
+@(private)
 draw_mask :: proc(r: ^Renderer, command: px.Draw_Command) {
 	e := &r.effects
 
@@ -126,6 +89,7 @@ draw_mask :: proc(r: ^Renderer, command: px.Draw_Command) {
 	mask_test(e.mask_depth)
 }
 
+@(private)
 bind_surface :: proc(surface: ^Surface, size: [2]i32, stencil: bool) {
 	if surface.fbo == 0 {
 		gl.GenFramebuffers(1, &surface.fbo)
@@ -155,6 +119,7 @@ bind_surface :: proc(surface: ^Surface, size: [2]i32, stencil: bool) {
 	gl.FramebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, surface.stencil)
 }
 
+@(private)
 begin_layer :: proc(r: ^Renderer) {
 	e := &r.effects
 
@@ -173,6 +138,7 @@ begin_layer :: proc(r: ^Renderer) {
 	gl.Clear(gl.STENCIL_BUFFER_BIT)
 }
 
+@(private)
 use_layer_program :: proc(e: ^Render_Effects) -> bool {
 	if e.program != 0 {
 		gl.UseProgram(e.program)
@@ -180,7 +146,7 @@ use_layer_program :: proc(e: ^Render_Effects) -> bool {
 		return true
 	}
 
-	e.program = link_program(e.version, e.precision, LAYER_VERTEX, LAYER_FRAGMENT)
+	e.program = link_program(e.version, e.precision, cstring(LAYER_VERTEX), cstring(LAYER_FRAGMENT))
 
 	if e.program == 0 { return false }
 
@@ -194,8 +160,9 @@ use_layer_program :: proc(e: ^Render_Effects) -> bool {
 	return true
 }
 
-layer_scissor :: proc(bounds: px.Rect, size, offset: [2]i32) {
-	scale := px.Vec2{f32(size.x) / harbor.WIDTH, f32(size.y) / harbor.HEIGHT}
+@(private)
+layer_scissor :: proc(bounds: px.Rect, size, offset: [2]i32, logical: px.Vec2) {
+	scale := px.Vec2{f32(size.x) / logical.x, f32(size.y) / logical.y}
 	lo, hi := bounds.origin * scale, (bounds.origin + bounds.size) * scale
 	x0 := i32(math.floor(clamp(lo.x, 0, f32(size.x))))
 	y0 := i32(math.floor(clamp(lo.y, 0, f32(size.y))))
@@ -206,16 +173,18 @@ layer_scissor :: proc(bounds: px.Rect, size, offset: [2]i32) {
 	gl.Scissor(offset.x + x0, offset.y + size.y - y1, x1 - x0, y1 - y0)
 }
 
+@(private)
 filter_pass :: proc(e: ^Render_Effects, source, target: ^Surface, bounds: px.Rect, operation: i32) {
 	bind_surface(target, e.size, target.stencil != 0)
 	gl.ClearBufferfv(gl.COLOR, 0, raw_data([]f32{0, 0, 0, 0}))
-	layer_scissor(bounds, e.size, {})
+	layer_scissor(bounds, e.size, {}, e.logical)
 	gl.BindTexture(gl.TEXTURE_2D, source.image)
 	gl.Uniform1i(e.operation, operation)
 	gl.DrawArrays(gl.TRIANGLES, 0, 3)
 	gl.Disable(gl.SCISSOR_TEST)
 }
 
+@(private)
 filter_layer :: proc(e: ^Render_Effects, layer: ^px.Frame_Layer, source, target: ^Surface) -> ^Surface {
 	input, output := source, target
 
@@ -237,9 +206,9 @@ filter_layer :: proc(e: ^Render_Effects, layer: ^px.Frame_Layer, source, target:
 
 			if !(strength > 0 && strength <= max(f32) / 4) { continue }
 
-			gl.Uniform2f(e.step_size, strength / harbor.WIDTH, 0)
+			gl.Uniform2f(e.step_size, strength / e.logical.x, 0)
 			filter_pass(e, input, output, layer.bounds, 3)
-			gl.Uniform2f(e.step_size, 0, strength / harbor.HEIGHT)
+			gl.Uniform2f(e.step_size, 0, strength / e.logical.y)
 			filter_pass(e, output, input, layer.bounds, 3)
 			continue
 		}
@@ -250,6 +219,7 @@ filter_layer :: proc(e: ^Render_Effects, layer: ^px.Frame_Layer, source, target:
 	return input
 }
 
+@(private)
 end_layer :: proc(r: ^Renderer, layer: ^px.Frame_Layer) {
 	e := &r.effects
 
@@ -275,7 +245,7 @@ end_layer :: proc(r: ^Renderer, layer: ^px.Frame_Layer) {
 
 	if !render { return }
 
-	layer_scissor(layer.bounds, e.size, offset)
+	layer_scissor(layer.bounds, e.size, offset, e.logical)
 	gl.BlendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
 	gl.Uniform1i(e.operation, 0)
 	gl.BindTexture(gl.TEXTURE_2D, source.image)

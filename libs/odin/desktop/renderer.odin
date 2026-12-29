@@ -1,54 +1,31 @@
-package main
+package desktop
 
 import "core:fmt"
 import gl "vendor:OpenGL"
 
 import px "pixora:src"
 
-import harbor "../src"
+@(private)
+VERTEX_SHADER :: #load("../shaders/mesh.vert", string)
 
-VERTEX_SHADER :: `
-layout(location = 0) in vec2 position;
-layout(location = 1) in vec2 uv;
-layout(location = 2) in vec4 color;
-uniform vec2 projection;
-out vec2 texCoord;
-out vec4 tint;
-void main() {
-	gl_Position = vec4(position * projection + vec2(-1.0, 1.0), 0.0, 1.0);
-	texCoord = uv;
-	tint = color;
-}`
+@(private)
+FRAGMENT_SHADER :: #load("../shaders/mesh.frag", string)
 
-FRAGMENT_SHADER :: `
-uniform sampler2D image;
-uniform int mode;
-uniform bool premultiply;
-in vec2 texCoord;
-in vec4 tint;
-out vec4 color;
-void main() {
-	color = tint;
-	if (mode == 1) {
-		color *= texture(image, texCoord);
-	} else if (mode == 2) {
-		color.a *= texture(image, texCoord).r;
-	}
-	if (premultiply) color.rgb *= color.a;
-}`
-
+@(private)
 Gpu_Texture :: struct {
 	handle, revision: u32,
 }
 
+@(private)
 Renderer :: struct {
 	program, vao, vertices, indices: u32,
-	mode, premultiply: i32,
+	mode, premultiply, projection: i32,
 	blend: px.Blend_Mode,
 	effects: Render_Effects,
 	textures: map[^px.Texture]Gpu_Texture,
 }
 
+@(private)
 renderer_init :: proc(r: ^Renderer, get_proc: gl.Set_Proc_Address_Type, es: bool) -> bool {
 	version: cstring = "#version 330 core\n"
 	precision: cstring = ""
@@ -63,7 +40,7 @@ renderer_init :: proc(r: ^Renderer, get_proc: gl.Set_Proc_Address_Type, es: bool
 
 	r.effects.version = version
 	r.effects.precision = "precision highp float;\n" if es else ""
-	r.program = link_program(version, precision, VERTEX_SHADER, FRAGMENT_SHADER)
+	r.program = link_program(version, precision, cstring(VERTEX_SHADER), cstring(FRAGMENT_SHADER))
 
 	if r.program == 0 { return false }
 
@@ -83,7 +60,7 @@ renderer_init :: proc(r: ^Renderer, get_proc: gl.Set_Proc_Address_Type, es: bool
 	gl.VertexAttribPointer(2, 4, gl.FLOAT, false, stride, offset_of(px.Vertex, color))
 
 	gl.UseProgram(r.program)
-	gl.Uniform2f(gl.GetUniformLocation(r.program, "projection"), 2.0 / harbor.WIDTH, -2.0 / harbor.HEIGHT)
+	r.projection = gl.GetUniformLocation(r.program, "projection")
 	gl.Uniform1i(gl.GetUniformLocation(r.program, "image"), 0)
 	r.mode = gl.GetUniformLocation(r.program, "mode")
 	gl.ActiveTexture(gl.TEXTURE0)
@@ -91,11 +68,11 @@ renderer_init :: proc(r: ^Renderer, get_proc: gl.Set_Proc_Address_Type, es: bool
 	r.premultiply = gl.GetUniformLocation(r.program, "premultiply")
 	set_blend(r, .Normal)
 	gl.PixelStorei(gl.UNPACK_ALIGNMENT, 1)
-	gl.ClearColor(7.0 / 255, 15.0 / 255, 28.0 / 255, 1)
 
 	return true
 }
 
+@(private)
 link_program :: proc(version, precision, vertex_source, fragment_source: cstring) -> u32 {
 	vertex := compile_shader(gl.VERTEX_SHADER, {version, "", vertex_source})
 
@@ -125,7 +102,7 @@ link_program :: proc(version, precision, vertex_source, fragment_source: cstring
 		length: i32
 
 		gl.GetProgramInfoLog(program, len(log), &length, raw_data(log[:]))
-		fmt.eprintf("Could not link the patrol shaders: %s\n", log[:length])
+		fmt.eprintf("Could not link the frame shaders: %s\n", log[:length])
 		gl.DeleteProgram(program)
 
 		return 0
@@ -134,6 +111,7 @@ link_program :: proc(version, precision, vertex_source, fragment_source: cstring
 	return program
 }
 
+@(private)
 compile_shader :: proc(kind: u32, source: [3]cstring) -> u32 {
 	shader := gl.CreateShader(kind)
 	parts := source
@@ -149,7 +127,7 @@ compile_shader :: proc(kind: u32, source: [3]cstring) -> u32 {
 		length: i32
 
 		gl.GetShaderInfoLog(shader, len(log), &length, raw_data(log[:]))
-		fmt.eprintf("Could not compile a patrol shader: %s\n", log[:length])
+		fmt.eprintf("Could not compile a frame shader: %s\n", log[:length])
 		gl.DeleteShader(shader)
 
 		return 0
@@ -158,6 +136,7 @@ compile_shader :: proc(kind: u32, source: [3]cstring) -> u32 {
 	return shader
 }
 
+@(private)
 renderer_destroy :: proc(r: ^Renderer) {
 	gl.UseProgram(0)
 	destroy_effects(&r.effects)
@@ -170,7 +149,17 @@ renderer_destroy :: proc(r: ^Renderer) {
 	if r.program != 0 { gl.DeleteProgram(r.program) }
 }
 
-renderer_draw :: proc(r: ^Renderer, frame: ^px.Frame, offset, size: [2]i32) {
+@(private)
+renderer_draw :: proc(r: ^Renderer, render: px.App_Render, backing: [2]i32) {
+	pixels := px.app_pixel_viewport(render.placement, backing)
+	offset, size := pixels.offset, pixels.size
+	color := render.background
+	frame := render.frame
+	logical := px.Vec2(render.logical_size)
+
+	r.effects.logical = logical
+	gl.Uniform2f(r.projection, 2 / logical.x, -2 / logical.y)
+	gl.ClearColor(f32((color >> 16) & 255) / 255, f32((color >> 8) & 255) / 255, f32(color & 255) / 255, 1)
 	gl.Clear(gl.COLOR_BUFFER_BIT)
 	gl.Viewport(offset.x, offset.y, size.x, size.y)
 	gl.BufferData(gl.ARRAY_BUFFER, len(frame.vertices) * size_of(px.Vertex), raw_data(frame.vertices), gl.DYNAMIC_DRAW)
@@ -182,6 +171,7 @@ renderer_draw :: proc(r: ^Renderer, frame: ^px.Frame, offset, size: [2]i32) {
 	}
 }
 
+@(private)
 draw_command :: proc(r: ^Renderer, frame: ^px.Frame, command: px.Draw_Command) {
 	switch command.kind {
 	case .Draw:
@@ -198,10 +188,12 @@ draw_command :: proc(r: ^Renderer, frame: ^px.Frame, command: px.Draw_Command) {
 	}
 }
 
+@(private)
 draw_indices :: proc(command: px.Draw_Command) {
 	gl.DrawElements(gl.TRIANGLES, i32(command.count), gl.UNSIGNED_INT, rawptr(uintptr(command.first * size_of(u32))))
 }
 
+@(private)
 set_blend :: proc(r: ^Renderer, mode: px.Blend_Mode) {
 	r.blend = mode
 	gl.Uniform1i(r.premultiply, i32(mode != .Normal))
@@ -217,6 +209,7 @@ set_blend :: proc(r: ^Renderer, mode: px.Blend_Mode) {
 	}
 }
 
+@(private)
 bind_texture :: proc(r: ^Renderer, texture: ^px.Texture) {
 	if texture == nil {
 		gl.Uniform1i(r.mode, 0)

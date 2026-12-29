@@ -1,51 +1,47 @@
-const layerVertex = `#version 300 es
-out vec2 texCoord;
-void main() {
-	vec2 corner = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
-	gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
-	texCoord = corner;
-}`;
+function compileShader(gl, type, source) {
+  const shader = gl.createShader(type);
 
-const layerFragment = `#version 300 es
-precision highp float;
-uniform sampler2D image;
-uniform int operation;
-uniform float opacity;
-uniform float coefficients[20];
-uniform vec2 stepSize;
-in vec2 texCoord;
-out vec4 color;
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
 
-vec4 sampleLayer(vec2 uv) {
-	if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return vec4(0.0);
-	return texture(image, uv);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    const error = gl.getShaderInfoLog(shader);
+
+    gl.deleteShader(shader);
+
+    throw new Error(error);
+  }
+
+  return shader;
 }
 
-vec4 transformColor(vec4 p) {
-	vec4 straight = vec4(p.a > 0.0 ? p.rgb / p.a : vec3(0.0), p.a);
-	vec4 result;
-	for (int row = 0; row < 4; ++row) {
-		int i = row * 5;
-		vec4 weights = vec4(coefficients[i], coefficients[i + 1], coefficients[i + 2], coefficients[i + 3]);
-		result[row] = dot(straight, weights) + coefficients[i + 4];
-	}
-	return vec4(result.rgb * result.a, result.a);
-}
+/** Links shared GLSL sources and releases the intermediate shaders even if compilation or linking fails. */
+export function linkProgram(gl, vertexSource, fragmentSource) {
+  const vertex = compileShader(gl, gl.VERTEX_SHADER, vertexSource);
+  let fragment = null;
 
-void main() {
-	vec4 p = sampleLayer(texCoord);
-	if (operation == 1) {
-		color = p * opacity;
-	} else if (operation == 2) {
-		color = transformColor(p);
-	} else if (operation == 3) {
-		color = p * 0.250301
-			+ (sampleLayer(texCoord - stepSize) + sampleLayer(texCoord + stepSize)) * 0.221461
-			+ (sampleLayer(texCoord - stepSize * 2.0) + sampleLayer(texCoord + stepSize * 2.0)) * 0.153388;
-	} else {
-		color = p;
-	}
-}`;
+  try {
+    fragment = compileShader(gl, gl.FRAGMENT_SHADER, fragmentSource);
+    const program = gl.createProgram();
+
+    gl.attachShader(program, vertex);
+    gl.attachShader(program, fragment);
+    gl.linkProgram(program);
+
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      const error = gl.getProgramInfoLog(program);
+
+      gl.deleteProgram(program);
+
+      throw new Error(error);
+    }
+
+    return program;
+  } finally {
+    gl.deleteShader(vertex);
+    gl.deleteShader(fragment);
+  }
+}
 
 export function setBlend(gl, renderer, mode) {
   renderer.blend = mode;
@@ -70,7 +66,7 @@ function clamp(value, max) {
   return Math.max(0, Math.min(value, max));
 }
 
-export function createEffects(gl, renderer, shader, width, height) {
+export function createEffects(gl, renderer, { layerVertex, layerFragment }) {
   const surfaces = [];
   const clear = new Float32Array(4);
   let depth = 0;
@@ -84,23 +80,7 @@ export function createEffects(gl, renderer, shader, width, height) {
   let output;
 
   function createLayerProgram() {
-    const vertex = shader(gl.VERTEX_SHADER, layerVertex);
-    const fragment = shader(gl.FRAGMENT_SHADER, layerFragment);
-    const program = gl.createProgram();
-
-    gl.attachShader(program, vertex);
-    gl.attachShader(program, fragment);
-    gl.linkProgram(program);
-    gl.deleteShader(vertex);
-    gl.deleteShader(fragment);
-
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      const error = gl.getProgramInfoLog(program);
-
-      gl.deleteProgram(program);
-
-      throw new Error(error);
-    }
+    const program = linkProgram(gl, layerVertex, layerFragment);
 
     return {
       program,
@@ -170,10 +150,10 @@ export function createEffects(gl, renderer, shader, width, height) {
     const w = region[2];
     const h = region[3];
 
-    const x0 = Math.floor(clamp((left * renderer.width) / width, renderer.width));
-    const y0 = Math.floor(clamp((top * renderer.height) / height, renderer.height));
-    const x1 = Math.ceil(clamp(((left + w) * renderer.width) / width, renderer.width));
-    const y1 = Math.ceil(clamp(((top + h) * renderer.height) / height, renderer.height));
+    const x0 = Math.floor(clamp((left * renderer.width) / renderer.logicalWidth, renderer.width));
+    const y0 = Math.floor(clamp((top * renderer.height) / renderer.logicalHeight, renderer.height));
+    const x1 = Math.ceil(clamp(((left + w) * renderer.width) / renderer.logicalWidth, renderer.width));
+    const y1 = Math.ceil(clamp(((top + h) * renderer.height) / renderer.logicalHeight, renderer.height));
 
     gl.enable(gl.SCISSOR_TEST);
     gl.scissor(x + x0, y + renderer.height - y1, x1 - x0, y1 - y0);
@@ -195,6 +175,20 @@ export function createEffects(gl, renderer, shader, width, height) {
   }
 
   return {
+    destroy() {
+      for (const surface of scratch ? [...surfaces, scratch] : surfaces) {
+        gl.deleteFramebuffer(surface.fbo);
+        gl.deleteTexture(surface.image);
+
+        if (surface.stencil) {
+          gl.deleteRenderbuffer(surface.stencil);
+        }
+      }
+
+      if (layerProgram) {
+        gl.deleteProgram(layerProgram.program);
+      }
+    },
     reset() {
       stencilCleared = false;
     },
@@ -260,9 +254,9 @@ export function createEffects(gl, renderer, shader, width, height) {
         gl.uniform1fv(layerProgram.coefficients, coefficients, offset, 20);
         filterPass(operation);
       } else if (strength > 0 && Number.isFinite(strength)) {
-        gl.uniform2f(layerProgram.stepSize, strength / width, 0);
+        gl.uniform2f(layerProgram.stepSize, strength / renderer.logicalWidth, 0);
         filterPass(operation);
-        gl.uniform2f(layerProgram.stepSize, 0, strength / height);
+        gl.uniform2f(layerProgram.stepSize, 0, strength / renderer.logicalHeight);
         filterPass(operation);
       }
     },

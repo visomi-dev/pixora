@@ -28,6 +28,7 @@ expect_rule :: proc(t: ^testing.T, example: Rule_Case) {
 		workspace := Workspace{}
 
 		workspace.collections["games"] = "apps/native"
+		workspace.collections["pixora"] = "libs/odin"
 		path := "sample.odin" if paths[index] == "" else paths[index]
 
 		if !testing.expect(t, add_source(&workspace, path, source), source) { continue }
@@ -277,6 +278,50 @@ checks_boundaries :: proc(t: ^testing.T) {
 			pass_path = "libs/odin/src/sample.odin",
 			fail = "package example\nimport \"games:game/src\"\n",
 			fail_path = "libs/odin/src/sample.odin",
+		},
+	)
+}
+
+@(test)
+checks_platform_package_boundaries :: proc(t: ^testing.T) {
+	expect_rule(
+		t,
+		{
+			rule = .Boundaries,
+			pass = "package example\nimport gl \"vendor:OpenGL\"\n",
+			pass_path = "libs/odin/desktop/sample.odin",
+			fail = "package example\nimport gl \"vendor:OpenGL\"\n",
+			fail_path = "libs/odin/web/sample.odin",
+		},
+	)
+	expect_rule(
+		t,
+		{
+			rule = .Boundaries,
+			pass = "package example\nimport \"vendor:stb/image\"\n",
+			pass_path = "libs/odin/src/sample.odin",
+			fail = "package example\nimport \"vendor:sdl3\"\n",
+			fail_path = "libs/odin/src/sample.odin",
+		},
+	)
+	expect_rule(
+		t,
+		{
+			rule = .Boundaries,
+			pass = "package example\nimport \"pixora:src\"\n",
+			pass_path = "libs/odin/desktop/sample.odin",
+			fail = "package example\nimport \"../web\"\n",
+			fail_path = "libs/odin/src/sample.odin",
+		},
+	)
+	expect_rule(
+		t,
+		{
+			rule = .Boundaries,
+			pass = "package example\nimport \"pixora:desktop\"\n",
+			pass_path = "apps/native/game/desktop/sample.odin",
+			fail = "package example\nimport \"pixora:desktop\"\n",
+			fail_path = "apps/native/game/src/sample.odin",
 		},
 	)
 }

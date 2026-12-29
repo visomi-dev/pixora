@@ -77,6 +77,161 @@ Initialize a `Frame` with `frame_init`, then call `frame_build(&frame, root, dev
 
 Use `tween(&tweens, owner, signal, steps)` to animate a float signal. A step samples its start after its delay, publishes its exact endpoint, and calls its completion callback. Disposing the returned scope cancels the sequence. Advance the list with `tweens_advance` and pass the pause state to stop time while paused. Call `tweens_destroy` to release its reusable snapshot storage.
 
-The check target covers native and `js_wasm32`. It checks for constant initializers on globals. Build and test code generation use the pinned SDK sources as shipped. When native stb archives are missing, the test and Linux build targets compile them from the bundled sources using `cc` and `ar`. Type checks only need placeholder archives. These temporary stb directories live under `dist/odin`.
+## App and platform hosts
+
+Create a caller-owned `App(Payload)` at a stable address with `app_create`. Both hosts measure their surface before calling `app_run`. The app applies the latest measurements before advancing a scene transition and running updates. A visible redraw submits the app's frame, logical size, placement, density and background to the host. The frame already uses density to rasterize text.
+
+Use `app_on_tick` for app-wide work, such as an existing game loop. The callback gets clamped milliseconds and visibility. Request rendering after raw display writes in this callback or outside a scene update. Use the app's scope for app-lifetime resources and release the app with `app_destroy`.
+
+Register a typed setup procedure with `scene_register`. Setup gets an offstage root and a scene scope. Use `scene_on_prepare` for ordered preparation steps and put pending work under `scene.preparation` so cancellation runs before exit. `scene_on` adds enter, exit, pause, and resume hooks. `scene_on_update` adds active-frame work. Keep optional `Scene_Result` receipts and any borrowed request data alive until the transition settles. Hook error strings must stay valid until the caller can read the result.
+
+| Stage B piece                   | Status               | Odin API and behavior                                                                                                                                                                                                                                                 |
+| ------------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Desktop host                    | Different equivalent | `desktop.run(&app, options, data, game)` owns the SDL window and drives the app. `Options` sets the initial window size and title. Optional typed `Game` callbacks handle startup, shutdown, resize and SDL events.                                                   |
+| Browser host                    | Different equivalent | `runWeb` mounts the canvas and WASM with optional controls and status. Call `web.init` from WASM startup and `web.run` from the exported animation step. WASM embeds the same GLSL as desktop. WebGL keeps the last frame available for canvas reads between draws.   |
+| App and background              | Different equivalent | `app_create`, `app_run`, and `app_destroy` own the root, viewport, scenes, and frame buffers. Both backends draw the same `App_Render` data, including the current background.                                                                                        |
+| Ticker                          | Ported               | `Ticker` caps elapsed milliseconds at 100 ms by default. Pausing skips updates and tweens while viewport changes, transitions, and redraws continue.                                                                                                                  |
+| Render on demand                | Ported               | `request_render` coalesces redraws. Object moves, reparenting, masks, bindings, scene work and surface changes invalidate the app. Idle ticks skip frame assembly, upload and presentation. Resize, WebGL restoration and SDL expose or restore wake an idle surface. |
+| Viewport                        | Different equivalent | Both hosts supply size, backing-pixel ratio and safe bounds. Resize follows the surface. Fit centers and clips the design. Each backend uses the published placement and logical size for projection and filter sampling.                                             |
+| Scene stack and hooks           | Different equivalent | `scene_go_to`, `scene_push`, and `scene_pop` queue transitions. Preparation polls at frame start with an explicit cancellation scope. Results are values and failed entries leave the live stack intact. Modal entries pause the scenes below them.                   |
+| Event bus                       | Different equivalent | `Event_Bus(Key, Payload)` uses explicit scopes and typed callback data. `event_on`, `event_once`, `event_off`, `event_emit`, and `event_clear` preserve synchronous subscription order and permit removal during dispatch.                                            |
+| TypeScript-specific integration | Left out             | Dependency injection, class hooks, the PixiJS renderer selector, HTML text, and WebGPU recovery are specific to the TypeScript runtime. Scene input routing and layout-dependent draw triggers belong to the input and layout stages.                                 |
+
+### Minimal desktop app
+
+The default Resize viewport follows the SDL window. The rectangle is drawn on demand in logical units.
+
+```odin
+package main
+
+import "core:os"
+
+import desktop "pixora:desktop"
+import px "pixora:src"
+
+// Opens a fluid viewport with one static rectangle.
+main :: proc() {
+	app: px.App(struct {})
+
+	if !px.app_create(&app, {background = 0x102038}) { os.exit(1) }
+
+	box := px.object_add(app.root, .Graphics)
+
+	px.rect(&box.graphics, 40, 30, 120, 80)
+	px.fill(&box.graphics, 0x80cca8)
+	ok := desktop.run(&app, {title = "Pixora example", size = {320, 240}}, &app)
+
+	px.app_destroy(&app)
+
+	if !ok { os.exit(1) }
+}
+```
+
+Build the [desktop example](examples/desktop/main.odin) from the workspace root with the pinned SDK and SDL3 available.
+
+```sh
+mkdir -p dist/odin
+sh tools/odin-lint/strict-odin.sh --native-stb build libs/odin/examples/desktop \
+  -collection:pixora=libs/odin -out:dist/odin/desktop-example
+./dist/odin/desktop-example
+```
+
+### Minimal browser app
+
+The [WASM entry point](examples/web/main.odin) uses the same viewport and drawing API. To use Fit on either host, pass `viewport = {mode = .Fit, design = {320, 240}}` in the app options.
+
+```odin
+package main
+
+import px "pixora:src"
+import web "pixora:web"
+
+@(private)
+app: px.App(struct {})
+
+// Builds the scene once when WebAssembly starts.
+main :: proc() {
+	web.init()
+
+	if !px.app_create(&app, {background = 0x102038}) { return }
+
+	box := px.object_add(app.root, .Graphics)
+
+	px.rect(&box.graphics, 40, 30, 120, 80)
+	px.fill(&box.graphics, 0x80cca8)
+}
+
+// Lets the browser host advance the app on each animation frame.
+@(export)
+step :: proc(seconds: f64) -> bool {
+	if web.run(&app, seconds) { return true }
+
+	close()
+
+	return false
+}
+
+// Releases the scene when the browser host unmounts.
+@(export)
+close :: proc() {
+	px.app_destroy(&app)
+}
+```
+
+The [HTML page](examples/web/index.html) gives the canvas a CSS size and connects the WASM entry points.
+
+```html
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+
+    <title>Pixora example</title>
+
+    <style>
+      body {
+        margin: 0;
+      }
+
+      canvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+      }
+    </style>
+
+    <script src="./odin.js" defer></script>
+
+    <script type="module">
+      import { runWeb } from './host.mjs';
+
+      await runWeb({
+        canvas: document.querySelector('canvas'),
+        wasm: './example.wasm',
+        exports: { destroy: 'close' },
+      });
+    </script>
+  </head>
+
+  <body>
+    <canvas tabindex="0" aria-label="Pixora example"></canvas>
+  </body>
+</html>
+```
+
+Build and serve the example from the workspace root. The runtime needs the WASM file and JavaScript modules.
+
+```sh
+mkdir -p dist/odin/web-example
+sh tools/odin-lint/strict-odin.sh build libs/odin/examples/web -collection:pixora=libs/odin \
+  -target:js_wasm32 -out:dist/odin/web-example/example.wasm
+cp "$(odin root)/core/sys/wasm/js/odin.js" libs/odin/examples/web/index.html dist/odin/web-example/
+cp libs/odin/web/host.mjs libs/odin/web/surface.mjs libs/odin/web/webgl-effects.mjs dist/odin/web-example/
+python3 -m http.server 15190 --bind 127.0.0.1 --directory dist/odin/web-example
+```
+
+The check target covers the platform-free package on native and `js_wasm32`, the desktop package on Linux and Windows, and the browser bridge on `js_wasm32`. The test target runs the headless core and desktop tests and the browser helper tests. It checks for constant initializers on globals. Build and test code generation use the pinned SDK sources as shipped. When native stb archives are missing, the test and Linux build targets compile them from the bundled sources using `cc` and `ar`. Type checks only need placeholder archives. These temporary stb directories live under `dist/odin`.
 
 The [Lantern Harbor example](../../apps/native/lantern-harbor/README.md) exercises drawing and scope disposal across the menu, instructions, patrol, pause, and both debriefs. Its best score lasts while the game is open.

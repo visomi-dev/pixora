@@ -7,8 +7,12 @@ import px "pixora:src"
 // The scene borrows the background texture, so keep the view at a stable address.
 Patrol_View :: struct {
 	app: App,
-	frame: px.Frame,
+	display: px.App(struct {}),
 	background: px.Texture,
+}
+
+patrol_display_init :: proc(view: ^Patrol_View) -> bool {
+	return px.app_create(&view.display, {viewport = {mode = .Fit, design = {WIDTH, HEIGHT}}, background = 0x070f1c})
 }
 
 patrol_view_init :: proc(view: ^Patrol_View, touch: bool) -> string {
@@ -27,14 +31,32 @@ patrol_view_init :: proc(view: ^Patrol_View, touch: bool) -> string {
 		return "Could not open a patrol font"
 	}
 
-	px.frame_init(&view.frame)
+	bridge := px.object_add(view.display.root, .Frame_Draw)
+
+	px.frame_draw(bridge, &view.app, proc(game: ^App, draw: ^px.Frame_Draw) {
+		px.frame_place_object(draw, game.scene.root)
+	})
+	px.app_on_tick(&view.display, view, patrol_tick)
 
 	return ""
 }
 
 patrol_view_destroy :: proc(view: ^Patrol_View) {
-	px.frame_destroy(&view.frame)
+	px.app_destroy(&view.display)
 	app_destroy(&view.app)
 	stb.image_free(raw_data(view.background.pixels))
 	view^ = {}
+}
+
+patrol_tick :: proc(view: ^Patrol_View, tick: px.App_Tick) {
+	if tick.hidden { return }
+
+	screen := app_screen(&view.app)
+
+	if screen == .Play || (screen != .Pause && view.app.scene.tweens.first != nil) {
+		px.request_render(&view.display)
+	}
+
+	app_touch_size(&view.app, f32(px.peek(view.display.viewport.scale)))
+	patrol_advance(&view.app, tick.elapsed_ms)
 }

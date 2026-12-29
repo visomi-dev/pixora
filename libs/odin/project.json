@@ -9,7 +9,16 @@
       "cache": false,
       "options": {
         "cwd": "libs/odin",
-        "command": "sh ../../tools/odin-lint/strict-odin.sh --native-stb check src -no-entry-point -vet -strict-style -vet-tabs && sh ../../tools/odin-lint/strict-odin.sh check src -target:js_wasm32 -no-entry-point -vet -strict-style -vet-tabs"
+        "commands": [
+          "sh ../../tools/odin-lint/strict-odin.sh --native-stb check src -no-entry-point -vet -strict-style -vet-tabs",
+          "sh ../../tools/odin-lint/strict-odin.sh check src -target:js_wasm32 -no-entry-point -vet -strict-style -vet-tabs",
+          "sh ../../tools/odin-lint/strict-odin.sh --native-stb check desktop -collection:pixora=. -target:linux_amd64 -no-entry-point -vet -strict-style -vet-tabs",
+          "sh ../../tools/odin-lint/strict-odin.sh --native-stb check desktop -collection:pixora=. -target:windows_amd64 -no-entry-point -vet -strict-style -vet-tabs",
+          "sh ../../tools/odin-lint/strict-odin.sh check web -collection:pixora=. -target:js_wasm32 -no-entry-point -vet -strict-style -vet-tabs",
+          "sh ../../tools/odin-lint/strict-odin.sh --native-stb check examples/desktop -collection:pixora=. -vet -strict-style -vet-tabs",
+          "sh ../../tools/odin-lint/strict-odin.sh check examples/web -collection:pixora=. -target:js_wasm32 -vet -strict-style -vet-tabs"
+        ],
+        "parallel": false
       }
     },
     "odin-test": {
@@ -18,15 +27,26 @@
       "dependsOn": ["odin-check"],
       "options": {
         "cwd": "libs/odin",
-        "command": "mkdir -p ../../dist/odin && sh ../../tools/odin-lint/strict-odin.sh --native-stb test src -debug -sanitize:address -define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true -out:../../dist/odin/odin-test"
+        "commands": [
+          "mkdir -p ../../dist/odin && sh ../../tools/odin-lint/strict-odin.sh --native-stb test src -debug -sanitize:address -define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true -out:../../dist/odin/odin-test",
+          "sh ../../tools/odin-lint/strict-odin.sh --native-stb test desktop -collection:pixora=. -debug -sanitize:address -define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true -out:../../dist/odin/odin-desktop-test",
+          "node --test web/*.test.mjs"
+        ],
+        "parallel": false
       }
     },
     "odin-lint": {
       "executor": "nx:run-commands",
       "cache": false,
-      "inputs": ["default", "{workspaceRoot}/odinfmt.json"],
+      "inputs": [
+        "default",
+        "^default",
+        "{workspaceRoot}/odinfmt.json",
+        "{workspaceRoot}/eslint.config.mjs",
+        "{workspaceRoot}/tools/lint-rules/**/*"
+      ],
       "options": {
-        "command": "sh tools/odin-lint/lint.sh --format-check libs/odin"
+        "command": "sh tools/odin-lint/lint.sh --format-check libs/odin && pnpm exec eslint libs/odin/web"
       }
     }
   },

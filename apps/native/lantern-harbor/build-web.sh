@@ -4,4 +4,7 @@ set -eu
 output=../../../dist/apps/native/lantern-harbor
 mkdir -p "$output"
 sh ../../../tools/odin-lint/strict-odin.sh build src -collection:pixora=../../../libs/odin -target:js_wasm32 -o:size -out:"$output/lantern-harbor.wasm"
-cp "$(odin root)/core/sys/wasm/js/odin.js" web/index.html web/harbor.js web/harbor-effects.mjs "$output/"
+cp "$(odin root)/core/sys/wasm/js/odin.js" web/index.html web/harbor.js "$output/"
+mkdir -p "$output/pixora-web"
+cp ../../../libs/odin/web/host.mjs ../../../libs/odin/web/surface.mjs \
+  ../../../libs/odin/web/webgl-effects.mjs "$output/pixora-web/"

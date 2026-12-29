@@ -2,6 +2,8 @@ package main
 
 import sdl "vendor:sdl3"
 
+import px "pixora:src"
+
 import harbor "../src"
 
 Finger :: struct {
@@ -22,10 +24,8 @@ Input :: struct {
 	fingers: [dynamic]Finger,
 }
 
-handle_event :: proc(input: ^Input, event: ^sdl.Event) -> bool {
+handle_event :: proc(input: ^Input, event: ^sdl.Event) {
 	#partial switch event.type {
-	case .QUIT, .WINDOW_CLOSE_REQUESTED:
-		return false
 	case .WINDOW_RESIZED:
 		input_resize(input, event.window.data1, event.window.data2)
 	case .WINDOW_FOCUS_LOST, .WINDOW_HIDDEN, .WINDOW_MINIMIZED:
@@ -51,8 +51,6 @@ handle_event :: proc(input: ^Input, event: ^sdl.Event) -> bool {
 	case .KEY_DOWN, .KEY_UP:
 		handle_key(input.app, event.key)
 	}
-
-	return true
 }
 
 input_resize :: proc(input: ^Input, width, height: i32) {
@@ -62,9 +60,9 @@ input_resize :: proc(input: ^Input, width, height: i32) {
 
 fit :: proc(width, height: i32) -> Fit {
 	size := [2]f64{f64(width), f64(height)}
-	scale := min(size.x / harbor.WIDTH, size.y / harbor.HEIGHT)
+	placement := px.viewport_placement(size, {harbor.WIDTH, harbor.HEIGHT})
 
-	return {size, (size - [2]f64{harbor.WIDTH, harbor.HEIGHT} * scale) / 2, scale}
+	return {size, placement.offset, placement.scale}
 }
 
 fit_position :: proc(view: Fit, window_pos: [2]f64) -> [2]f64 {
