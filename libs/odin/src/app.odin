@@ -161,8 +161,7 @@ app_run :: proc(
 	ratio := app.viewport.pixel_ratio
 	density := f32(placement.scale) * ratio
 
-	app.dirty = false
-	frame_build(&app.frame, app.root, density)
+	app_build_frame(app, density)
 
 	if app.closed { return }
 
@@ -174,6 +173,13 @@ app_run :: proc(
 	if result.submit_failed { request_render(app) }
 
 	return
+}
+
+@(private)
+app_build_frame :: proc(app: ^App($Payload), density: f32) {
+	app.dirty = false
+	frame_build(&app.frame, app.root, density)
+	app.dirty = app.dirty || app.frame.approximate_text
 }
 
 @(private)

@@ -36,6 +36,8 @@ Frame :: struct {
 	commands: [dynamic]Draw_Command,
 	layers: [dynamic]Frame_Layer,
 	atlas: Atlas,
+	build: u64,
+	approximate_text: bool,
 }
 
 // Prepares an empty frame using the supplied allocator for its buffers.
@@ -107,13 +109,9 @@ frame_build :: proc(frame: ^Frame, root: ^Object, device_scale: f32) {
 	clear(&frame.indices)
 	clear(&frame.commands)
 	clear(&frame.layers)
-	raster_scale := max(device_scale, 0.01)
-
-	if raster_scale != frame.atlas.device_scale {
-		atlas_reset(&frame.atlas)
-		frame.atlas.device_scale = raster_scale
-	}
-
+	frame.build += 1
+	frame.approximate_text = false
+	atlas_begin_frame(&frame.atlas, max(device_scale, 0.01))
 	frame_visit(frame, root, DRAW_ROOT)
 }
 
@@ -160,7 +158,7 @@ frame_object :: proc(frame: ^Frame, obj: ^Object, t: Draw_State) {
 
 		if ok { add_quad(frame, t, obj.sprite.texture, quad, 0xffffff) }
 	case .Text:
-		frame_text(frame, &obj.text, t)
+		frame_text(frame, obj, t)
 	case .Frame_Draw:
 		if obj.frame_draw_callback != nil {
 			draw := Frame_Draw{frame, t}

@@ -293,3 +293,55 @@ placement_uses_actual_backing_dimensions_in_resize_and_fit :: proc(t: ^testing.T
 	testing.expect_value(t, app_pixel_viewport(fluid, {600, 360}), App_Pixel_Viewport{{}, {600, 360}})
 	testing.expect_value(t, app_pixel_viewport(fitted, {1001, 600}), App_Pixel_Viewport{{100, 0}, {800, 600}})
 }
+
+@(test)
+app_settles_animated_text_at_the_exact_raster_then_idles :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
+	app: App(Empty_Payload)
+	probe := App_Probe {
+		app = &app,
+	}
+	font: Font
+
+	testing.expect(t, app_create(&app, {initial = {size = {320, 200}}}))
+	defer app_destroy(&app)
+
+	testing.expect(t, font_init(&font, #load("../fixtures/inter-400.ttf", []byte)))
+	text := object_add(app.root, .Text)
+	size := signal(app.scope, f32(64.25))
+
+	text.text = {
+		font = &font,
+		value = "A",
+		color = 0xffffff,
+	}
+	bind(text, &text.text.size, size)
+	frame_draw(object_add(app.root, .Frame_Draw), &probe, app_probe_build)
+	for i in 0 ..< 4 {
+		set(size, 64.25 + f32(i))
+		app_run(&app, {16, false}, &probe, app_probe_submit)
+	}
+
+	animated := probe.last.frame.vertices[0]
+
+	app_run(&app, {16, false}, &probe, app_probe_submit)
+	testing.expect_value(t, probe.submissions, 5)
+	testing.expect(t, probe.last.frame.vertices[0] != animated)
+
+	exact: Frame
+
+	frame_init(&exact)
+	defer frame_destroy(&exact)
+
+	frame_build(&exact, text, 1)
+	testing.expect_value(t, probe.last.frame.vertices[0].position, exact.vertices[0].position)
+	testing.expect_value(t, probe.last.frame.vertices[2].position, exact.vertices[2].position)
+	testing.expect_value(
+		t,
+		probe.last.frame.vertices[2].uv - probe.last.frame.vertices[0].uv,
+		exact.vertices[2].uv - exact.vertices[0].uv,
+	)
+	for _ in 0 ..< 4 { app_run(&app, {16, false}, &probe, app_probe_submit) }
+	testing.expect_value(t, [2]int{probe.builds, probe.submissions}, [2]int{5, 5})
+}

@@ -69,6 +69,7 @@ Object :: struct {
 	graphics: Graphics,
 	sprite: Sprite,
 	text: Text,
+	text_raster: Text_Raster_Sample,
 	frame_draw_data: rawptr,
 	frame_draw_callback: proc(_: rawptr, _: ^Frame_Draw),
 	first_child, last_child: ^Object,

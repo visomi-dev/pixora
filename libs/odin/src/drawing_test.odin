@@ -357,3 +357,107 @@ tween_samples_after_delay_sequences_and_cancels_with_owner :: proc(t: ^testing.T
 	dispose(scope)
 	testing.expect_value(t, tracker.current_memory_allocated, 0)
 }
+
+@(test)
+glyph_atlas_stays_bounded_across_changing_raster_sizes :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
+	owner := scope_create()
+	defer dispose(owner)
+	font: Font
+	frame: Frame
+	object := object_create(owner, .Text)
+
+	testing.expect(t, font_init(&font, #load("../fixtures/inter-400.ttf", []byte)))
+	frame_init(&frame)
+	defer frame_destroy(&frame)
+
+	object.text = {
+		font = &font,
+		value = "ABCDEW",
+		color = 0xffffff,
+	}
+
+	for i in 0 ..< 100 {
+		object.text.size = 220 + f32(i) / 8
+		object.scale = 1 + f32(i % 3) / 64
+		frame_build(&frame, object, 1)
+		testing.expect_value(t, len(frame.indices), 36)
+	}
+
+	testing.expectf(t, len(frame.atlas.pages) <= 8, "atlas grew to %v pages", len(frame.atlas.pages))
+	testing.expectf(t, len(frame.atlas.glyphs) < 240, "atlas cached %v glyphs", len(frame.atlas.glyphs))
+}
+
+@(test)
+oversized_glyph_draws_with_nonempty_coverage_at_its_display_size :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
+	owner := scope_create()
+	defer dispose(owner)
+	font: Font
+	frame: Frame
+	object := object_create(owner, .Text)
+
+	testing.expect(t, font_init(&font, #load("../fixtures/inter-400.ttf", []byte)))
+	frame_init(&frame)
+	defer frame_destroy(&frame)
+
+	object.text = {
+		font = &font,
+		value = "W",
+		size = 3000,
+		color = 0xffffff,
+	}
+	frame_build(&frame, object, 1)
+	testing.expect_value(t, len(frame.indices), 6)
+
+	if len(frame.commands) == 0 { return }
+
+	box := bounds(frame.vertices[:])
+
+	testing.expect(t, box[1].x - box[0].x > 2000)
+	for pixel in frame.commands[0].texture.pixels {
+		if pixel > 0 { return }
+	}
+
+	testing.expect(t, false, "glyph coverage is empty")
+}
+
+@(test)
+recycling_glyph_pages_updates_the_existing_texture_revision :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
+	owner := scope_create()
+	defer dispose(owner)
+	font: Font
+	frame: Frame
+	object := object_create(owner, .Text)
+
+	testing.expect(t, font_init(&font, #load("../fixtures/inter-400.ttf", []byte)))
+	frame_init(&frame)
+	defer frame_destroy(&frame)
+
+	object.text = {
+		font = &font,
+		value = "W",
+		size = 1500,
+		color = 0xffffff,
+	}
+	frame_build(&frame, object, 1)
+	testing.expect_value(t, len(frame.commands), 1)
+
+	if len(frame.commands) != 1 { return }
+
+	texture := frame.commands[0].texture
+	revision := texture.revision
+
+	for _ in 0 ..< 18 {
+		object.text.size += 200
+		frame_build(&frame, object, 1)
+		testing.expect_value(t, len(frame.indices), 6)
+	}
+
+	testing.expect(t, texture.revision > revision)
+	testing.expectf(t, len(frame.atlas.pages) <= 8, "atlas grew to %v pages", len(frame.atlas.pages))
+}
