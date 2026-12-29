@@ -78,6 +78,20 @@ for (const [file, { body }] of html) {
   }
 }
 
+const sitemap = readFileSync(join(output, 'sitemap.xml'), 'utf8');
+const sitemapUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => url);
+const noindex = /<meta\b(?=[^>]*\sname=["']robots["'])[^>]*\scontent=["'](?:[^"']*[\s,])?noindex(?=[\s,"'])/i;
+const refresh = /<meta\b[^>]*\shttp-equiv=["']refresh["']/i;
+const indexableUrls = [...html]
+  .filter(
+    ([file, { body }]) =>
+      file !== '404.html' && !file.startsWith('game/shooter/') && !noindex.test(body) && !refresh.test(body),
+  )
+  .map(([file]) => new URL(base + file.replace(/(^|\/)index\.html$/, '$1'), origin).href.replaceAll('&', '&amp;'));
+
+assert.equal(new Set(sitemapUrls).size, sitemapUrls.length, 'Sitemap URLs must be unique');
+assert.deepEqual(sitemapUrls.sort(), indexableUrls.sort(), 'Sitemap URLs must match indexable HTML pages');
+
 for (const file of ['llms.txt', 'llms-full.txt']) {
   const body = readFileSync(join(output, file), 'utf8');
 

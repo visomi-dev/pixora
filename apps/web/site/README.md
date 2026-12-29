@@ -6,6 +6,8 @@ The harbor and signals stage are Pixora scenes under `src/scenes/`. The browser 
 
 Run `pnpm nx serve web-site` for Astro development or `pnpm nx build web-site` to produce `dist/apps/web/site/`. The gateway serves the `client/` assets and mounts `server/entry.mjs`. Use `pnpm nx serve web-gateway` to preview the home, docs, and game together.
 
+`/robots.txt` announces `/sitemap.xml`, which links to the site and documentation sitemaps.
+
 Run `pnpm nx test web-site` to check the output and `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium pnpm nx e2e web-site` for browser checks through the compiled gateway.
 
 The pnpm patches for Astro and its Node adapter keep request URLs and exception details out of production logs and hand failures to the gateway. Re-evaluate both patches whenever Astro or the adapter is upgraded.
