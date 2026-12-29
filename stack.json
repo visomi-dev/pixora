@@ -9,7 +9,7 @@
   "exceptions": [
     {
       "rule": "layout/app-path",
-      "paths": ["apps/native/lantern-harbor"],
+      "paths": ["apps/native/lantern-harbor", "apps/native/workbench"],
       "reason": "The Odin experiment uses the repository's native app layout. The pinned Stack checker recognizes only web, jobs, and cli app roots.",
       "decision": "AGENTS.md#workspace-layout"
     }

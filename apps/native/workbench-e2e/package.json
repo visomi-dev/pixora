@@ -1,0 +1,43 @@
+{
+  "name": "@pixora/native-workbench-e2e",
+  "private": true,
+  "nx": {
+    "name": "native-workbench-e2e",
+    "projectType": "application",
+    "sourceRoot": "apps/native/workbench-e2e/src",
+    "tags": [
+      "type:e2e"
+    ],
+    "implicitDependencies": [
+      "native-workbench"
+    ],
+    "targets": {
+      "e2e": {
+        "dependsOn": [
+          "native-workbench:odin-build"
+        ],
+        "inputs": [
+          "default",
+          {
+            "externalDependencies": [
+              "@playwright/test"
+            ]
+          },
+          {
+            "env": "CI"
+          },
+          {
+            "env": "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"
+          },
+          {
+            "env": "PLAYWRIGHT_WEBKIT_EXECUTABLE_PATH"
+          },
+          {
+            "dependentTasksOutputFiles": "**/*"
+          },
+          "{workspaceRoot}/tools/development/playwright-webkit.mjs"
+        ]
+      }
+    }
+  }
+}

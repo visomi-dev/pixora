@@ -408,6 +408,8 @@ importers:
 
   apps/native/lantern-harbor-e2e: {}
 
+  apps/native/workbench-e2e: {}
+
   apps/web/docs:
     dependencies:
       '@pixora/shared-protocol':
