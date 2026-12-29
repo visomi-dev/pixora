@@ -75,7 +75,7 @@ export function createEffects(gl, renderer, { layerVertex, layerFragment }) {
   let layerProgram;
   let scratch;
   let regionActive = false;
-  const region = new Float32Array(4);
+  const region = new Int32Array(4);
   let input;
   let output;
 
@@ -88,6 +88,7 @@ export function createEffects(gl, renderer, { layerVertex, layerFragment }) {
       opacity: gl.getUniformLocation(program, 'opacity'),
       coefficients: gl.getUniformLocation(program, 'coefficients[0]'),
       stepSize: gl.getUniformLocation(program, 'stepSize'),
+      blurBounds: gl.getUniformLocation(program, 'blurBounds'),
     };
   }
 
@@ -144,19 +145,18 @@ export function createEffects(gl, renderer, { layerVertex, layerFragment }) {
     gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
   }
 
+  function setRegion(left, top, w, h) {
+    const { width, height, logicalWidth, logicalHeight } = renderer;
+
+    region[0] = Math.floor(clamp((left * width) / logicalWidth, width));
+    region[1] = height - Math.ceil(clamp(((top + h) * height) / logicalHeight, height));
+    region[2] = Math.ceil(clamp(((left + w) * width) / logicalWidth, width));
+    region[3] = height - Math.floor(clamp((top * height) / logicalHeight, height));
+  }
+
   function layerScissor(x, y) {
-    const left = region[0];
-    const top = region[1];
-    const w = region[2];
-    const h = region[3];
-
-    const x0 = Math.floor(clamp((left * renderer.width) / renderer.logicalWidth, renderer.width));
-    const y0 = Math.floor(clamp((top * renderer.height) / renderer.logicalHeight, renderer.height));
-    const x1 = Math.ceil(clamp(((left + w) * renderer.width) / renderer.logicalWidth, renderer.width));
-    const y1 = Math.ceil(clamp(((top + h) * renderer.height) / renderer.logicalHeight, renderer.height));
-
     gl.enable(gl.SCISSOR_TEST);
-    gl.scissor(x + x0, y + renderer.height - y1, x1 - x0, y1 - y0);
+    gl.scissor(x + region[0], y + region[1], region[2] - region[0], region[3] - region[1]);
   }
 
   function filterPass(operation) {
@@ -233,10 +233,7 @@ export function createEffects(gl, renderer, { layerVertex, layerFragment }) {
         return false;
       }
 
-      region[0] = left;
-      region[1] = top;
-      region[2] = w;
-      region[3] = h;
+      setRegion(left, top, w, h);
       layerProgram ??= createLayerProgram();
       scratch ??= createSurface(false);
       input = surfaces[depth - 1];
@@ -253,11 +250,29 @@ export function createEffects(gl, renderer, { layerVertex, layerFragment }) {
       } else if (operation === 2) {
         gl.uniform1fv(layerProgram.coefficients, coefficients, offset, 20);
         filterPass(operation);
-      } else if (strength > 0 && Number.isFinite(strength)) {
-        gl.uniform2f(layerProgram.stepSize, strength / renderer.logicalWidth, 0);
-        filterPass(operation);
-        gl.uniform2f(layerProgram.stepSize, 0, strength / renderer.logicalHeight);
-        filterPass(operation);
+      }
+    },
+    applyBlur(steps, offset) {
+      gl.uniform4f(
+        layerProgram.blurBounds,
+        (region[0] + 0.5) / renderer.width,
+        (region[1] + 0.5) / renderer.height,
+        (region[2] - 0.5) / renderer.width,
+        (region[3] - 0.5) / renderer.height,
+      );
+
+      for (let axis = 0; axis < 2; axis++) {
+        for (let pass = 0; pass < 4; pass++) {
+          const spacing = steps[offset + pass];
+
+          gl.uniform2f(
+            layerProgram.stepSize,
+            axis === 0 ? spacing / renderer.logicalWidth : 0,
+            axis === 1 ? spacing / renderer.logicalHeight : 0,
+          );
+
+          filterPass(3);
+        }
       }
     },
     endLayer() {

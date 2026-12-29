@@ -22,7 +22,7 @@ Surface :: struct {
 Render_Effects :: struct {
 	version, precision: cstring,
 	program: u32,
-	operation, opacity, coefficients, step_size: i32,
+	operation, opacity, coefficients, step_size, blur_bounds: i32,
 	surfaces: [dynamic]Surface,
 	scratch: Surface,
 	offset, size: [2]i32,
@@ -156,12 +156,13 @@ use_layer_program :: proc(e: ^Render_Effects) -> bool {
 	e.opacity = gl.GetUniformLocation(e.program, "opacity")
 	e.coefficients = gl.GetUniformLocation(e.program, "coefficients[0]")
 	e.step_size = gl.GetUniformLocation(e.program, "stepSize")
+	e.blur_bounds = gl.GetUniformLocation(e.program, "blurBounds")
 
 	return true
 }
 
 @(private)
-layer_scissor :: proc(bounds: px.Rect, size, offset: [2]i32, logical: px.Vec2) {
+layer_pixels :: proc(bounds: px.Rect, size: [2]i32, logical: px.Vec2) -> [4]i32 {
 	scale := px.Vec2{f32(size.x) / logical.x, f32(size.y) / logical.y}
 	lo, hi := bounds.origin * scale, (bounds.origin + bounds.size) * scale
 	x0 := i32(math.floor(clamp(lo.x, 0, f32(size.x))))
@@ -169,8 +170,15 @@ layer_scissor :: proc(bounds: px.Rect, size, offset: [2]i32, logical: px.Vec2) {
 	x1 := i32(math.ceil(clamp(hi.x, 0, f32(size.x))))
 	y1 := i32(math.ceil(clamp(hi.y, 0, f32(size.y))))
 
+	return {x0, size.y - y1, x1, size.y - y0}
+}
+
+@(private)
+layer_scissor :: proc(bounds: px.Rect, size, offset: [2]i32, logical: px.Vec2) {
+	pixels := layer_pixels(bounds, size, logical)
+
 	gl.Enable(gl.SCISSOR_TEST)
-	gl.Scissor(offset.x + x0, offset.y + size.y - y1, x1 - x0, y1 - y0)
+	gl.Scissor(offset.x + pixels.x, offset.y + pixels.y, pixels.z - pixels.x, pixels.w - pixels.y)
 }
 
 @(private)
@@ -202,14 +210,7 @@ filter_layer :: proc(e: ^Render_Effects, layer: ^px.Frame_Layer, source, target:
 			gl.Uniform1fv(e.coefficients, 20, &rows[0][0])
 			filter_pass(e, input, output, layer.bounds, 2)
 		case px.Blur_Filter:
-			strength := f32(value)
-
-			if !(strength > 0 && strength <= max(f32) / 4) { continue }
-
-			gl.Uniform2f(e.step_size, strength / e.logical.x, 0)
-			filter_pass(e, input, output, layer.bounds, 3)
-			gl.Uniform2f(e.step_size, 0, strength / e.logical.y)
-			filter_pass(e, output, input, layer.bounds, 3)
+			filter_blur(e, input, output, layer.bounds, px.blur_steps(value))
 			continue
 		}
 		input, output = output, input
@@ -217,6 +218,29 @@ filter_layer :: proc(e: ^Render_Effects, layer: ^px.Frame_Layer, source, target:
 	gl.Enable(gl.BLEND)
 
 	return input
+}
+
+@(private)
+filter_blur :: proc(e: ^Render_Effects, source, target: ^Surface, bounds: px.Rect, steps: [4]f32) {
+	if steps[0] == 0 { return }
+
+	pixels := ([4]f32)(layer_pixels(bounds, e.size, e.logical))
+	size := [4]f32{f32(e.size.x), f32(e.size.y), f32(e.size.x), f32(e.size.y)}
+	clamp_uv := (pixels + [4]f32{0.5, 0.5, -0.5, -0.5}) / size
+	input, output := source, target
+
+	gl.Uniform4fv(e.blur_bounds, 1, &clamp_uv.x)
+
+	for axis in 0 ..< 2 {
+		for spacing in steps {
+			step: px.Vec2
+
+			step[axis] = spacing / e.logical[axis]
+			gl.Uniform2f(e.step_size, step.x, step.y)
+			filter_pass(e, input, output, bounds, 3)
+			input, output = output, input
+		}
+	}
 }
 
 @(private)

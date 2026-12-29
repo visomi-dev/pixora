@@ -332,6 +332,9 @@ export async function runWeb({ canvas, wasm, status, actions, shareButtonKeys = 
     apply_filter(operation, strength, coefficients) {
       effects().applyFilter(operation, strength, coefficients ? floats : null, coefficients / 4);
     },
+    apply_blur(steps) {
+      effects().applyBlur(floats, steps / 4);
+    },
     end_layer() {
       effects().endLayer();
     },

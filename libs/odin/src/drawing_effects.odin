@@ -1,5 +1,7 @@
 package pixora
 
+import "core:math"
+
 // Describes an axis-aligned rectangle in the coordinate space of its consumer.
 Rect :: struct {
 	origin, size: Vec2,
@@ -20,9 +22,21 @@ Alpha_Filter :: distinct f32
 // Four RGBA rows with an offset in the fifth column. Applied to straight color before premultiplication.
 Color_Matrix :: [4][5]f32
 
-// Blurs a composed layer horizontally and vertically with a five-tap Gaussian.
-// Strength is the distance between taps, in frame coordinates.
+// Blurs a composed layer using the default PixiJS five-tap kernel and four passes per axis.
+// Strength is measured in frame units.
 Blur_Filter :: distinct f32
+
+// Returns the renderer's four sample spacings per axis. An invalid strength produces zero spacings.
+blur_steps :: proc(blur: Blur_Filter) -> [4]f32 {
+	strength := f32(blur)
+
+	if !(strength > 0 && strength <= max(f32) / 4) { return {} }
+
+	// Normalize 1, 1/2, 1/4 and 1/8 by their combined variance.
+	first := strength / math.sqrt(f32(85.0 / 64))
+
+	return {first, first / 2, first / 4, first / 8}
+}
 
 // One operation in a borrowed, ordered list on an Object.
 Filter :: union {

@@ -3,12 +3,17 @@ uniform int operation;
 uniform float opacity;
 uniform float coefficients[20];
 uniform vec2 stepSize;
+uniform vec4 blurBounds;
 in vec2 texCoord;
 out vec4 color;
 
 vec4 sampleLayer(vec2 uv) {
 	if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return vec4(0.0);
 	return texture(image, uv);
+}
+
+vec4 sampleBlur(vec2 uv) {
+	return texture(image, clamp(uv, blurBounds.xy, blurBounds.zw));
 }
 
 vec4 transformColor(vec4 p) {
@@ -30,8 +35,8 @@ void main() {
 		color = transformColor(p);
 	} else if (operation == 3) {
 		color = p * 0.250301
-			+ (sampleLayer(texCoord - stepSize) + sampleLayer(texCoord + stepSize)) * 0.221461
-			+ (sampleLayer(texCoord - stepSize * 2.0) + sampleLayer(texCoord + stepSize * 2.0)) * 0.153388;
+			+ (sampleBlur(texCoord - stepSize) + sampleBlur(texCoord + stepSize)) * 0.221461
+			+ (sampleBlur(texCoord - stepSize * 2.0) + sampleBlur(texCoord + stepSize * 2.0)) * 0.153388;
 	} else {
 		color = p;
 	}

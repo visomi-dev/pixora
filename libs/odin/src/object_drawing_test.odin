@@ -135,6 +135,22 @@ mask_bounds_and_hits_follow_ancestors_and_graphics_lifetime :: proc(t: ^testing.
 }
 
 @(test)
+blur_steps_distribute_strength_over_four_passes_per_axis :: proc(t: ^testing.T) {
+	steps := blur_steps(8)
+	variance: f32
+
+	for spacing, i in steps {
+		testing.expect(t, spacing > 0)
+
+		if i > 0 { testing.expect_value(t, spacing, steps[i - 1] / 2) }
+
+		variance += spacing * spacing
+	}
+	testing.expect(t, abs(variance - 64) < 0.0001)
+	testing.expect_value(t, blur_steps(0), {})
+}
+
+@(test)
 nested_masks_filters_and_blends_emit_balanced_commands_without_warm_allocations :: proc(t: ^testing.T) {
 	tracker := test_support.heap_tracker(t)
 
@@ -145,7 +161,7 @@ nested_masks_filters_and_blends_emit_balanced_commands_without_warm_allocations 
 	container := object_add(root)
 	content := object_add(container, .Graphics)
 	last := object_add(root, .Graphics)
-	filters := [?]Filter{Alpha_Filter(0.5), Blur_Filter(2)}
+	filters := [?]Filter{Alpha_Filter(0.5), Blur_Filter(8)}
 
 	container.filters = filters[:]
 	paint_test_rect(content, {{2, 2}, {8, 8}}, 0xffffff)
@@ -168,7 +184,7 @@ nested_masks_filters_and_blends_emit_balanced_commands_without_warm_allocations 
 	testing.expect_value(t, frame.commands[2].count, frame.commands[4].count)
 	testing.expect_value(t, frame.commands[3].blend, Blend_Mode.Screen)
 	testing.expect_value(t, frame.commands[7].blend, Blend_Mode.Normal)
-	testing.expect_value(t, frame.layers[0].bounds, Rect{{-1, -1}, {14, 14}})
+	testing.expect_value(t, frame.layers[0].bounds, Rect{{-13, -13}, {38, 38}})
 	allocated := tracker.total_memory_allocated
 
 	for _ in 0 ..< 12 { frame_build(&frame, root, 1) }

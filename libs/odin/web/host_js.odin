@@ -86,6 +86,9 @@ foreign browser {
 	apply_filter :: proc "c" (operation: i32, strength: f32, coefficients: ^px.Color_Matrix) ---
 
 	@(private)
+	apply_blur :: proc "c" (steps: ^[4]f32) ---
+
+	@(private)
 	end_layer :: proc "c" () ---
 
 	@(private)
@@ -213,7 +216,9 @@ submit_layer :: proc(layer: ^px.Frame_Layer) {
 
 			apply_filter(2, 0, &rows)
 		case px.Blur_Filter:
-			if f32(value) > 0 && f32(value) <= max(f32) / 4 { apply_filter(3, f32(value), nil) }
+			steps := px.blur_steps(value)
+
+			if steps[0] > 0 { apply_blur(&steps) }
 		}
 	}
 }
