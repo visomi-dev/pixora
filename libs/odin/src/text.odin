@@ -7,6 +7,7 @@ import stb "vendor:stb/truetype"
 // References font metadata backed by the original font bytes.
 Font :: struct {
 	info: stb.fontinfo,
+	identity: u64,
 }
 
 // Loads metadata for the first face. Keep the supplied bytes alive while using the font.
@@ -147,6 +148,7 @@ Glyph_Key :: struct {
 	glyph: Glyph,
 	size: f32,
 	outline: int,
+	font_identity: u64,
 }
 
 // Stores the bearings and normalized texture coordinates for a rasterized glyph.
@@ -196,7 +198,7 @@ atlas_pack :: proc(a: ^Atlas, width, height: int) -> (p: ^Atlas_Page, x, y: int)
 	for {
 		if a.page == len(a.pages) {
 			p = new(Atlas_Page, a.allocator)
-			p.texture = {ATLAS_SIZE, ATLAS_SIZE, .Alpha, make([]u8, ATLAS_SIZE * ATLAS_SIZE, a.allocator), 0}
+			p.texture = {ATLAS_SIZE, ATLAS_SIZE, .Alpha, make([]u8, ATLAS_SIZE * ATLAS_SIZE, a.allocator), 0, {}}
 			append(&a.pages, p)
 		}
 
@@ -349,7 +351,7 @@ frame_text_line :: proc(f: ^Frame, t: ^Text, line: string, layout: Text_Line) {
 
 		if previous.font != nil { x += t.spacing }
 
-		image := cached_glyph(&f.atlas, {glyph, t.size * scale, outline})
+		image := cached_glyph(&f.atlas, {glyph, t.size * scale, outline, glyph.font.identity})
 
 		if image.texture != nil {
 			a := Vec2{x, origin.y} + image.position / scale

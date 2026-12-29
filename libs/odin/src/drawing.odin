@@ -19,6 +19,7 @@ Texture :: struct {
 	format: Texture_Format,
 	pixels: []u8,
 	revision: u32,
+	lifetime: Scope, // Managed textures notify backend caches before releasing the pixels.
 }
 
 // A textured quad whose zero size uses the texture dimensions.
@@ -52,6 +53,16 @@ Object :: struct {
 	visible: bool,
 	interaction: Interaction,
 	hit_circle: Maybe(Hit_Circle),
+	hit_rect: Maybe(Rect),
+	layout_item, layout_root: ^Layout_Node,
+	layout_offset: Vec2,
+	layout_scale: Maybe(f32),
+	layout_box: ^Layout_Box,
+	label: ^Label,
+	button: ^Button,
+	scroll: ^Scroll_List,
+	first_ui_child, last_ui_child, ui_previous, ui_next: ^Object,
+	ui_linked: bool,
 	pointer_target: ^Pointer_Target,
 	input_blocked: bool,
 	input_since: u64,
@@ -196,5 +207,8 @@ redraw :: proc(obj: ^Object) {
 	clear(&g.points)
 	g.styled = false
 	g.callback(g.data, g)
+
+	if obj.layout_box == nil { layout_object_changed(obj) }
+
 	object_redraw(obj)
 }

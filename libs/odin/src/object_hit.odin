@@ -75,13 +75,16 @@ hit_local :: proc(obj: ^Object, affine: Affine, local: Vec2, query: Hit_Query, i
 
 	if target == nil || use_circle { return target }
 
-	if obj.kind == .Graphics {
-		if graphics_contains(&obj.graphics, local) { return target }
-	} else if rect_contains(object_content_rect(obj), local) {
-		return target
-	}
+	return target if hit_surface(obj, local, query.mode) else nil
+}
 
-	return nil
+@(private)
+hit_surface :: proc(obj: ^Object, local: Vec2, mode: Hit_Mode) -> bool {
+	if rect, given := obj.hit_rect.?; mode == .Interaction && given { return rect_contains(rect, local) }
+
+	if obj.kind == .Graphics { return graphics_contains(&obj.graphics, local) }
+
+	return rect_contains(object_content_rect(obj), local)
 }
 
 @(private)

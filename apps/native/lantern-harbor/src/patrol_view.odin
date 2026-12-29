@@ -22,7 +22,13 @@ patrol_view_init :: proc(view: ^Patrol_View, touch: bool) -> string {
 
 	if pixels == nil { return "Could not decode the harbor background" }
 
-	view.background = {int(width), int(height), .Rgba, pixels[:int(width) * int(height) * 4], 1}
+	view.background = {
+		width = int(width),
+		height = int(height),
+		format = .Rgba,
+		pixels = pixels[:int(width) * int(height) * 4],
+		revision = 1,
+	}
 
 	if !app_init(&view.app, &view.background, touch) {
 		stb.image_free(pixels)

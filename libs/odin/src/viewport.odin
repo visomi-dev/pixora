@@ -153,3 +153,18 @@ pointer_in_placement :: proc(placement: Viewport_Placement, sample: Pointer_Even
 
 	return event, true
 }
+
+// Maps a wheel sample using the same surface placement as pointer input.
+wheel_in_placement :: proc(placement: Viewport_Placement, sample: Wheel_Event) -> (Wheel_Event, bool) {
+	point, ok := pointer_in_placement(placement, {position = sample.position})
+
+	if !ok { return sample, false }
+
+	wheel := sample
+
+	wheel.position, wheel.inside = point.position, point.inside
+
+	if !wheel.pages { wheel.delta /= placement.scale }
+
+	return wheel, true
+}

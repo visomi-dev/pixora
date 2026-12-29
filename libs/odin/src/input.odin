@@ -211,8 +211,16 @@ app_input_deliver :: proc(app: ^App($Payload), event: Queued_Input, hidden: bool
 
 	#partial switch value in event.event {
 	case Pointer_Event:
-		pointer_route_event(&input.pointer, value, event.sequence, report)
+		ui_pointer_focus(&app.ui, app_ui_route(app), value, event.sequence)
+		pointer_route_event(&input.pointer, value, event.sequence, report, app_ui_route(app))
+	case Wheel_Event:
+		scroll_wheel(app_ui_route(app), value, event.sequence)
+	case Ui_Event:
+		ui_handle(&app.ui, app_ui_route(app), value, event.sequence)
+	case Key_Event:
+		if ui_key(&app.ui, app_ui_route(app), value, event.sequence) { return }
 	case Input_Reset:
+		ui_focus(&app.ui, nil, false)
 		pointer_reset(&input.pointer, report)
 	}
 
@@ -230,6 +238,7 @@ app_input_deliver :: proc(app: ^App($Payload), event: Queued_Input, hidden: bool
 app_input_reset :: proc(app: ^App($Payload), report: ^string) {
 	_ = batch()
 
+	ui_focus(&app.ui, nil, false)
 	pointer_reset(&app.input.pointer, report)
 
 	if app.input.view.active { input_reset(&app.input.view, report) }

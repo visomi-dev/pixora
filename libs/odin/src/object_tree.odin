@@ -24,6 +24,8 @@ object_reparent :: proc(obj, parent: ^Object) -> bool {
 
 	if obj.parent == parent { return object_move_before(obj, nil) }
 
+	if obj.layout_item != nil { return false }
+
 	owner, _ := lookup_slot(obj.scope.key).(^Scope_State)
 	destination, _ := lookup_slot(parent.scope.key).(^Scope_State)
 
@@ -55,6 +57,8 @@ unlink_object :: proc(obj: ^Object) {
 	parent := obj.parent
 
 	if parent == nil { return }
+
+	ui_unlink_branch(obj)
 
 	if obj.previous == nil {
 		parent.first_child = obj.next
@@ -89,4 +93,6 @@ link_object :: proc(obj, parent, before: ^Object) {
 	} else {
 		obj.previous.next = obj
 	}
+
+	ui_link_branch(obj)
 }

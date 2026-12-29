@@ -31,10 +31,22 @@ Virtual_Button :: struct {
 	style: Signal(Virtual_Button_Options),
 	mark: Button_Mark,
 	label: ^Object,
+	box: Layout_Box,
+	allocation: Maybe(Vec2),
 }
 
 @(private)
 DEFAULT_BUTTON_COLOR :: 0xb14e55
+
+@(private)
+virtual_button_allocate :: proc(data: rawptr, size: Maybe(Vec2)) {
+	button := cast(^Virtual_Button)data
+
+	if button.allocation == size { return }
+
+	button.allocation = size
+	redraw(button.root)
+}
 
 @(private)
 virtual_pad :: proc(g: ^Graphics, center: Vec2, radius: f32, color: Color) {
@@ -53,6 +65,11 @@ virtual_button_create :: proc(button: ^Virtual_Button, parent: ^Object, options:
 		style = signal(root.scope, options),
 		label = object_add(root, .Text),
 	}
+	button.box = {
+		data = button,
+		apply = virtual_button_allocate,
+	}
+	root.layout_box = &button.box
 	draw(root, button, virtual_button_draw)
 
 	for notice in ([]Pointer_Notice{.Start, .End, .Cancel}) {
@@ -76,8 +93,16 @@ virtual_button_contact :: proc(button: ^Virtual_Button, _: Pointer_Sample) -> st
 virtual_button_draw :: proc(button: ^Virtual_Button, g: ^Graphics) {
 	style := get(button.style)
 	held := get(button.pressed)
-	size := virtual_size(style.size, 50)
-	center := Vec2{size / 2, size / 2}
+	preferred := virtual_size(style.size, 50)
+
+	if button.box.size.x != preferred {
+		button.box.size = {preferred, preferred}
+		layout_object_changed(button.root)
+	}
+
+	allocated := button.allocation.? or_else button.box.size
+	size := min(allocated.x, allocated.y)
+	center := allocated / 2
 	color := style.color.? or_else DEFAULT_BUTTON_COLOR
 	mark_color := color if held else Color(0xffffff)
 	label := button.label
@@ -142,6 +167,8 @@ Virtual_Joystick :: struct {
 	direction: Joystick_Direction,
 	owner: Maybe(i32),
 	size: f32,
+	box: Layout_Box,
+	allocation: Maybe(Vec2),
 }
 
 // Adds an 80-unit joystick by default. Travel is 30% of its diameter.
@@ -153,6 +180,12 @@ virtual_joystick_create :: proc(stick: ^Virtual_Joystick, parent: ^Object, size:
 		knob = object_add(root, .Graphics),
 		size = virtual_size(size, 80),
 	}
+	stick.box = {
+		size = {stick.size, stick.size},
+		data = stick,
+		apply = virtual_joystick_allocate,
+	}
+	root.layout_box = &stick.box
 	draw(root, stick, virtual_joystick_base)
 	draw(stick.knob, stick, virtual_joystick_knob)
 	joystick_place_knob(stick)
@@ -166,9 +199,28 @@ virtual_joystick_create :: proc(stick: ^Virtual_Joystick, parent: ^Object, size:
 virtual_joystick_resize :: proc(stick: ^Virtual_Joystick, diameter: f32) {
 	size := virtual_size(diameter, 80)
 
-	if stick.size == size { return }
+	if stick.box.size.x == size { return }
 
-	stick.size = size
+	stick.box.size = {size, size}
+	layout_object_changed(stick.root)
+	virtual_joystick_apply(stick)
+}
+
+@(private)
+virtual_joystick_allocate :: proc(data: rawptr, size: Maybe(Vec2)) {
+	stick := cast(^Virtual_Joystick)data
+
+	if stick.allocation == size { return }
+
+	stick.allocation = size
+	virtual_joystick_apply(stick)
+}
+
+@(private)
+virtual_joystick_apply :: proc(stick: ^Virtual_Joystick) {
+	area := stick.allocation.? or_else stick.box.size
+
+	stick.size = min(area.x, area.y)
 	redraw(stick.root)
 	redraw(stick.knob)
 	joystick_place_knob(stick)
@@ -177,7 +229,7 @@ virtual_joystick_resize :: proc(stick: ^Virtual_Joystick, diameter: f32) {
 @(private)
 virtual_joystick_base :: proc(stick: ^Virtual_Joystick, g: ^Graphics) {
 	radius := stick.size / 2
-	center := Vec2{radius, radius}
+	center := (stick.allocation.? or_else stick.box.size) / 2
 
 	stick.root.hit_circle = Hit_Circle{center, radius}
 	virtual_pad(g, center, radius, 0x303e54)
@@ -198,7 +250,10 @@ virtual_joystick_contact :: proc(stick: ^Virtual_Joystick, sample: Pointer_Sampl
 		stick.owner = nil
 		stick.direction = {}
 	} else {
-		stick.direction = joystick_direction(sample.local - stick.size / 2, stick.size * 0.3)
+		stick.direction = joystick_direction(
+			sample.local - (stick.allocation.? or_else stick.box.size) / 2,
+			stick.size * 0.3,
+		)
 	}
 
 	if !disposed(stick.root.scope) { joystick_place_knob(stick) }
@@ -208,6 +263,8 @@ virtual_joystick_contact :: proc(stick: ^Virtual_Joystick, sample: Pointer_Sampl
 
 @(private)
 joystick_direction :: proc(offset: Vec2, radius: f32) -> Joystick_Direction {
+	if radius <= 0 { return {} }
+
 	length := math.sqrt(offset.x * offset.x + offset.y * offset.y)
 	magnitude := min(1, length / radius)
 
@@ -218,7 +275,7 @@ joystick_direction :: proc(offset: Vec2, radius: f32) -> Joystick_Direction {
 
 @(private)
 joystick_place_knob :: proc(stick: ^Virtual_Joystick) {
-	pos := stick.size / 2 + stick.direction.axes * stick.size * 0.3
+	pos := (stick.allocation.? or_else stick.box.size) / 2 + stick.direction.axes * stick.size * 0.3
 	knob := stick.knob
 
 	if pos == (Vec2{knob.x, knob.y}) { return }

@@ -299,10 +299,10 @@ text_measures_utf8_lines_and_rasterizes_fallback_at_device_scale :: proc(t: ^tes
 
 	frame_build(&frame, obj, 1)
 	testing.expect_value(t, len(frame.indices), 36)
-	at_one := frame.atlas.glyphs[Glyph_Key{text_glyph(&obj.text, '↑'), 12, 0}]
+	at_one := frame.atlas.glyphs[Glyph_Key{text_glyph(&obj.text, '↑'), 12, 0, 0}]
 
 	frame_build(&frame, obj, 2.5)
-	at_two := frame.atlas.glyphs[Glyph_Key{text_glyph(&obj.text, '↑'), 30, 0}]
+	at_two := frame.atlas.glyphs[Glyph_Key{text_glyph(&obj.text, '↑'), 30, 0, 0}]
 
 	testing.expect(t, at_two.size.y > at_one.size.y)
 	testing.expect(t, at_two.texture != nil)

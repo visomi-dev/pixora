@@ -20,6 +20,8 @@ Virtual_Gamepad :: struct {
 	joystick: Virtual_Joystick,
 	buttons, previous: [dynamic]^Gamepad_Control,
 	configuring: bool,
+	box: Layout_Box,
+	allocation: Maybe(Vec2),
 }
 
 @(private)
@@ -39,6 +41,11 @@ virtual_gamepad_create :: proc(pad: ^Virtual_Gamepad, parent: ^Object, options: 
 	pad^ = {
 		root = root,
 	}
+	pad.box = {
+		data = pad,
+		apply = virtual_gamepad_allocate,
+	}
+	root.layout_box = &pad.box
 	pad.buttons.allocator = root.allocator
 	pad.previous.allocator = root.allocator
 	virtual_joystick_create(&pad.joystick, root, options.joystick_size)
@@ -82,6 +89,13 @@ virtual_gamepad_configure :: proc(
 		}
 	}
 	clear(&pad.previous)
+	size := object_local_bounds(pad.root).size
+
+	if pad.box.size != size {
+		pad.box.size = size
+		layout_object_changed(pad.root)
+		virtual_gamepad_allocate(pad, pad.allocation)
+	}
 
 	return true
 }
@@ -180,4 +194,22 @@ virtual_gamepad_release :: proc(pad: ^Virtual_Gamepad) {
 	delete(pad.buttons)
 	delete(pad.previous)
 	pad^ = {}
+}
+
+@(private)
+virtual_gamepad_allocate :: proc(data: rawptr, allocation: Maybe(Vec2)) {
+	pad := cast(^Virtual_Gamepad)data
+	size := pad.box.size
+	scale: f32 = 1
+
+	if area, given := allocation.?; given && min(size.x, size.y) > 0 {
+		scale = min(area.x / size.x, area.y / size.y)
+	}
+
+	pad.allocation = allocation
+
+	if pad.root.layout_scale == scale { return }
+
+	pad.root.layout_scale = scale
+	object_redraw(pad.root)
 }

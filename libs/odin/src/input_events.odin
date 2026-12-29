@@ -190,6 +190,12 @@ Pointer_Event :: struct {
 	inside: bool,
 }
 
+// Wheel deltas are in viewport logical units, or in pages when pages is set.
+Wheel_Event :: struct {
+	position, delta: [2]f64,
+	pages, inside, control: bool,
+}
+
 // Host focus or visibility loss. Resets held keys without synthesizing key releases.
 Input_Reset :: struct {}
 
@@ -197,6 +203,8 @@ Input_Reset :: struct {}
 Input_Event :: union {
 	Key_Event,
 	Pointer_Event,
+	Wheel_Event,
+	Ui_Event,
 	Input_Reset,
 	Motion_Event,
 	Motion_Permission,

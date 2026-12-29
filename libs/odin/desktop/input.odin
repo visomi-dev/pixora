@@ -34,6 +34,8 @@ window_input_event :: proc(host: ^Host($D, $Payload), event: ^sdl.Event) {
 		px.app_queue_input(host.app, px.Input_Reset{})
 	case .KEY_DOWN, .KEY_UP:
 		px.app_queue_input(host.app, window_key(event.key))
+	case .MOUSE_WHEEL:
+		if sample, ok := window_wheel(host.input.placement, event.wheel); ok { px.app_queue_input(host.app, sample) }
 	case .SENSOR_UPDATE:
 		if host.app.input.motion.active {
 			if sample, ok := sensor_sample(&host.sensors, event.sensor); ok { px.app_queue_input(host.app, sample) }
@@ -195,4 +197,16 @@ find_finger :: proc(fingers: []Finger, finger: Finger) -> (slot, available: int)
 	}
 
 	return
+}
+
+@(private)
+window_wheel :: proc(placement: px.Viewport_Placement, event: sdl.MouseWheelEvent) -> (px.Wheel_Event, bool) {
+	sign: f64 = 1 if event.direction == .FLIPPED else -1
+	sample := px.Wheel_Event {
+		position = {f64(event.mouse_x), f64(event.mouse_y)},
+		delta = [2]f64{f64(event.x), f64(event.y)} * (40 * sign),
+		control = sdl.GetModState() & sdl.KMOD_CTRL != {},
+	}
+
+	return px.wheel_in_placement(placement, sample)
 }

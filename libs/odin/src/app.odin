@@ -56,6 +56,8 @@ App :: struct($Payload: typeid) {
 	scenes: Scene_Manager(Payload),
 	ticker: Ticker,
 	input: Input,
+	layout: Layout,
+	ui: Ui,
 	pointer_cursor: bool,
 	background: Color,
 	frame: Frame,
@@ -98,6 +100,12 @@ app_create :: proc(app: ^App($Payload), options: App_Options = {}) -> bool {
 	app.input.view.active = true
 	scene_manager_init(&app.scenes, app.scope, app.root, &app.input)
 	viewport_init(&app.viewport, app.scope, options.viewport, options.initial)
+	app.layout = {
+		scope = app.scope,
+		stage = app.root,
+		viewport = &app.viewport,
+	}
+	ui_init(&app.ui, app.root, &app.viewport)
 
 	return true
 }
@@ -137,7 +145,15 @@ app_run :: proc(
 	visible := app_visibility(app, tick.hidden)
 
 	app_input_flush(app, {tick.elapsed_ms, !visible}, !was_hidden && !visible, &result.scene_error)
-	app_update(app, {ticker_delta(app.ticker, tick.elapsed_ms), !visible}, &result.scene_error)
+	delta := ticker_delta(app.ticker, tick.elapsed_ms)
+
+	app_update(app, {delta, !visible}, &result.scene_error)
+
+	if app_open(app) {
+		layout_changed := layout_flush(&app.layout)
+
+		ui_frame(&app.ui, app_ui_route(app), delta if visible && !app.ticker.paused else 0, app.dirty || layout_changed)
+	}
 
 	if !app_open(app) || !visible || !(app.always_render || app.dirty) { return }
 
@@ -238,6 +254,7 @@ app_close :: proc(app: ^App($Payload)) {
 @(private)
 app_release :: proc(app: ^App($Payload)) {
 	frame_destroy(&app.frame)
+	ui_destroy(&app.ui)
 	delete(app.input.pointer.tracks)
 	delete(app.input.pending)
 	delete(app.input.frame)

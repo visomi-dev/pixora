@@ -12,11 +12,11 @@ IDENTITY :: Affine{{1, 0}, {0, 1}, {}}
 
 // Returns the matrix from object coordinates to parent coordinates, using angles in radians.
 object_transform :: proc(obj: ^Object) -> Affine {
-	s := obj.scale_axes * obj.scale
+	s := obj.scale_axes * (obj.scale * (obj.layout_scale.? or_else 1))
 	m := Affine {
 		right = {s.x, 0},
 		down = {0, s.y},
-		position = {obj.x, obj.y},
+		position = Vec2{obj.x, obj.y} + obj.layout_offset,
 	}
 
 	if obj.rotation != 0 || obj.skew != (Vec2{}) {
@@ -85,7 +85,7 @@ affine_inverse :: proc(m: Affine) -> (Affine, bool) {
 
 @(private)
 set_object_transform :: proc(obj: ^Object, m: Affine) {
-	position := affine_point(m, obj.pivot)
+	position := affine_point(m, obj.pivot) - obj.layout_offset
 
 	obj.x, obj.y = position.x, position.y
 	obj.scale, obj.rotation = 1, 0
