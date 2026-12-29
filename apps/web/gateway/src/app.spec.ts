@@ -166,6 +166,64 @@ describe('Pixora gateway', () => {
     expect(body).toContain('https://pixora.visomi.dev/docs/');
   });
 
+  it('serves the sitemap index announced by robots.txt and all listed URLs', async () => {
+    const production = 'https://pixora.visomi.dev';
+    const robots = await fetch(`${origin}/robots.txt`, { redirect: 'manual' });
+    const robotsText = await robots.text();
+    const declaration = /^Sitemap: (\S+)$/m.exec(robotsText);
+
+    expect(robots.status).toBe(200);
+    expect(robots.headers.get('content-type')).toMatch(/^text\/plain\b/);
+    assert.ok(declaration, 'robots.txt declares a sitemap');
+    expect(declaration[1]).toBe(`${production}/sitemap.xml`);
+
+    async function fetchLocal(href: string): Promise<Response> {
+      const url = new URL(href);
+
+      expect(url.origin, href).toBe(production);
+
+      const response = await fetch(origin + url.pathname + url.search, { redirect: 'manual' });
+
+      expect(response.status, href).toBe(200);
+
+      return response;
+    }
+
+    async function readSitemap(href: string, root: 'sitemapindex' | 'urlset'): Promise<string[]> {
+      const response = await fetchLocal(href);
+      const xml = await response.text();
+
+      expect(response.headers.get('content-type'), href).toMatch(/^application\/xml\b/);
+      expect(xml, href).toContain(`<${root} xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"`);
+
+      return [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => url.replaceAll('&amp;', '&'));
+    }
+
+    const sitemaps = await readSitemap(declaration[1], 'sitemapindex');
+
+    expect(sitemaps.sort()).toEqual([`${production}/docs/sitemap.xml`, `${production}/sitemap-pages.xml`]);
+
+    const pages = new Set<string>();
+
+    for (const sitemap of sitemaps) {
+      const locations = await readSitemap(sitemap, 'urlset');
+
+      expect(locations.length, sitemap).toBeGreaterThan(0);
+
+      for (const page of locations) {
+        const response = await fetchLocal(page);
+
+        await response.arrayBuffer();
+
+        pages.add(page);
+      }
+    }
+
+    for (const path of ['/en/', '/es/', '/play/', '/docs/', '/docs/guides/installation/']) {
+      expect(pages.has(production + path), path).toBe(true);
+    }
+  }, 30_000);
+
   it('serves uncached health and security headers', async () => {
     const result = await fetch(`${origin}/healthz`);
     const body: unknown = await result.json();
