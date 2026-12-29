@@ -8,6 +8,7 @@ Pixora's unpublished Odin package has an API analogous to the TypeScript library
 2. Read [object_tree.odin](src/object_tree.odin), [graphics.odin](src/graphics.odin), and [frame.odin](src/frame.odin) for drawing.
 3. Read [app.odin](src/app.odin), [viewport.odin](src/viewport.odin), and [scene_manager.odin](src/scene_manager.odin) for the frame loop and screen transitions.
 4. Read [input.odin](src/input.odin), [assets.odin](src/assets.odin), [layout.odin](src/layout.odin), and [ui.odin](src/ui.odin) as your app needs them.
+5. Read [sound.odin](src/sound.odin) and [asset_sound.odin](src/asset_sound.odin) for scoped sound and music.
 
 Start with `px.app_create`, add an object to the app's root, and keep the app at a stable address. The [desktop example](#minimal-desktop-app) opens a window and drives the app with `desktop.run`. The [browser example](#minimal-browser-app) calls `web.init` at startup and exports `step` to call `web.run`. Both call `px.app_destroy` when they close.
 
@@ -288,6 +289,31 @@ The check target covers the platform-free package on native and `js_wasm32`, the
 
 [Lantern Harbor](../../apps/native/lantern-harbor/README.md) shows an entire game with fixed layout and custom flight controls. [Workbench](../../apps/native/workbench/README.md) shows masks, blend modes, filters, layout, scroll lists, gestures, virtual gamepads, and spritesheet loading.
 
+## Sound
+
+Declare audio with `px.sound_asset(name, source)` in the asset registry. It loads buffered mono or stereo WAV integer PCM (8, 16, 24 or 32 bits) and Ogg Vorbis. Initialize one `Sound_Mixer` with `web.sound_output()` or `desktop.sound_output(&audio)`. Pass the browser module’s `createAudio` to `runWeb`. The host opens its output on first play. Call `web.sound_close` when closing the app directly from WASM. Keep desktop `Audio` at a stable address and call `desktop.sound_close` before SDL quits.
+
+`sound_asset` decodes synchronously and buffers the entire file as 32-bit float PCM, about 23 MB per minute at 48 kHz stereo. In the browser, each voice copies that PCM into its own `AudioBuffer`. In one desktop Chromium test, a 180-second, 48 kHz stereo Ogg Vorbis track blocked the main thread for about 0.3 s on load and 0.1 s at playback start. Short effects took about 1 ms to start. Expect longer stalls on phones. Load long tracks behind a loading screen, start them outside active play, and prefer short loops.
+
+```odin
+// In app setup, with a host-supplied output and caller-owned mixer.
+px.sound_mixer_init(&mixer, app.scope, output, {music_volume = 0.6})
+px.app_on_tick(&app, &mixer, proc(mixer: ^px.Sound_Mixer, _: px.App_Tick) {
+	px.sound_update(mixer)
+})
+
+// In a scene, once its asset lease for "theme" is ready.
+theme, _ := px.asset_get(&lease, "theme").(px.Sound_Asset)
+player := px.Sound_Player{&mixer, scene.scope, scene.paused}
+music := px.sound_play(player, theme, {loop = true, channel = .Music})
+px.set(mixer.muted, true) // Playback continues silently.
+px.sound_stop(music)
+```
+
+Call `sound_update` from your existing tick callback if the app already has one. Pass an optional `sound_finished(&data, callback)` to receive `.Completed` or `.Stopped` once on the game thread. A failed start and a scope-driven stop can deliver the result synchronously. Set mixer signals to change active playback. Effective gain clamps each volume to 0–1 and treats NaN as zero. Scene pause preserves position and disposal of the player scope or final asset lease stops playback.
+
+On the web, a loop can wait for a trusted pointer, touch or keyboard activation. A one-shot expires after 500 ms while output is locked. Focus loss and hidden pages pause browser output, and a closed context settles outstanding voices as stopped.
+
 ## Feature coverage
 
 | Feature                                                   | Status               | Odin API and rationale                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -338,6 +364,11 @@ The check target covers the platform-free package on native and `js_wasm32`, the
 | Scroll lists and wheel                                    | Different equivalent | `scroll_list_create`, `scroll_list_style`, `scroll_to` and `scroll_into_view` provide clipped, padded columns with drag capture, inertia, scrolling keys and focus reveal. `Wheel_Event` uses the same queue on both hosts. The browser cancels the page default when the latest UI frame can consume the vertical wheel delta. Nested lists chain to their parent at an edge, and the page scrolls when the chain is at its limit. |
 | PixiJS loader and DOM integration                         | Left out             | PixiJS parser extensions, automatic URL format selection, atlas rotation and trimming, web font families and DOM font readiness rely on the PixiJS or browser runtime. Odin uses explicit image, font and layout inputs.                                                                                                                                                                                                            |
 | `pixora/3d`                                               | Left out             | This library covers 2D rendering and game structure.                                                                                                                                                                                                                                                                                                                                                                                |
-| `pixora/sound`                                            | Left out             | Audio is outside this port.                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Sound mixer and channels                                  | Ported               | An app-local `Sound_Mixer` exposes volume and mute signals and mixes independent effects and music voices.                                                                                                                                                                                                                                                                                                                          |
+| Scoped sound playback                                     | Different equivalent | Explicit `Sound_Player` dependencies and typed callbacks replace injection and promises. Scene modals pause voices and scope disposal or final asset unload stops them.                                                                                                                                                                                                                                                             |
+| Browser audio and unlock                                  | Different equivalent | The optional Web Audio host schedules loops, expires locked one-shots, and recovers suspended output after focus or activation.                                                                                                                                                                                                                                                                                                     |
+| Desktop audio                                             | Ported               | SDL3 mixes buffered voices on its audio clock. The device is opened lazily.                                                                                                                                                                                                                                                                                                                                                         |
+| Buffered sound assets                                     | Different equivalent | `sound_asset` decodes WAV PCM and Ogg Vorbis synchronously. Browser playback copies PCM into a new `AudioBuffer` for each voice. TypeScript Pixora uses the browser’s asynchronous decoder and shares the decoded buffer across voices.                                                                                                                                                                                             |
+| MP3 and AAC                                               | Left out             | The shared platform-free package has no decoder for these formats.                                                                                                                                                                                                                                                                                                                                                                  |
 | iOS, Android and Steam                                    | Left out             | This port provides browser and desktop examples.                                                                                                                                                                                                                                                                                                                                                                                    |
 | npm and public documentation site                         | Left out             | The Odin package and its documentation live in this workspace.                                                                                                                                                                                                                                                                                                                                                                      |
