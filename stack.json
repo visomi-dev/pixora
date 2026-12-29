@@ -6,5 +6,12 @@
     { "name": "web-gateway", "projects": ["web-gateway"], "image": "Dockerfile" },
     { "name": "worker", "projects": ["jobs-worker"], "image": "Dockerfile" }
   ],
-  "exceptions": []
+  "exceptions": [
+    {
+      "rule": "layout/app-path",
+      "paths": ["apps/native/lantern-harbor"],
+      "reason": "The Odin experiment uses the repository's native app layout. The pinned Stack checker recognizes only web, jobs, and cli app roots.",
+      "decision": "AGENTS.md#workspace-layout"
+    }
+  ]
 }

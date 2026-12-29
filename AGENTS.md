@@ -10,7 +10,8 @@
 
 ## Workspace layout
 
-- Put apps in `apps/<platform>/<name>` and name their Nx projects `<platform>-<name>`. Use `web` today and `desktop` for future Electron apps.
+- Put apps in `apps/<platform>/<name>` and name their Nx projects `<platform>-<name>`. Use `web` for web apps and `desktop` for future Electron apps.
+- Put native apps in `apps/native/<name>` and name their Nx projects `native-<name>`.
 - Put queue workers in `apps/jobs/<name>` and name their Nx projects `jobs-<name>`.
 - Put libraries in `libs/<name>` or `libs/<scope>/<name>`.
 - The experimental Odin library lives in `libs/odin` with Nx targets `odin-check` and `odin-test`.

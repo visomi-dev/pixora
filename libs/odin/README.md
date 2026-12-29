@@ -1,6 +1,6 @@
-# Pixora signals in Odin
+# Pixora in Odin
 
-This unpublished experiment ports Pixora's reactive primitives to one Odin package. It lives alongside the TypeScript library and runs with Odin `dev-2026-12a`.
+This unpublished experiment ports Pixora's reactive primitives and drawing layer to one Odin package. It lives alongside the TypeScript library and runs with Odin `dev-2026-12a`.
 
 | TypeScript                            | Odin                                                      |
 | ------------------------------------- | --------------------------------------------------------- |
@@ -35,11 +35,23 @@ px.set(game.score, 10)
 
 Run `pnpm nx run odin:odin-check` for static checks or `pnpm nx run odin:odin-test` for the debug suite with AddressSanitizer and memory tracking. The pre-push hook runs `odin-check` alongside lint and typecheck when Nx selects the Odin project. In CI, the Odin job installs the pinned compiler when Nx selects the project.
 
-The frame write queue and effects deferred until `onInit` belong to the game object lifecycle and remain to be ported with it.
-
 The TypeScript tests include cases specific to that API.
 
 - Single disposal errors, aggregated errors, and throwing effect cleanups rely on exceptions. Odin callbacks handle failures within the callback.
 - Active-scope restoration and rejection of implicit nested effects rely on ambient ownership. Odin callbacks specify a scope when creating an effect.
 - Async scope restoration relies on `scope.run` and a promise continuation. Odin uses explicit scope handles.
 - `watched` and `unwatched` assertions rely on optional Preact subscription hooks. The port tests subscription behavior through observable effect runs.
+
+The frame write queue and effects deferred until `onInit` are not ported.
+
+## Drawing and animation
+
+Objects are ordered in a tree. Create a root with `object_create(scope)` and add containers, graphics, sprites, or text with `object_add(parent, kind)`. Set object fields directly, or use `bind(object, &object.field, signal_or_computed)`. The source should live at least as long as the binding. Destroy an object with `destroy(object)` to release its scope and descendants. Sprite textures and TrueType font bytes are borrowed.
+
+Use `draw(object, data, callback)` to build graphics from paths, fills, and centered strokes. Reads in the callback are tracked, so changes rebuild the local geometry without rebuilding unrelated objects. Text uses stb_truetype for UTF-8 glyphs, spacing and kerning, multiline alignment, outline, and fallback per glyph. The frame builder caches coverage at the supplied backing-pixel scale.
+
+Initialize a `Frame` with `frame_init`, then call `frame_build(&frame, root, device_scale)` to reuse its vertex, index, and draw command buffers. A command with a nil texture uses vertex colors. Other commands reference RGBA or single-channel coverage pixels. The backend can use each texture's revision to detect new atlas data. Call `frame_destroy` when the backend stops using the frame.
+
+Use `tween(&tweens, owner, signal, steps)` to animate a float signal. A step samples its start after its delay, publishes its exact endpoint, and calls its completion callback. Disposing the returned scope cancels the sequence. Advance the list with `tweens_advance` and pass the pause state to stop time while paused. Call `tweens_destroy` to release its reusable snapshot storage.
+
+The check target covers native and `js_wasm32`. On Linux, if the pinned compiler ships without native stb archives, the test and Linux build targets compile them from the bundled sources using `cc` and `ar`. Type checks use placeholder archives because they skip linking. The temporary compiler overlays live under `dist/odin`.
