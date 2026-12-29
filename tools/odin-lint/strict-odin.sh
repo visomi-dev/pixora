@@ -2,20 +2,22 @@
 set -eu
 
 scripts=$(cd "$(dirname "$0")" && pwd)
+native_stb=false
 if [ "$1" = --native-stb ]; then
   shift
-  set -- sh "$scripts/../../libs/odin/with-native-stb.sh" "$@"
-else
-  set -- odin "$@"
+  native_stb=true
 fi
 
-root=$(odin root)
-worktree=$(cd "$scripts/../.." && pwd)
-mkdir -p "$worktree/dist/odin"
-overlay=$(mktemp -d "$worktree/dist/odin/strict-sdk.XXXXXX")
-trap 'rm -rf "$overlay"' EXIT
-sh "$scripts/prepare-sdk.sh" "$root" "$overlay"
+# The pinned SDK passes this check but its own globals fail the flag during build/test code generation.
+if [ "$1" = check ]; then
+  set -- "$@" -disable-non-constant-globals
+fi
 
-ODIN_ROOT="$overlay/" "$@" -warnings-as-errors -vet-nil-deref -vet-uninitialized \
-  -vet-atomic-access -vet-style -vet-semicolon -vet-using-param \
-  -disallow-do -disable-non-constant-globals
+set -- "$@" -warnings-as-errors -vet-nil-deref -vet-uninitialized \
+  -vet-atomic-access -vet-style -vet-semicolon -vet-using-param -disallow-do
+
+if "$native_stb"; then
+  exec sh "$scripts/../../libs/odin/with-native-stb.sh" "$@"
+fi
+
+exec odin "$@"

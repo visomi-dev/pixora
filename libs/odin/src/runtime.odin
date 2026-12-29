@@ -60,9 +60,8 @@ next_serial :: proc() -> u64 {
 			panic("Pixora handle serials exhausted")
 		}
 
-		if _, ok := intrinsics.atomic_compare_exchange_strong_explicit(
-			&last_serial, last, last + 1, .Relaxed, .Relaxed,
-		); ok {
+		if _, ok := intrinsics.atomic_compare_exchange_strong_explicit(&last_serial, last, last + 1, .Relaxed, .Relaxed);
+		   ok {
 			return last + 1
 		}
 	}
@@ -78,7 +77,10 @@ insert_slot :: proc(entry: Entry) -> Key {
 		index = len(state.slots)
 	} else {
 		state.free_slot = state.slots[index - 1].next_free
-		state.slots[index - 1] = {serial = serial, entry = entry}
+		state.slots[index - 1] = {
+			serial = serial,
+			entry = entry,
+		}
 	}
 
 	state.live_slots += 1
@@ -103,7 +105,9 @@ lookup_slot :: proc(key: Key) -> Entry {
 
 @(private)
 release_slot :: proc(key: Key) {
-	state.slots[key.slot - 1] = {next_free = state.free_slot}
+	state.slots[key.slot - 1] = {
+		next_free = state.free_slot,
+	}
 	state.free_slot = key.slot
 	state.live_slots -= 1
 }
@@ -140,7 +144,7 @@ collect_retired :: proc() {
 		free(node, state.allocator)
 	}
 
-	if state.live_slots != 0 || state.allocator.procedure == nil {return}
+	if state.live_slots != 0 || state.allocator.procedure == nil { return }
 
 	delete(state.slots)
 	state.slots = nil
@@ -173,5 +177,6 @@ invoke_cleanup :: proc(callback: Callback) {
 		state.tracking = previous_tracking
 		state.running_effect = previous_effect
 	}
+
 	callback.run(callback.data)
 }

@@ -31,7 +31,7 @@ scan_lines :: proc(file: ^Source_File) {
 
 		end := parser.end_pos(token)
 
-		for line in token.pos.line..=end.line {
+		for line in token.pos.line ..= end.line {
 			info := &file.lines[line - 1]
 
 			info.has_code = true
@@ -46,7 +46,11 @@ check_line_limits :: proc(file: ^Source_File) {
 	code_lines := 0
 
 	for info, index in file.lines {
-		pos := tokenizer.Pos{file = file.tree.fullpath, line = index + 1, column = 1}
+		pos := tokenizer.Pos {
+			file = file.tree.fullpath,
+			line = index + 1,
+			column = 1,
+		}
 		length := line_width(info.text)
 
 		if length > MAX_COLUMNS && !info.has_string && !contains_url(info.text) {
@@ -87,8 +91,7 @@ contains_url :: proc(text: string) -> bool {
 		before := len(text) - len(remaining) + index - 1
 		after := index + 3
 
-		if before >= 0 && after < len(remaining) &&
-		   !byte_in(text[before], ":/?#") && !byte_in(remaining[after], "?#") {
+		if before >= 0 && after < len(remaining) && !byte_in(text[before], ":/?#") && !byte_in(remaining[after], "?#") {
 			return true
 		}
 
@@ -117,9 +120,14 @@ read_suppression :: proc(file: ^Source_File, token: tokenizer.Token) {
 		}
 	}
 
-	append(&file.findings, Finding{
-		token.pos, .Suppression, "Use // odin-lint-disable-next-line <rule> -- <reason> with a known rule and reason.",
-	})
+	append(
+		&file.findings,
+		Finding {
+			token.pos,
+			.Suppression,
+			"Use // odin-lint-disable-next-line <rule> -- <reason> with a known rule and reason.",
+		},
+	)
 }
 
 finish_suppressions :: proc(file: ^Source_File) {

@@ -17,5 +17,10 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   fi
 
   # Keep Git's ref list on stdin available for subsequent ref updates.
-  run_hook nx affected -t lint typecheck odin-check odin-lint --base="$base" --head="$local_sha" --nxBail </dev/null
+  if { command -v odin >/dev/null && command -v odinfmt >/dev/null; } ||
+    [ -n "$(git diff --name-only "$base" "$local_sha" -- '*.odin')" ]; then
+    run_hook nx affected -t lint typecheck odin-check odin-lint --base="$base" --head="$local_sha" --nxBail </dev/null
+  else
+    run_hook nx affected -t lint typecheck --base="$base" --head="$local_sha" --nxBail </dev/null
+  fi
 done

@@ -24,8 +24,9 @@
     "odin-lint": {
       "executor": "nx:run-commands",
       "cache": false,
+      "inputs": ["default", "{workspaceRoot}/odinfmt.json"],
       "options": {
-        "command": "sh tools/odin-lint/lint.sh libs/odin"
+        "command": "sh tools/odin-lint/lint.sh --format-check libs/odin"
       }
     }
   },

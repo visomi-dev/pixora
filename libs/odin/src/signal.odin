@@ -26,8 +26,11 @@ Computed_Value :: struct($T, $D: typeid) {
 }
 
 // Creates a writable value tied to the owner and initialized with the supplied value.
-signal :: proc(scope: Scope, initial: $T, loc := #caller_location) -> Signal(T)
-	where intrinsics.type_is_comparable(T) {
+signal :: proc(
+	scope: Scope,
+	initial: $T,
+	loc := #caller_location,
+) -> Signal(T) where intrinsics.type_is_comparable(T) {
 	owner := require_scope(scope, loc)
 	node := make_node(owner, .Signal)
 
@@ -53,8 +56,12 @@ signal :: proc(scope: Scope, initial: $T, loc := #caller_location) -> Signal(T)
 }
 
 // Defers evaluation of a comparable result until it is read.
-computed :: proc(scope: Scope, data: ^$D, callback: proc(data: ^D) -> $T, loc := #caller_location) -> Computed(T)
-	where intrinsics.type_is_comparable(T) {
+computed :: proc(
+	scope: Scope,
+	data: ^$D,
+	callback: proc(data: ^D) -> $T,
+	loc := #caller_location,
+) -> Computed(T) where intrinsics.type_is_comparable(T) {
 	owner := require_scope(scope, loc)
 	node := make_node(owner, .Computed)
 	value := new(Computed_Value(T, D), state.allocator)
@@ -70,7 +77,7 @@ computed :: proc(scope: Scope, data: ^$D, callback: proc(data: ^D) -> $T, loc :=
 		stored := (^Computed_Value(T, D))(target.storage)
 		next := stored.callback(stored.data)
 
-		if target.version > 0 && stored.current == next {return}
+		if target.version > 0 && stored.current == next { return }
 
 		stored.current = next
 		target.version += 1
@@ -171,6 +178,7 @@ read_computed :: proc(handle: Computed($T), tracked: bool, loc: runtime.Source_C
 
 	state.holds += 1
 	defer release_hold()
+
 	state.batch_depth += 1
 	defer end_batch()
 	edge: ^Edge

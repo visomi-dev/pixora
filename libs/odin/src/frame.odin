@@ -1,6 +1,5 @@
 package pixora
 
-
 // Position, texture coordinates and normalized color used by the renderer.
 Vertex :: struct {
 	position, uv: Vec2,
@@ -45,6 +44,25 @@ Transform :: struct {
 	scale, alpha: f32,
 }
 
+// Holds the frame and inherited transform for the duration of a frame_draw callback.
+Frame_Draw :: struct {
+	frame: ^Frame,
+	transform: Transform,
+}
+
+// Appends a prebuilt mesh with a local transform, in callback order. The mesh remains caller-owned.
+frame_place_graphics :: proc(draw: ^Frame_Draw, graphics: ^Graphics, local: Transform) {
+	if local.alpha <= 0 || local.scale == 0 { return }
+
+	frame_graphics(draw.frame, graphics, combine_transform(draw.transform, local))
+}
+
+// Traverses a detached subtree outside the current traversal. Its lifetime stays with its owning scope.
+frame_place_object :: proc(draw: ^Frame_Draw, root: ^Object) {
+	assert(root.parent == nil)
+	frame_visit(draw.frame, root, draw.transform)
+}
+
 // Reuses frame storage while collecting visible geometry in scene order.
 frame_build :: proc(frame: ^Frame, root: ^Object, device_scale: f32) {
 	clear(&frame.vertices)
@@ -62,50 +80,60 @@ frame_build :: proc(frame: ^Frame, root: ^Object, device_scale: f32) {
 
 @(private)
 frame_visit :: proc(frame: ^Frame, obj: ^Object, parent: Transform) {
-	if !obj.visible || obj.alpha <= 0 || obj.scale == 0 {return}
+	if !obj.visible || obj.alpha <= 0 || obj.scale == 0 { return }
 
-	t := Transform{
-		parent.position + Vec2{obj.x, obj.y} * parent.scale,
-		parent.scale * obj.scale,
-		parent.alpha * obj.alpha,
-	}
+	t := combine_transform(parent, {{obj.x, obj.y}, obj.scale, obj.alpha})
 
 	switch obj.kind {
 	case .Container:
 	case .Graphics:
-		g := &obj.graphics
-
-		if len(g.indices) > 0 {
-			first := len(frame.indices)
-			base := u32(len(frame.vertices))
-
-			for v in g.vertices {
-				vertex := v
-
-				vertex.position = t.position + vertex.position * t.scale
-				vertex.color[3] *= t.alpha
-				append(&frame.vertices, vertex)
-			}
-			for i in g.indices {append(&frame.indices, base + i)}
-			add_command(frame, nil, first)
-		}
+		frame_graphics(frame, &obj.graphics, t)
 	case .Sprite:
 		sprite := obj.sprite
 
 		if sprite.texture != nil {
 			size := sprite.size
 
-			if size == (Vec2{}) {size = {f32(sprite.texture.width), f32(sprite.texture.height)}}
+			if size == (Vec2{}) { size = {f32(sprite.texture.width), f32(sprite.texture.height)} }
 
 			add_quad(frame, t, sprite.texture, Quad{end = size, uv1 = {1, 1}}, 0xffffff)
 		}
 	case .Text:
 		frame_text(frame, &obj.text, t)
+	case .Frame_Draw:
+		if obj.frame_draw_callback != nil {
+			draw := Frame_Draw{frame, t}
+
+			obj.frame_draw_callback(obj.frame_draw_data, &draw)
+		}
 	}
 
 	for child := obj.first_child; child != nil; child = child.next {
 		frame_visit(frame, child, t)
 	}
+}
+
+@(private)
+combine_transform :: proc(parent, local: Transform) -> Transform {
+	return {parent.position + local.position * parent.scale, parent.scale * local.scale, parent.alpha * local.alpha}
+}
+
+@(private)
+frame_graphics :: proc(frame: ^Frame, graphics: ^Graphics, t: Transform) {
+	if len(graphics.indices) == 0 { return }
+
+	first := len(frame.indices)
+	base := u32(len(frame.vertices))
+
+	for vertex in graphics.vertices {
+		transformed := vertex
+
+		transformed.position = t.position + vertex.position * t.scale
+		transformed.color[3] *= t.alpha
+		append(&frame.vertices, transformed)
+	}
+	for index in graphics.indices { append(&frame.indices, base + index) }
+	add_command(frame, nil, first)
 }
 
 @(private)
@@ -143,7 +171,8 @@ add_quad :: proc(f: ^Frame, t: Transform, texture: ^Texture, quad: Quad, color: 
 	rgba := vertex_color(color, t.alpha)
 	base := u32(len(f.vertices))
 
-	append(&f.vertices,
+	append(
+		&f.vertices,
 		Vertex{a, uv0, rgba},
 		Vertex{{b.x, a.y}, {uv1.x, uv0.y}, rgba},
 		Vertex{b, uv1, rgba},

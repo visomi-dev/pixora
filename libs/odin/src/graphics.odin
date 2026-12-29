@@ -13,8 +13,18 @@ Graphics :: struct {
 	styled: bool,
 	allocator: runtime.Allocator,
 	data: rawptr,
-	callback: proc(rawptr, ^Graphics),
+	callback: proc(_: rawptr, _: ^Graphics),
 	effect: Effect,
+}
+
+// Releases the buffers of standalone geometry and resets it for reuse.
+graphics_destroy :: proc(g: ^Graphics) {
+	delete(g.vertices)
+	delete(g.indices)
+	delete(g.points)
+	delete(g.paths)
+	delete(g.polygon)
+	g^ = {}
 }
 
 // A span in the shared point buffer that may connect its last point back to its first.
@@ -25,9 +35,9 @@ Path :: struct {
 
 @(private)
 ensure_graphics :: proc(g: ^Graphics) {
-	if g.points.allocator.procedure != nil {return}
+	if g.points.allocator.procedure != nil { return }
 
-	if g.allocator.procedure == nil {g.allocator = context.allocator}
+	if g.allocator.procedure == nil { g.allocator = context.allocator }
 
 	g.vertices = make([dynamic]Vertex, g.allocator)
 	g.indices = make([dynamic]u32, g.allocator)
@@ -60,6 +70,7 @@ rect :: proc(g: ^Graphics, x, y, width, height: f32) {
 	poly(g, {{x, y}, {x + width, y}, {x + width, y + height}, {x, y + height}})
 }
 
+// Specifies the color and opacity at a normalized row in a vertical gradient.
 Gradient_Stop :: struct {
 	offset: f32,
 	color: Color,
@@ -67,25 +78,32 @@ Gradient_Stop :: struct {
 }
 
 // Draw a rectangle with strictly increasing stops spanning 0 (top) to 1 (bottom).
-vertical_gradient_rect :: proc(g: ^Graphics, x, y, width, height: f32, stops: []Gradient_Stop) {
+vertical_gradient_rect :: proc(g: ^Graphics, origin, size: Vec2, stops: []Gradient_Stop) {
 	assert(len(stops) >= 2 && stops[0].offset == 0 && stops[len(stops) - 1].offset == 1)
 	ensure_graphics(g)
 	base := u32(len(g.vertices))
+
 	for stop, i in stops {
-		row := y + height * stop.offset
+		row := origin.y + size.y * stop.offset
 		color := vertex_color(stop.color, stop.alpha)
-		append(&g.vertices, Vertex{position = {x, row}, color = color},
-			Vertex{position = {x + width, row}, color = color})
+
+		append(
+			&g.vertices,
+			Vertex{position = {origin.x, row}, color = color},
+			Vertex{position = {origin.x + size.x, row}, color = color},
+		)
+
 		if i > 0 {
 			assert(stop.offset > stops[i - 1].offset)
 			a := base + u32(2 * (i - 1))
+
 			append(&g.indices, a, a + 1, a + 3, a, a + 3, a + 2)
 		}
 	}
 }
 
 // Adds a closed rectangular path with the radius limited to half the shorter side.
-// odin-lint-disable-next-line max-params -- Keep the published positional API used by existing drawing clients.
+// odin-lint-disable-next-line max-params -- Mirrors PixiJS roundRect, whose graphics receiver is implicit.
 round_rect :: proc(g: ^Graphics, x, y, width, height, radius: f32) {
 	r := clamp(radius, 0, min(width, height) / 2)
 
@@ -109,8 +127,9 @@ round_rect :: proc(g: ^Graphics, x, y, width, height, radius: f32) {
 		}
 	}
 	path := &g.paths[len(g.paths) - 1]
+	distance := length(g.points[path.start] - g.points[len(g.points) - 1])
 
-	if !(length(g.points[path.start] - g.points[len(g.points) - 1]) < 0.0001) {return}
+	if distance >= 0.0001 || math.is_nan(distance) { return }
 
 	pop(&g.points)
 	path.count -= 1
@@ -118,7 +137,7 @@ round_rect :: proc(g: ^Graphics, x, y, width, height, radius: f32) {
 
 // Adds a closed approximation whose segment count depends on the radius.
 circle :: proc(g: ^Graphics, x, y, radius: f32) {
-	if radius <= 0 {return}
+	if radius <= 0 { return }
 
 	begin_path(g, true)
 	segments := clamp(int(math.ceil(math.sqrt(radius) * 8)), 16, 96)
@@ -133,7 +152,7 @@ circle :: proc(g: ^Graphics, x, y, radius: f32) {
 // Copies points into a closed path in the order supplied.
 poly :: proc(g: ^Graphics, points: []Vec2) {
 	begin_path(g, true)
-	for point in points {add_point(g, point)}
+	for point in points { add_point(g, point) }
 }
 
 // Starts an open path at the supplied coordinates.
@@ -144,9 +163,9 @@ move_to :: proc(g: ^Graphics, x, y: f32) {
 
 // Appends a distinct point, starting from the origin if no open path is active.
 line_to :: proc(g: ^Graphics, x, y: f32) {
-	if g.styled || len(g.paths) == 0 {move_to(g, 0, 0)}
+	if g.styled || len(g.paths) == 0 { move_to(g, 0, 0) }
 
-	if g.points[len(g.points) - 1] != (Vec2{x, y}) {add_point(g, {x, y})}
+	if g.points[len(g.points) - 1] != (Vec2{x, y}) { add_point(g, {x, y}) }
 }
 
 @(private)
@@ -163,10 +182,10 @@ cross :: proc(a, b: Vec2) -> f32 {
 fill :: proc(g: ^Graphics, color: Color, alpha: f32 = 1) {
 	g.styled = true
 	for path in g.paths {
-		points := g.points[path.start : path.start + path.count]
+		points := g.points[path.start:path.start + path.count]
 		count := len(points)
 
-		if count < 3 {continue}
+		if count < 3 { continue }
 
 		base := u32(len(g.vertices))
 		rgba := vertex_color(color, alpha)
@@ -180,13 +199,13 @@ fill :: proc(g: ^Graphics, color: Color, alpha: f32 = 1) {
 			append(&g.polygon, i)
 		}
 
-		if area == 0 {continue}
+		if area == 0 { continue }
 
 		direction: f32 = 1 if area > 0 else -1
 
 		// Clip ears so the ship's concave outline fills without crossing its edges.
 		for len(g.polygon) > 2 {
-			if !clip_ear(g, points, base, direction) {break}
+			if !clip_ear(g, points, base, direction) { break }
 		}
 	}
 }
@@ -200,10 +219,10 @@ clip_ear :: proc(g: ^Graphics, points: []Vec2, base: u32, direction: f32) -> boo
 		ab, bc := points[b] - points[a], points[c] - points[b]
 		turn := direction * cross(ab, bc)
 
-		if turn < 0 {continue}
+		if turn < 0 { continue }
 
 		if turn > 0 {
-			if ear_contains_vertex(g.polygon[:], points, {a, b, c}, direction) {continue}
+			if ear_contains_vertex(g.polygon[:], points, {a, b, c}, direction) { continue }
 
 			append(&g.indices, base + u32(a), base + u32(b), base + u32(c))
 		}
@@ -222,7 +241,7 @@ ear_contains_vertex :: proc(polygon: []int, points: []Vec2, ear: [3]int, directi
 	ab, bc, ca := points[b] - points[a], points[c] - points[b], points[a] - points[c]
 
 	for p in polygon {
-		if p == a || p == b || p == c {continue}
+		if p == a || p == b || p == c { continue }
 
 		point := points[p]
 
@@ -247,15 +266,15 @@ normal :: proc(v: Vec2) -> Vec2 {
 stroke :: proc(g: ^Graphics, color: Color, width: f32 = 1, alpha: f32 = 1) {
 	g.styled = true
 
-	if width <= 0 {return}
+	if width <= 0 { return }
 
 	rgba := vertex_color(color, alpha)
 
 	for path in g.paths {
-		points := g.points[path.start : path.start + path.count]
+		points := g.points[path.start:path.start + path.count]
 		n := len(points)
 
-		if n < 2 {continue}
+		if n < 2 { continue }
 
 		base := u32(len(g.vertices))
 
@@ -263,9 +282,9 @@ stroke :: proc(g: ^Graphics, color: Color, width: f32 = 1, alpha: f32 = 1) {
 			incoming := normal(p - points[(i + n - 1) % n])
 			outgoing := normal(points[(i + 1) % n] - p)
 
-			if !path.closed && i == 0 {incoming = outgoing}
+			if !path.closed && i == 0 { incoming = outgoing }
 
-			if !path.closed && i == n - 1 {outgoing = incoming}
+			if !path.closed && i == n - 1 { outgoing = incoming }
 
 			join := incoming + outgoing
 			denominator := join.x * outgoing.x + join.y * outgoing.y

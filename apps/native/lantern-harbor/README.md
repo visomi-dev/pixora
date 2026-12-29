@@ -4,6 +4,16 @@ This experimental port includes the start menu, instructions, three-wave patrol,
 
 Build from the workspace root with Odin `dev-2026-12a` on your path.
 
+## Development
+
+```sh
+NX_DAEMON=false pnpm nx run-many -t odin-check odin-lint odin-test odin-build odin-build-linux
+```
+
+This runs compiler checks, formatting and lint, and headless AddressSanitizer tests for the Odin projects, plus the two app builds. Put `odinfmt` from OLS `dev-2026-12` on your path for `odin-lint`. Both builds also depend on the app's `odin-check` target, which checks native simulation, WebAssembly, and the Linux and Windows desktop packages. The required CI Odin job checks formatting, lints and tests, and builds WebAssembly for selected projects.
+
+The app store holds the current screen and best score. Scene builders receive their scopes, assets, and state as parameters. The play scene keeps positions in plain values and reads them during frame assembly. The HUD, buttons, and tweens use signals.
+
 ## Browser
 
 The browser build needs `wasm-ld` from your system's `lld` package.
@@ -13,7 +23,7 @@ NX_DAEMON=false pnpm nx run native-lantern-harbor:odin-build
 python3 -m http.server --bind 127.0.0.1 --directory dist/apps/native/lantern-harbor
 ```
 
-Open [the local patrol](http://127.0.0.1:8000/). The output can also be served from a subfolder. The Odin test target runs the simulation and the scene headless with AddressSanitizer.
+Open [the local patrol](http://127.0.0.1:8000/). The output can also be served from a subfolder.
 
 ## Linux
 

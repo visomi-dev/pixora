@@ -3,13 +3,18 @@ package pixora
 import "base:runtime"
 
 // Selects how elapsed time maps to interpolation progress.
-Ease :: enum {Linear, Ease_In, Ease_Out, Ease_In_Out}
+Ease :: enum {
+	Linear,
+	Ease_In,
+	Ease_Out,
+	Ease_In_Out,
+}
 
 // Describes a delayed interpolation and an optional per-step completion callback.
 Tween_Step :: struct {
 	to, duration_ms, delay_ms: f32,
 	easing: Ease,
-	on_complete: proc(rawptr),
+	on_complete: proc(_: rawptr),
 	data: rawptr,
 }
 
@@ -40,7 +45,7 @@ Tween :: struct {
 
 // Cancels all owned interpolations and releases the traversal snapshot.
 tweens_destroy :: proc(list: ^Tweens) {
-	for list.first != nil {dispose(list.first.scope)}
+	for list.first != nil { dispose(list.first.scope) }
 	delete(list.snapshot)
 	list^ = {}
 }
@@ -54,18 +59,24 @@ tween :: proc(list: ^Tweens, owner: Scope, target: Signal(f32), steps: []Tween_S
 		}
 	}
 
-	if len(steps) == 0 {return {}}
+	if len(steps) == 0 { return {} }
 
 	for step in steps {
-		assert(step.duration_ms >= 0 && step.delay_ms >= 0 &&
-		       step.duration_ms + step.delay_ms <= max(f32) && abs(step.to) <= max(f32))
+		assert(
+			step.duration_ms >= 0 &&
+			step.delay_ms >= 0 &&
+			step.duration_ms + step.delay_ms <= max(f32) &&
+			abs(step.to) <= max(f32),
+		)
 	}
 	item := new(Tween)
 
 	item^ = {
 		scope = create_child(owner),
-		owner = list, previous = list.last,
-		target = target, allocator = context.allocator,
+		owner = list,
+		previous = list.last,
+		target = target,
+		allocator = context.allocator,
 		steps = make([]Tween_Step, len(steps)),
 	}
 	copy(item.steps, steps)
@@ -104,25 +115,28 @@ tween_release :: proc(item: ^Tween) {
 
 // Advances active interpolations by elapsed milliseconds unless paused.
 tweens_advance :: proc(list: ^Tweens, ms: f32, paused := false) {
-	if paused {return}
+	if paused { return }
 
 	clear(&list.snapshot)
 	for item := list.first; item != nil; item = item.next {
 		append(&list.snapshot, Tween_Visit{item, item.scope})
 	}
 	for visit in list.snapshot {
-		if !disposed(visit.scope) {tween_advance(visit.item, max(ms, 0))}
+		if !disposed(visit.scope) { tween_advance(visit.item, max(ms, 0)) }
 	}
 }
 
 @(private)
 ease :: proc(kind: Ease, t: f32) -> f32 {
 	switch kind {
-	case .Linear: return t
-	case .Ease_In: return t * t
-	case .Ease_Out: return 1 - (1 - t) * (1 - t)
+	case .Linear:
+		return t
+	case .Ease_In:
+		return t * t
+	case .Ease_Out:
+		return 1 - (1 - t) * (1 - t)
 	case .Ease_In_Out:
-		if t < 0.5 {return 2 * t * t}
+		if t < 0.5 { return 2 * t * t }
 
 		return 1 - 2 * (1 - t) * (1 - t)
 	}
@@ -149,7 +163,7 @@ tween_advance :: proc(item: ^Tween, ms: f32) {
 		item.elapsed += used
 		remaining -= used
 
-		if item.elapsed < step.delay_ms {return}
+		if item.elapsed < step.delay_ms { return }
 
 		if !item.sampled {
 			item.from = peek(item.target)
@@ -167,13 +181,13 @@ tween_advance :: proc(item: ^Tween, ms: f32) {
 
 		set(item.target, value)
 
-		if disposed(owner) || !ended {return}
+		if disposed(owner) || !ended { return }
 
 		item.index += 1
 		item.elapsed, item.sampled = 0, false
 
-		if item.index == len(item.steps) {dispose(owner)}
+		if item.index == len(item.steps) { dispose(owner) }
 
-		if step.on_complete != nil {step.on_complete(step.data)}
+		if step.on_complete != nil { step.on_complete(step.data) }
 	}
 }

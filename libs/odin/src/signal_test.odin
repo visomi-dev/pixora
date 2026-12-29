@@ -15,9 +15,10 @@ recomputes_a_diamond_once_without_observing_intermediate_values :: proc(t: ^test
 		runs: int,
 	}
 	scope := scope_create()
-
 	defer dispose(scope)
-	data := Fixture{source = signal(scope, 1)}
+	data := Fixture {
+		source = signal(scope, 1),
+	}
 
 	data.left = computed(scope, &data, proc(f: ^Fixture) -> int { return get(f.source) * 2 })
 	data.right = computed(scope, &data, proc(f: ^Fixture) -> int { return get(f.source) * 3 })
@@ -49,9 +50,12 @@ batches_writes_and_leaves_untracked_reads_out_of_the_dependencies :: proc(t: ^te
 		runs: int,
 	}
 	scope := scope_create()
-
 	defer dispose(scope)
-	data := Fixture{x = signal(scope, 1), y = signal(scope, 2), offset = signal(scope, 0)}
+	data := Fixture {
+		x = signal(scope, 1),
+		y = signal(scope, 2),
+		offset = signal(scope, 0),
+	}
 
 	data.offset_value = computed(scope, &data, proc(f: ^Fixture) -> int { return get(f.offset) })
 	effect(scope, &data, proc(f: ^Fixture) {
@@ -90,9 +94,10 @@ reverted_batch_skips_readers_that_did_not_see_the_intermediate_value :: proc(t: 
 		last, runs: int,
 	}
 	scope := scope_create()
-
 	defer dispose(scope)
-	data := Fixture{source = signal(scope, 1)}
+	data := Fixture {
+		source = signal(scope, 1),
+	}
 
 	data.derived = computed(scope, &data, proc(f: ^Fixture) -> int { return get(f.source) * 2 })
 	effect(scope, &data, proc(f: ^Fixture) {
@@ -122,9 +127,12 @@ updates_dynamic_dependencies_and_skips_equal_signal_writes :: proc(t: ^testing.T
 		last, computes, runs: int,
 	}
 	scope := scope_create()
-
 	defer dispose(scope)
-	data := Fixture{use_left = signal(scope, true), left = signal(scope, 1), right = signal(scope, 2)}
+	data := Fixture {
+		use_left = signal(scope, true),
+		left = signal(scope, 1),
+		right = signal(scope, 2),
+	}
 
 	data.selected = computed(scope, &data, proc(f: ^Fixture) -> int {
 		f.computes += 1
@@ -159,9 +167,10 @@ unchanged_computed_does_not_rerun_its_readers :: proc(t: ^testing.T) {
 		computes, runs: int,
 	}
 	scope := scope_create()
-
 	defer dispose(scope)
-	data := Fixture{source = signal(scope, 1)}
+	data := Fixture {
+		source = signal(scope, 1),
+	}
 
 	data.parity = computed(scope, &data, proc(f: ^Fixture) -> int {
 		f.computes += 1
@@ -186,9 +195,10 @@ allows_an_effect_to_write_to_its_own_dependency_until_it_settles :: proc(t: ^tes
 		runs: int,
 	}
 	scope := scope_create()
-
 	defer dispose(scope)
-	data := Fixture{source = signal(scope, 0)}
+	data := Fixture {
+		source = signal(scope, 0),
+	}
 
 	effect(scope, &data, proc(f: ^Fixture) {
 		f.runs += 1
@@ -209,7 +219,10 @@ allows_a_computed_to_dispose_its_own_scope_mid_run :: proc(t: ^testing.T) {
 		source: Signal(int),
 	}
 	scope := heap_test_scope()
-	data := Fixture{scope = scope, source = signal(scope, 5)}
+	data := Fixture {
+		scope = scope,
+		source = signal(scope, 5),
+	}
 	value := computed(scope, &data, proc(f: ^Fixture) -> int {
 		current := get(f.source)
 
@@ -239,12 +252,14 @@ reclaims_cross_scope_edges_values_and_shared_tables :: proc(t: ^testing.T) {
 
 	caller_allocator := context.allocator
 
-	for _ in 0..<4 {
+	for _ in 0 ..< 4 {
 		tracker: mem.Tracking_Allocator
 		owner := heap_test_scope(&tracker)
-
 		defer mem.tracking_allocator_destroy(&tracker)
-		data := Fixture{active = signal(owner, false), caller_allocator = caller_allocator}
+		data := Fixture {
+			active = signal(owner, false),
+			caller_allocator = caller_allocator,
+		}
 
 		effect(owner, &data, proc(f: ^Fixture) {
 			f.saw_caller_allocator = context.allocator.data == f.caller_allocator.data
@@ -256,7 +271,7 @@ reclaims_cross_scope_edges_values_and_shared_tables :: proc(t: ^testing.T) {
 		})
 		baseline := len(tracker.allocation_map)
 
-		for i in 0..<64 {
+		for i in 0 ..< 64 {
 			temporary := scope_create()
 
 			data.source = signal(temporary, i)

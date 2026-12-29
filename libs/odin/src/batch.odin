@@ -1,7 +1,7 @@
 package pixora
 
 // Defers effect flushing until the outermost batch exits. Use with defer.
-@(deferred_none=end_batch)
+@(deferred_none = end_batch)
 batch :: proc() -> bool {
 	if state.batch_depth == 0 {
 		state.explicit_batch = true
@@ -13,7 +13,7 @@ batch :: proc() -> bool {
 }
 
 // Suppresses dependency collection until the deferred cleanup restores tracking.
-@(deferred_none=end_untracked)
+@(deferred_none = end_untracked)
 untracked :: proc() -> bool {
 	state.untracked_depth += 1
 

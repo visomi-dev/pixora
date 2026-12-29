@@ -17,6 +17,10 @@
   const keyCodes = new Map(
     ['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD', 'Space', 'Escape', 'KeyP', 'Enter', 'KeyI'].map((code, i) => [code, i]),
   );
+  const pointerDevices = new Map([
+    ['mouse', 1],
+    ['touch', 2],
+  ]);
   let renderer;
   let cssScale = 1;
   let left = 0;
@@ -264,8 +268,7 @@
           event.pointerId,
           (event.clientX - left) / cssScale,
           (event.clientY - top) / cssScale,
-          event.pointerType === 'mouse',
-          event.pointerType === 'touch',
+          pointerDevices.get(event.pointerType) ?? 0,
           context,
         );
 

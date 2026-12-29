@@ -8,9 +8,9 @@ import "core:strings"
 
 Import_Here :: struct {
 	scope: ^ast.Node,
-	path:  string,
-	rank:  int,
-	end:   int,
+	path: string,
+	rank: int,
+	end: int,
 }
 
 literal_path :: proc(token: tokenizer.Token) -> string {
@@ -132,7 +132,9 @@ check_boundary :: proc(walk: ^Walk, request: string, pos: tokenizer.Pos, is_impo
 	collection, _, raw_path := strings.partition(request, ":")
 	vendor_path := filepath.clean(raw_path) or_else raw_path
 
-	if is_import && collection == "vendor" && (vendor_path == "sdl3" || vendor_path == "OpenGL") &&
+	if is_import &&
+	   collection == "vendor" &&
+	   (vendor_path == "sdl3" || vendor_path == "OpenGL") &&
 	   !app_package(filepath.dir(source), "desktop") {
 		report(walk.file, pos, .Boundaries, "Import this vendor package only from an app's desktop package.")
 	}
@@ -144,7 +146,8 @@ check_boundary :: proc(walk: ^Walk, request: string, pos: tokenizer.Pos, is_impo
 		check_library_boundary(walk.file, pos, collection, dest, real_dest)
 	}
 
-	if is_import && app_src_file(source) &&
+	if is_import &&
+	   app_src_file(source) &&
 	   (imports_own_desktop(source, dest) || imports_own_desktop(source, real_dest)) {
 		report(walk.file, pos, .Boundaries, "An app's src package cannot import a desktop package.")
 	}

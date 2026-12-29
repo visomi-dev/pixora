@@ -24,7 +24,6 @@ Node :: struct {
 	snapshot_matches: proc(node: ^Node) -> bool,
 	snapshot_version: u64,
 	next_snapshot: ^Node,
-
 	callback: Callback,
 	registration: Registration,
 	cleanups: ^Effect_Cleanup,

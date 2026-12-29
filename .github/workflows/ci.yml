@@ -131,6 +131,18 @@ jobs:
           odin_bin=$(find "$odin_dir" -name odin -xtype f -executable -print -quit)
           test -n "$odin_bin"
           dirname "$odin_bin" >> "$GITHUB_PATH"
+      - name: Install pinned Odin formatter
+        if: steps.selection.outputs.has-odin == 'true'
+        run: |
+          formatter_dir=$(mktemp -d "$RUNNER_TEMP/odinfmt.XXXXXX")
+          archive="$formatter_dir/ols.zip"
+          curl --fail --show-error --silent --location --retry 3 \
+            --output "$archive" \
+            https://github.com/DanielGavin/ols/releases/download/dev-2026-12/ols-x86_64-unknown-linux-gnu.zip
+          printf '%s  %s\n' b78bc6665acc022128bf720d72743f82b74b42d78d662acb7957855ec3571ace "$archive" | sha256sum --check
+          unzip -p "$archive" odinfmt-x86_64-unknown-linux-gnu > "$formatter_dir/odinfmt"
+          chmod +x "$formatter_dir/odinfmt"
+          echo "$formatter_dir" >> "$GITHUB_PATH"
       - name: Install the WebAssembly linker
         if: steps.selection.outputs.has-odin == 'true'
         run: |

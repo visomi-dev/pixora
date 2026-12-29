@@ -168,7 +168,11 @@ detach_child :: proc(owner: ^Scope_State) {
 register_cleanup :: proc(owner: ^Scope_State, callback: Callback) -> ^Registration_State {
 	entry := new(Registration_State, state.allocator)
 
-	entry^ = {owner = owner, previous = owner.last_cleanup, callback = callback}
+	entry^ = {
+		owner = owner,
+		previous = owner.last_cleanup,
+		callback = callback,
+	}
 	entry.key = insert_slot(entry)
 
 	if owner.last_cleanup != nil {

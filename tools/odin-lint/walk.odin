@@ -4,25 +4,31 @@ import "core:odin/ast"
 
 Walk :: struct {
 	workspace: ^Workspace,
-	file:      ^Source_File,
-	stack:     [dynamic]Frame,
+	file: ^Source_File,
+	stack: [dynamic]Frame,
 }
 
 Frame :: struct {
-	node:      ^ast.Node,
-	depth:     int,
+	node: ^ast.Node,
+	depth: int,
 	callbacks: int,
-	metric:    ^Proc_Metric,
+	metric: ^Proc_Metric,
 }
 
 Proc_Metric :: struct {
-	node:       ^ast.Proc_Lit,
+	node: ^ast.Proc_Lit,
 	complexity: int,
 }
 
 walk_file :: proc(workspace: ^Workspace, file: ^Source_File) {
-	walk := Walk{workspace = workspace, file = file}
-	visitor := ast.Visitor{visit = visit_node, data = &walk}
+	walk := Walk {
+		workspace = workspace,
+		file = file,
+	}
+	visitor := ast.Visitor {
+		visit = visit_node,
+		data = &walk,
+	}
 
 	ast.walk(&visitor, file.tree)
 }
@@ -37,7 +43,9 @@ visit_node :: proc(visitor: ^ast.Visitor, node: ^ast.Node) -> ^ast.Visitor {
 	}
 
 	parent := peek(walk)
-	frame := Frame{node = node}
+	frame := Frame {
+		node = node,
+	}
 
 	if len(walk.stack) > 0 {
 		frame = walk.stack[len(walk.stack) - 1]

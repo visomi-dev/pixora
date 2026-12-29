@@ -31,6 +31,7 @@
     "odin-build": {
       "executor": "nx:run-commands",
       "cache": false,
+      "dependsOn": ["odin-check"],
       "outputs": ["{workspaceRoot}/dist/apps/native/lantern-harbor"],
       "options": {
         "cwd": "apps/native/lantern-harbor",
@@ -40,6 +41,7 @@
     "odin-build-linux": {
       "executor": "nx:run-commands",
       "cache": false,
+      "dependsOn": ["odin-check"],
       "outputs": ["{workspaceRoot}/dist/apps/native/lantern-harbor-linux"],
       "options": {
         "cwd": "apps/native/lantern-harbor",
@@ -49,8 +51,9 @@
     "odin-lint": {
       "executor": "nx:run-commands",
       "cache": false,
+      "inputs": ["default", "{workspaceRoot}/odinfmt.json"],
       "options": {
-        "command": "sh tools/odin-lint/lint.sh apps/native/lantern-harbor"
+        "command": "sh tools/odin-lint/lint.sh --format-check apps/native/lantern-harbor"
       }
     }
   }

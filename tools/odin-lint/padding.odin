@@ -43,6 +43,8 @@ statement_kind :: proc(stmt: ^ast.Stmt) -> Statement_Kind {
 	#partial switch node in stmt.derived {
 	case ^ast.Import_Decl, ^ast.Foreign_Import_Decl:
 		return .Import
+	case ^ast.Defer_Stmt:
+		return .Declaration
 	case ^ast.Value_Decl:
 		for value in node.values {
 			if is_proc_value(value) {

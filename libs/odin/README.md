@@ -1,6 +1,8 @@
 # Pixora in Odin
 
-This unpublished experiment ports Pixora's reactive primitives and drawing layer to one Odin package. It lives alongside the TypeScript library and runs with Odin `dev-2026-12a`.
+Pixora's unpublished Odin package has an API analogous to the TypeScript library. It uses Odin procedures, explicit scopes and caller-owned callback data, and runs with Odin `dev-2026-12a`.
+
+Use a struct of signals as a store for state that changes occasionally, such as scores, screens and button states, and for values animated by tweens. Pass the store or the individual handles each scene needs as parameters. Keep positions and other simulation data that update every frame in plain structs and arrays. The frame builder can read those values directly.
 
 | TypeScript                            | Odin                                                      |
 | ------------------------------------- | --------------------------------------------------------- |
@@ -33,7 +35,7 @@ px.effect(scope, &game, proc(g: ^Game) { fmt.println(px.get(g.doubled)) })
 px.set(game.score, 10)
 ```
 
-Run `pnpm nx run odin:odin-check` for compiler checks, `pnpm nx run odin:odin-lint` for source lint, or `pnpm nx run odin:odin-test` for the debug suite with AddressSanitizer and memory tracking. The pre-push hook checks and lints affected Odin projects. The required CI Odin job uses the pinned compiler to lint, test and build selected Odin projects.
+From the workspace root, run `pnpm nx run odin:odin-check` for compiler checks, `pnpm nx run odin:odin-lint` for formatting and lint, or `pnpm nx run odin:odin-test` for the debug suite with AddressSanitizer and memory tracking. Use `odinfmt` from OLS `dev-2026-12` with the root `odinfmt.json`. The pre-commit hook formats and lints staged Odin files. The pre-push hook checks and lints affected Odin projects. The required CI Odin job runs format checks, lint, tests with their compiler checks, and the WebAssembly build for selected projects.
 
 The TypeScript tests include cases specific to that API.
 
@@ -48,12 +50,14 @@ The frame write queue and effects deferred until `onInit` are not ported.
 
 Objects are ordered in a tree. Create a root with `object_create(scope)` and add containers, graphics, sprites, or text with `object_add(parent, kind)`. Set object fields directly, or use `bind(object, &object.field, signal_or_computed)`. The source should live at least as long as the binding. Destroy an object with `destroy(object)` to release its scope and descendants. Sprite textures and TrueType font bytes are borrowed.
 
-Use `draw(object, data, callback)` to build graphics from paths, fills, and centered strokes. `vertical_gradient_rect` draws a rectangle with vertex colors and alpha from ordered stops spanning 0 at the top to 1 at the bottom. Reads in the callback are tracked, so changes rebuild the local geometry without rebuilding unrelated objects. Text uses stb_truetype for UTF-8 glyphs, spacing and kerning, multiline alignment, outline, and fallback per glyph. The frame builder caches coverage at the supplied backing-pixel scale.
+Use `draw(object, data, callback)` to build graphics from paths, fills, and centered strokes. `vertical_gradient_rect(graphics, origin, size, stops)` draws vertex colors and alpha from ordered stops spanning 0 at the top to 1 at the bottom. Reads in the callback are tracked, so changes rebuild the local geometry without rebuilding unrelated objects. Text uses stb_truetype for UTF-8 glyphs, spacing and kerning, multiline alignment, outline, and fallback per glyph. The frame builder caches coverage at the supplied backing-pixel scale.
+
+For flat data, create a `.Frame_Draw` node and register `frame_draw(object, data, callback)`. Each `frame_build` calls the callback with the borrowed `Frame_Draw` context when it visits that visible node. Use `frame_place_graphics(draw, graphics, local_transform)` to place prebuilt geometry and `frame_place_object(draw, root)` to draw a detached subtree alongside it when needed. Placements inherit position, scale, and alpha and appear in callback order. Keep the input data, graphics, and any detached objects alive through traversal. You can build standalone meshes in zero-initialized `Graphics` values and release their buffers with `graphics_destroy`. The frame reuses its buffers once they have enough capacity for the geometry.
 
 Initialize a `Frame` with `frame_init`, then call `frame_build(&frame, root, device_scale)` to reuse its vertex, index, and draw command buffers. A command with a nil texture uses vertex colors. Other commands reference RGBA or single-channel coverage pixels. The backend can use each texture's revision to detect new atlas data. Call `frame_destroy` when the backend stops using the frame.
 
 Use `tween(&tweens, owner, signal, steps)` to animate a float signal. A step samples its start after its delay, publishes its exact endpoint, and calls its completion callback. Disposing the returned scope cancels the sequence. Advance the list with `tweens_advance` and pass the pause state to stop time while paused. Call `tweens_destroy` to release its reusable snapshot storage.
 
-The check target covers native and `js_wasm32`. On Linux, if the pinned compiler ships without native stb archives, the test and Linux build targets compile them from the bundled sources using `cc` and `ar`. Type checks use placeholder archives because they skip linking. The temporary compiler overlays live under `dist/odin`.
+The check target covers native and `js_wasm32`. It checks for constant initializers on globals. Build and test code generation use the pinned SDK sources as shipped. When native stb archives are missing, the test and Linux build targets compile them from the bundled sources using `cc` and `ar`. Type checks only need placeholder archives. These temporary stb directories live under `dist/odin`.
 
 The [Lantern Harbor example](../../apps/native/lantern-harbor/README.md) exercises drawing and scope disposal across the menu, instructions, patrol, pause, and both debriefs. Its best score lasts while the game is open.

@@ -1,43 +1,76 @@
 package harbor
 
 import "core:fmt"
+
 import px "pixora:src"
 
-open_menu :: proc(p: ^Patrol) {
-	open_screen(p, .Menu)
-	px.draw(px.object_add(p.root, .Graphics), rawptr(nil), draw_menu_art)
-	ship := px.object_add(p.root, .Graphics)
+Menu_Scene :: struct {
+	best_buffer: [32]byte,
+}
+
+Pause_Scene :: struct {
+	card: ^px.Object,
+}
+
+Debrief_Scene :: struct {
+	score_buffer, best_buffer: [32]byte,
+	result_buffer: [48]byte,
+}
+
+Patrol_Result :: struct {
+	won: bool,
+	score, wave, best: int,
+}
+
+build_menu :: proc(menu: ^Menu_Scene, scene: ^Scene, best_score: int) {
+	px.draw(px.object_add(scene.root, .Graphics), rawptr(nil), draw_menu_art)
+	ship := px.object_add(scene.root, .Graphics)
+
 	ship.x, ship.scale = 210, 1.55
-	y := px.signal(p.session, f32(335))
+	y := px.signal(scene.scope, f32(335))
+
 	px.bind(ship, &ship.y, y)
 	px.draw(ship, rawptr(nil), draw_ship)
-	px.tween(&p.tweens, p.session, y, {
-		{to = 322, duration_ms = 550, easing = .Ease_Out},
-		{to = 333, duration_ms = 600, easing = .Ease_In_Out},
-	})
+	px.tween(
+		&scene.tweens,
+		scene.scope,
+		y,
+		{{to = 322, duration_ms = 550, easing = .Ease_Out}, {to = 333, duration_ms = 600, easing = .Ease_In_Out}},
+	)
 
-	label(p, p.root, "A PIXORA GAME", 210, 83, 11, MINT, .Center)
-	label(p, p.root, "Lantern Harbor", 210, 110, 34, INK, .Center)
-	label(p, p.root, "Keep the glass above the tide line.", 210, 169, 17, MUTED, .Center, true)
-	px.draw(px.object_add(p.root, .Graphics), rawptr(nil), proc(_: rawptr, g: ^px.Graphics) {
-		draw_panel(g, 26, 455, 368, 212, 17, 0x0a1b29, 0.94)
+	label(scene.fonts, scene.root, "A PIXORA GAME", {position = {210, 83}, size = 11, color = MINT, align = .Center})
+	label(scene.fonts, scene.root, "Lantern Harbor", {position = {210, 110}, size = 34, color = INK, align = .Center})
+	label(
+		scene.fonts,
+		scene.root,
+		"Keep the glass above the tide line.",
+		{position = {210, 169}, size = 17, color = MUTED, align = .Center, body = true},
+	)
+	px.draw(px.object_add(scene.root, .Graphics), rawptr(nil), proc(_: rawptr, g: ^px.Graphics) {
+		draw_panel(g, {26, 455, 368, 212}, 17, 0x0a1b29, 0.94)
 	})
-	add_button(p, p.root, .Start, "Start patrol", 50, 473, 320, 52, true)
-	add_button(p, p.root, .Instructions, "How to play", 50, 540, 320, 52)
-	best := fmt.bprintf(p.best_buffer[:], "BEST  %04d", p.best_score)
-	label(p, p.root, best, 210, 622, 12, AMBER, .Center)
+	add_button(scene, scene.root, .Start, {caption = "Start patrol", bounds = {50, 473, 320, 52}, primary = true})
+	add_button(scene, scene.root, .Instructions, {caption = "How to play", bounds = {50, 540, 320, 52}})
+	best := fmt.bprintf(menu.best_buffer[:], "BEST  %04d", best_score)
+
+	label(scene.fonts, scene.root, best, {position = {210, 622}, size = 12, color = AMBER, align = .Center})
 }
 
 draw_menu_art :: proc(_: rawptr, g: ^px.Graphics) {
-	px.vertical_gradient_rect(g, 0, 0, WIDTH, 255, {
-		{0, 0x081320, 0.38},
-		{0.6, 0x081320, 0.38},
-		{0.69, 0x081320, 0.33},
-		{0.8, 0x081320, 0.19},
-		{0.91, 0x081320, 0.04},
-		{0.98, 0x081320, 0},
-		{1, 0x081320, 0},
-	})
+	px.vertical_gradient_rect(
+		g,
+		{0, 0},
+		{WIDTH, 255},
+		{
+			{0, 0x081320, 0.38},
+			{0.6, 0x081320, 0.38},
+			{0.69, 0x081320, 0.33},
+			{0.8, 0x081320, 0.19},
+			{0.91, 0x081320, 0.04},
+			{0.98, 0x081320, 0},
+			{1, 0x081320, 0},
+		},
+	)
 	px.move_to(g, 42, 91)
 	px.line_to(g, 126, 91)
 	px.move_to(g, 294, 91)
@@ -54,94 +87,170 @@ draw_menu_art :: proc(_: rawptr, g: ^px.Graphics) {
 	px.stroke(g, MINT, 1, 0.42)
 }
 
-open_instructions :: proc(p: ^Patrol) {
-	open_screen(p, .Instructions)
-	px.draw(px.object_add(p.root, .Graphics), rawptr(nil), proc(_: rawptr, g: ^px.Graphics) {
-		draw_panel(g, 23, 54, 374, 632, 18, 0x0d2231)
-		px.rect(g, 49, 399, 322, 1)
-		px.fill(g, LINE)
-		// The bundled fonts omit the left and right arrow glyphs.
-		px.move_to(g, 55, 453)
-		px.line_to(g, 51, 457)
-		px.line_to(g, 55, 461)
-		px.move_to(g, 51, 457)
-		px.line_to(g, 62, 457)
-		px.move_to(g, 75, 453)
-		px.line_to(g, 79, 457)
-		px.line_to(g, 75, 461)
-		px.move_to(g, 79, 457)
-		px.line_to(g, 68, 457)
-		px.stroke(g, INK, 1.1)
-	})
-	label(p, p.root, "How to play", 210, 87, 30, INK, .Center)
-	label(p, p.root, "Protect the harbor through three waves.", 210, 147, 16, MUTED, .Center, true)
+build_instructions :: proc(scene: ^Scene) {
+	px.draw(
+		px.object_add(scene.root, .Graphics),
+		rawptr(nil),
+		proc(_: rawptr, g: ^px.Graphics) {
+			draw_panel(g, {23, 54, 374, 632}, 18, 0x0d2231)
+			px.rect(g, 49, 399, 322, 1)
+			px.fill(g, LINE)
+			// The bundled fonts omit the left and right arrow glyphs.
+			px.move_to(g, 55, 453)
+			px.line_to(g, 51, 457)
+			px.line_to(g, 55, 461)
+			px.move_to(g, 51, 457)
+			px.line_to(g, 62, 457)
+			px.move_to(g, 75, 453)
+			px.line_to(g, 79, 457)
+			px.line_to(g, 75, 461)
+			px.move_to(g, 79, 457)
+			px.line_to(g, 68, 457)
+			px.stroke(g, INK, 1.1)
+		},
+	)
+	label(scene.fonts, scene.root, "How to play", {position = {210, 87}, size = 30, color = INK, align = .Center})
+	label(
+		scene.fonts,
+		scene.root,
+		"Protect the harbor through three waves.",
+		{position = {210, 147}, size = 16, color = MUTED, align = .Center, body = true},
+	)
 
-	lantern := px.object_add(p.root, .Graphics)
+	lantern := px.object_add(scene.root, .Graphics)
+
 	lantern.x, lantern.y = 70, 227
-	px.draw(lantern, rawptr(nil), proc(_: rawptr, g: ^px.Graphics) {draw_glass(.Lantern, g)})
-	label(p, p.root, "Any glass that crosses the tide line\ncosts a life. Shoot it first.", 109, 206, 15, INK, .Left, true)
-	splitter := px.object_add(p.root, .Graphics)
-	splitter.x, splitter.y = 70, 288
-	px.draw(splitter, rawptr(nil), proc(_: rawptr, g: ^px.Graphics) {draw_glass(.Splitter, g)})
-	label(p, p.root, "Pink glass splits into two shards. Clear\nboth before they drift past.", 109, 267, 15, INK, .Left, true)
-	ember := px.object_add(p.root, .Graphics)
-	ember.x, ember.y = 70, 349
-	px.draw(ember, rawptr(nil), proc(_: rawptr, g: ^px.Graphics) {draw_glass(.Ember, g)})
-	label(p, p.root, "Amber glass drops sparks. Dodge\nthem or shoot them down.", 109, 328, 15, INK, .Left, true)
+	px.draw(lantern, rawptr(nil), proc(_: rawptr, g: ^px.Graphics) { draw_glass(.Lantern, g) })
+	label(
+		scene.fonts,
+		scene.root,
+		"Any glass that crosses the tide line\ncosts a life. Shoot it first.",
+		{position = {109, 206}, size = 15, color = INK, body = true},
+	)
+	splitter := px.object_add(scene.root, .Graphics)
 
-	label(p, p.root, "KEYBOARD", 49, 425, 11, MINT)
-	label(p, p.root, "or A / D to steer. Space to fire.", 84, 445, 15, INK, .Left, true)
-	label(p, p.root, "Esc or P to pause.", 49, 466, 15, INK, .Left, true)
-	label(p, p.root, "TOUCH", 49, 501, 11, MINT)
-	label(p, p.root, "Use the stick and hold FIRE to shoot,\nor drag in the water to steer and fire.", 49, 521, 15, INK, .Left, true)
-	add_button(p, p.root, .Back_To_Menu, "Back to menu", 50, 601, 320, 52, true)
+	splitter.x, splitter.y = 70, 288
+	px.draw(splitter, rawptr(nil), proc(_: rawptr, g: ^px.Graphics) { draw_glass(.Splitter, g) })
+	label(
+		scene.fonts,
+		scene.root,
+		"Pink glass splits into two shards. Clear\nboth before they drift past.",
+		{position = {109, 267}, size = 15, color = INK, body = true},
+	)
+	ember := px.object_add(scene.root, .Graphics)
+
+	ember.x, ember.y = 70, 349
+	px.draw(ember, rawptr(nil), proc(_: rawptr, g: ^px.Graphics) { draw_glass(.Ember, g) })
+	label(
+		scene.fonts,
+		scene.root,
+		"Amber glass drops sparks. Dodge\nthem or shoot them down.",
+		{position = {109, 328}, size = 15, color = INK, body = true},
+	)
+
+	label(scene.fonts, scene.root, "KEYBOARD", {position = {49, 425}, size = 11, color = MINT})
+	label(
+		scene.fonts,
+		scene.root,
+		"or A / D to steer. Space to fire.",
+		{position = {84, 445}, size = 15, color = INK, body = true},
+	)
+	label(scene.fonts, scene.root, "Esc or P to pause.", {position = {49, 466}, size = 15, color = INK, body = true})
+	label(scene.fonts, scene.root, "TOUCH", {position = {49, 501}, size = 11, color = MINT})
+	label(
+		scene.fonts,
+		scene.root,
+		"Use the stick and hold FIRE to shoot,\nor drag in the water to steer and fire.",
+		{position = {49, 521}, size = 15, color = INK, body = true},
+	)
+	add_button(scene, scene.root, .Back_To_Menu, {caption = "Back to menu", bounds = {50, 601, 320, 52}, primary = true})
 }
 
-build_pause :: proc(p: ^Patrol) {
-	p.card = px.object_add(p.root)
-	px.draw(px.object_add(p.card, .Graphics), rawptr(nil), proc(_: rawptr, g: ^px.Graphics) {
+build_pause :: proc(pause: ^Pause_Scene, scene: ^Scene) {
+	pause.card = px.object_add(scene.root)
+	px.draw(px.object_add(pause.card, .Graphics), rawptr(nil), proc(_: rawptr, g: ^px.Graphics) {
 		px.rect(g, 0, 0, WIDTH, HEIGHT)
 		px.fill(g, 0x060e17, 0.76)
-		draw_panel(g, 32, 229, 356, 282, 18, PANEL)
+		draw_panel(g, {32, 229, 356, 282}, 18, PANEL)
 	})
-	label(p, p.card, "Patrol paused", 210, 271, 27, INK, .Center)
-	label(p, p.card, "The harbor can wait.", 210, 320, 16, MUTED, .Center, true)
-	add_button(p, p.card, .Resume, "Resume patrol", 67, 373, 286, 52, true)
-	add_button(p, p.card, .Return_To_Menu, "Return to menu", 67, 441, 286, 52)
+	label(scene.fonts, pause.card, "Patrol paused", {position = {210, 271}, size = 27, color = INK, align = .Center})
+	label(
+		scene.fonts,
+		pause.card,
+		"The harbor can wait.",
+		{position = {210, 320}, size = 16, color = MUTED, align = .Center, body = true},
+	)
+	add_button(scene, pause.card, .Resume, {caption = "Resume patrol", bounds = {67, 373, 286, 52}, primary = true})
+	add_button(scene, pause.card, .Return_To_Menu, {caption = "Return to menu", bounds = {67, 441, 286, 52}})
 }
 
-open_debrief :: proc(p: ^Patrol, won: bool, score, wave: int) {
-	open_screen(p, .Victory if won else .Game_Over)
+build_debrief :: proc(debrief: ^Debrief_Scene, scene: ^Scene, result: Patrol_Result) {
+	won := result.won
 	color: px.Color = MINT if won else AMBER
-	px.draw(px.object_add(p.root, .Graphics), rawptr(nil), proc(_: rawptr, g: ^px.Graphics) {
-		draw_panel(g, 26, 102, 368, 536, 18, 0x0b1e2d, 0.96)
+
+	px.draw(px.object_add(scene.root, .Graphics), rawptr(nil), proc(_: rawptr, g: ^px.Graphics) {
+		draw_panel(g, {26, 102, 368, 536}, 18, 0x0b1e2d, 0.96)
 		px.rect(g, 55, 357, 310, 1)
 		px.rect(g, 55, 427, 310, 1)
 		px.fill(g, LINE)
 	})
-	label(p, p.root, "PATROL COMPLETE" if won else "PATROL ENDED", 210, 141, 11, color, .Center)
-	icon := px.object_add(p.root, .Graphics)
-	icon.x, icon.y, icon.scale = 210, 204, 1.15
-	px.draw(icon, rawptr(nil), draw_ship if won else proc(_: rawptr, g: ^px.Graphics) {draw_glass(.Ember, g)})
-	label(p, p.root, "Harbor secured" if won else "Lights out", 210, 249, 30, INK, .Center)
-	message := "All three waves are behind you." if won else fmt.bprintf(p.result_buffer[:], "Your patrol ended in wave %d.", wave)
-	label(p, p.root, message, 210, 300, 16, MUTED, .Center, true)
+	label(
+		scene.fonts,
+		scene.root,
+		"PATROL COMPLETE" if won else "PATROL ENDED",
+		{position = {210, 141}, size = 11, color = color, align = .Center},
+	)
+	icon := px.object_add(scene.root, .Graphics)
 
-	label(p, p.root, "SCORE", 62, 375, 10, MUTED)
-	label(p, p.root, fmt.bprintf(p.score_buffer[:], "%d", score), 62, 393, 18, INK)
-	label(p, p.root, "BEST", 358, 375, 10, MUTED, .Right)
-	label(p, p.root, fmt.bprintf(p.best_buffer[:], "%d", p.best_score), 358, 393, 18, color, .Right)
+	icon.x, icon.y, icon.scale = 210, 204, 1.15
+	px.draw(icon, rawptr(nil), draw_ship if won else proc(_: rawptr, g: ^px.Graphics) { draw_glass(.Ember, g) })
+	label(
+		scene.fonts,
+		scene.root,
+		"Harbor secured" if won else "Lights out",
+		{position = {210, 249}, size = 30, color = INK, align = .Center},
+	)
+	message :=
+		"All three waves are behind you." if won else fmt.bprintf(debrief.result_buffer[:], "Your patrol ended in wave %d.", result.wave)
+
+	label(
+		scene.fonts,
+		scene.root,
+		message,
+		{position = {210, 300}, size = 16, color = MUTED, align = .Center, body = true},
+	)
+
+	label(scene.fonts, scene.root, "SCORE", {position = {62, 375}, size = 10, color = MUTED})
+	label(
+		scene.fonts,
+		scene.root,
+		fmt.bprintf(debrief.score_buffer[:], "%d", result.score),
+		{position = {62, 393}, size = 18, color = INK},
+	)
+	label(scene.fonts, scene.root, "BEST", {position = {358, 375}, size = 10, color = MUTED, align = .Right})
+	label(
+		scene.fonts,
+		scene.root,
+		fmt.bprintf(debrief.best_buffer[:], "%d", result.best),
+		{position = {358, 393}, size = 18, color = color, align = .Right},
+	)
+
 	if won {
-		add_button(p, p.root, .Back_To_Menu, "Back to menu", 50, 462, 320, 52, true)
-		add_button(p, p.root, .Play_Again, "Play again", 50, 529, 320, 52)
+		add_button(
+			scene,
+			scene.root,
+			.Back_To_Menu,
+			{caption = "Back to menu", bounds = {50, 462, 320, 52}, primary = true},
+		)
+		add_button(scene, scene.root, .Play_Again, {caption = "Play again", bounds = {50, 529, 320, 52}})
 	} else {
-		add_button(p, p.root, .Retry, "Retry patrol", 50, 462, 320, 52, true)
-		add_button(p, p.root, .Back_To_Menu, "Back to menu", 50, 529, 320, 52)
+		add_button(scene, scene.root, .Retry, {caption = "Retry patrol", bounds = {50, 462, 320, 52}, primary = true})
+		add_button(scene, scene.root, .Back_To_Menu, {caption = "Back to menu", bounds = {50, 529, 320, 52}})
 	}
 }
 
-draw_panel :: proc(g: ^px.Graphics, x, y, width, height, radius: f32, color: px.Color, alpha: f32 = 1) {
-	px.round_rect(g, x, y, width, height, radius)
+draw_panel :: proc(g: ^px.Graphics, bounds: Button_Bounds, radius: f32, color: px.Color, alpha: f32 = 1) {
+	px.round_rect(g, bounds.x, bounds.y, bounds.width, bounds.height, radius)
 	px.fill(g, color, alpha)
 	px.stroke(g, LINE)
 }

@@ -48,13 +48,15 @@
 ## Odin
 
 - Use the pinned Odin compiler and `tools/odin-lint/strict-odin.sh` for checks, tests and builds. Keep strict compiler vetting enabled.
+- Pixora's Odin API follows the TypeScript API using Odin procedures and explicit scopes. Keep reactive state in stores made of structs of signals. Pass each scene its dependencies explicitly. Use signals for discrete changes and tweens, and use flat values for state that moves every frame.
 - Use snake_case for files, packages, procedures, variables, parameters and fields, Ada_Case for types and enum members, and SCREAMING_SNAKE_CASE for constants. Use domain-specific file and folder names.
 - Limit lines to 120 columns with a tab width of 2. Exempt URLs and string literals as in ESLint. Limit files to 500 lines excluding blanks and comments. Limit procedures to 5 parameters, 3 levels of control nesting and complexity 15, counting Odin branches and error shortcuts.
 - Use early returns when a conditional wraps the rest of a procedure. Avoid redundant returns, else after a return, lone conditionals in else blocks, nested ternaries and negated conditions with two branches. Follow the ESLint limits on mixed logical groups and callback nesting. Pad declarations, import blocks, procedures, conditionals and returns as in the workspace's ESLint rules.
+- Keep `defer` next to the declaration or setup it cleans up. Leave a blank line after the declaration group.
 - Group core/base/vendor imports, then other collections, then relative imports. Separate groups with a blank line. Keep `libs/odin` independent of apps. Only app desktop packages may import SDL3 and OpenGL. App `src` packages may not import their desktop package.
 - Document public library declarations with a comment that adds information. Remove unused private procedures. For a necessary exception, put `// odin-lint-disable-next-line <rule> -- <reason>` immediately above the diagnostic line.
-- Run `pnpm nx run <project>:odin-check` or `pnpm nx run <project>:odin-lint` locally for `odin`, `odin-lint` and `native-lantern-harbor`. Run `odin-test` on those projects for AddressSanitizer tests. Use `native-lantern-harbor:odin-build` for WebAssembly and `native-lantern-harbor:odin-build-linux` for the Linux desktop build.
-- Pre-push runs affected Odin checks and lint. The required CI Odin job runs lint, tests with their compiler checks, and the WebAssembly build for selected projects.
+- Run `pnpm nx run <project>:odin-check`, `odin-lint` or `odin-test` locally for `odin`, `odin-lint` and `native-lantern-harbor`. `odin-lint` checks formatting with `odinfmt` from OLS `dev-2026-12`. `odin-test` uses AddressSanitizer. The app's `odin-build` and `odin-build-linux` targets run compiler checks before building.
+- Pre-commit formats and lints staged Odin files. Pre-push checks and lints affected Odin projects with the pinned tools. The required CI Odin job runs format checks, lint, tests with their compiler checks, and the WebAssembly build for selected projects.
 
 ## Privacy and evidence
 

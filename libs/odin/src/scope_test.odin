@@ -45,7 +45,9 @@ disposes_children_first_then_cleanups_in_reverse_registration_order :: proc(t: ^
 	child := create_child(parent)
 	sibling := create_child(parent)
 	grandchild := create_child(child)
-	calls := Calls{parent = parent}
+	calls := Calls {
+		parent = parent,
+	}
 
 	on_destroy(parent, &calls, proc(c: ^Calls) { record(c, "first parent cleanup") })
 	on_destroy(parent, &calls, proc(c: ^Calls) {
@@ -63,10 +65,17 @@ disposes_children_first_then_cleanups_in_reverse_registration_order :: proc(t: ^
 	testing.expect(t, disposed(child))
 	testing.expect(t, disposed(sibling))
 	testing.expect(t, disposed(grandchild))
-	testing.expect_value(t, calls.order, [5]string{
-		"grandchild cleanup", "child cleanup", "sibling cleanup",
-		"second parent cleanup", "first parent cleanup",
-	})
+	testing.expect_value(
+		t,
+		calls.order,
+		[5]string {
+			"grandchild cleanup",
+			"child cleanup",
+			"sibling cleanup",
+			"second parent cleanup",
+			"first parent cleanup",
+		},
+	)
 }
 
 @(test)
@@ -82,8 +91,8 @@ detaches_a_disposed_child_from_its_parent :: proc(t: ^testing.T) {
 	testing.expect_value(t, calls, 1)
 
 	replacement := scope_create()
-
 	defer dispose(replacement)
+
 	dispose(parent)
 	testing.expect(t, !disposed(replacement))
 	testing.expect_value(t, calls, 1)

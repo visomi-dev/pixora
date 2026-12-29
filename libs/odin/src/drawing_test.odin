@@ -8,7 +8,6 @@ import "core:testing"
 @(test)
 tree_inherits_transform_alpha_and_visibility_in_draw_order :: proc(t: ^testing.T) {
 	scope := heap_test_scope()
-
 	defer dispose(scope)
 	root := object_create(scope)
 
@@ -16,7 +15,10 @@ tree_inherits_transform_alpha_and_visibility_in_draw_order :: proc(t: ^testing.T
 	panel := object_add(root)
 
 	panel.x, panel.y, panel.scale, panel.alpha = 3, 4, 3, 0.4
-	texture := Texture{width = 8, height = 8}
+	texture := Texture {
+		width = 8,
+		height = 8,
+	}
 	sprite := object_add(panel, .Sprite)
 
 	sprite.x, sprite.y, sprite.alpha = 1, 2, 0.5
@@ -34,6 +36,7 @@ tree_inherits_transform_alpha_and_visibility_in_draw_order :: proc(t: ^testing.T
 
 	frame_init(&frame)
 	defer frame_destroy(&frame)
+
 	frame_build(&frame, root, 1)
 	testing.expect_value(t, len(frame.vertices), 8)
 	testing.expect_value(t, frame.vertices[0].position, Vec2{22, 40})
@@ -62,9 +65,72 @@ bounds :: proc(vertices: []Vertex) -> [2]Vec2 {
 }
 
 @(test)
+frame_draw_places_shared_meshes_in_order_and_reuses_warm_storage :: proc(t: ^testing.T) {
+	tracker: mem.Tracking_Allocator
+	scope := heap_test_scope(&tracker)
+	defer mem.tracking_allocator_destroy(&tracker)
+	root := object_create(scope)
+	layer := object_add(root, .Frame_Draw)
+	mesh: Graphics
+	marker := object_create(scope, .Sprite)
+	texture := Texture {
+		width = 2,
+		height = 2,
+	}
+	frame: Frame
+	Data :: struct {
+		graphics: ^Graphics,
+		marker: ^Object,
+		positions: [2]Vec2,
+		runs: int,
+	}
+	data := Data {
+		graphics = &mesh,
+		marker = marker,
+		positions = {{2, 1}, {4, 3}},
+	}
+
+	root.x, root.y, root.scale, root.alpha = 10, 20, 2, 0.5
+	layer.x, layer.y, layer.scale, layer.alpha = 3, 4, 3, 0.5
+	marker.x, marker.y, marker.sprite.texture = 1, 2, &texture
+	rect(&mesh, 1, 2, 2, 3)
+	fill(&mesh, 0xffffff, 0.5)
+	frame_draw(layer, &data, proc(d: ^Data, draw: ^Frame_Draw) {
+		d.runs += 1
+		frame_place_graphics(draw, d.graphics, {d.positions[0], 2, 0.5})
+		frame_place_object(draw, d.marker)
+		frame_place_graphics(draw, d.graphics, {d.positions[1], 1, 1})
+	})
+	frame_init(&frame)
+	frame_build(&frame, root, 1)
+	testing.expect_value(t, frame.vertices[0].position, Vec2{40, 58})
+	testing.expect_value(t, frame.vertices[0].color[3], f32(0.0625))
+	testing.expect_value(t, frame.vertices[4].position, Vec2{22, 40})
+	testing.expect_value(t, frame.vertices[8].position, Vec2{46, 58})
+	testing.expect_value(t, len(frame.commands), 3)
+	testing.expect_value(t, frame.commands[1], Draw_Command{&texture, 6, 6})
+	allocated := tracker.total_memory_allocated
+
+	for _ in 0 ..< 12 {
+		data.positions[0].x += 1
+		frame_build(&frame, root, 1)
+	}
+	testing.expect_value(t, data.runs, 13)
+	testing.expect_value(t, frame.vertices[0].position, Vec2{112, 58})
+	testing.expect_value(t, tracker.total_memory_allocated, allocated)
+	layer.visible = false
+	frame_build(&frame, root, 1)
+	testing.expect_value(t, data.runs, 13)
+	testing.expect_value(t, len(frame.vertices), 0)
+	frame_destroy(&frame)
+	graphics_destroy(&mesh)
+	dispose(scope)
+	testing.expect_value(t, tracker.current_memory_allocated, 0)
+}
+
+@(test)
 fill_and_centered_stroke_geometry :: proc(t: ^testing.T) {
 	scope := heap_test_scope()
-
 	defer dispose(scope)
 	root := object_create(scope)
 	filled := object_add(root, .Graphics)
@@ -104,15 +170,19 @@ vertical_gradient_draws_a_textureless_strip_at_each_stop :: proc(t: ^testing.T) 
 	scope := heap_test_scope()
 	defer dispose(scope)
 	art := object_create(scope, .Graphics)
+
 	art.alpha = 0.5
-	vertical_gradient_rect(&art.graphics, 5, 10, 30, 100, {
-		{0, 0xff0000, 0.8},
-		{0.25, 0x00ff00, 0.5},
-		{1, 0x0000ff, 0},
-	})
+	vertical_gradient_rect(
+		&art.graphics,
+		{5, 10},
+		{30, 100},
+		{{0, 0xff0000, 0.8}, {0.25, 0x00ff00, 0.5}, {1, 0x0000ff, 0}},
+	)
 	frame: Frame
+
 	frame_init(&frame)
 	defer frame_destroy(&frame)
+
 	frame_build(&frame, art, 1)
 	testing.expect_value(t, len(frame.vertices), 6)
 	testing.expect_value(t, len(frame.indices), 12)
@@ -120,6 +190,7 @@ vertical_gradient_draws_a_textureless_strip_at_each_stop :: proc(t: ^testing.T) 
 	testing.expect_value(t, frame.commands[0], Draw_Command{nil, 0, 12})
 	colors := [?][4]f32{{1, 0, 0, 0.4}, {0, 1, 0, 0.25}, {0, 0, 1, 0}}
 	rows := [?]f32{10, 35, 110}
+
 	for color, i in colors {
 		testing.expect_value(t, frame.vertices[2 * i].position, Vec2{5, rows[i]})
 		testing.expect_value(t, frame.vertices[2 * i + 1].position, Vec2{35, rows[i]})
@@ -132,16 +203,17 @@ vertical_gradient_draws_a_textureless_strip_at_each_stop :: proc(t: ^testing.T) 
 tracks_draw_dependencies_and_reuses_warm_frame_storage :: proc(t: ^testing.T) {
 	tracker: mem.Tracking_Allocator
 	scope := heap_test_scope(&tracker)
-
 	defer mem.tracking_allocator_destroy(&tracker)
 	Data :: struct {
 		width: Signal(f32),
 		runs: int,
 	}
-	data := Data{width = signal(scope, f32(8))}
+	data := Data {
+		width = signal(scope, f32(8)),
+	}
 	noise := signal(scope, false)
 	obj := object_create(scope, .Graphics)
-	position := computed(scope, &data, proc(d: ^Data) -> f32 {return get(d.width) * 2})
+	position := computed(scope, &data, proc(d: ^Data) -> f32 { return get(d.width) * 2 })
 
 	bind(obj, &obj.x, position)
 	bind(obj, &obj.visible, noise)
@@ -166,7 +238,7 @@ tracks_draw_dependencies_and_reuses_warm_frame_storage :: proc(t: ^testing.T) {
 	frame_build(&frame, obj, 1)
 	allocated := tracker.total_memory_allocated
 
-	for _ in 0 ..< 12 {frame_build(&frame, obj, 1)}
+	for _ in 0 ..< 12 { frame_build(&frame, obj, 1) }
 	testing.expect_value(t, tracker.total_memory_allocated, allocated)
 	frame_destroy(&frame)
 	destroy(obj)
@@ -179,7 +251,6 @@ tracks_draw_dependencies_and_reuses_warm_frame_storage :: proc(t: ^testing.T) {
 @(test)
 text_measures_utf8_lines_and_rasterizes_fallback_at_device_scale :: proc(t: ^testing.T) {
 	scope := heap_test_scope()
-
 	defer dispose(scope)
 	display, body: Font
 
@@ -188,8 +259,15 @@ text_measures_utf8_lines_and_rasterizes_fallback_at_device_scale :: proc(t: ^tes
 	obj := object_create(scope, .Text)
 
 	obj.text = {
-		value = "A↑\nÁ", font = &display, fallback = &body, size = 12, spacing = 2,
-		line_height = 18, color = 0xffffff, align = .Center, stroke_width = 2,
+		value = "A↑\nÁ",
+		font = &display,
+		fallback = &body,
+		size = 12,
+		spacing = 2,
+		line_height = 18,
+		color = 0xffffff,
+		align = .Center,
+		stroke_width = 2,
 	}
 	testing.expect(t, text_glyph(&obj.text, '↑').font == &body)
 	testing.expect(t, text_glyph(&obj.text, 'Á').font == &display)
@@ -203,6 +281,7 @@ text_measures_utf8_lines_and_rasterizes_fallback_at_device_scale :: proc(t: ^tes
 
 	frame_init(&frame)
 	defer frame_destroy(&frame)
+
 	frame_build(&frame, obj, 1)
 	testing.expect_value(t, len(frame.indices), 36)
 	at_one := frame.atlas.glyphs[Glyph_Key{text_glyph(&obj.text, '↑'), 12, 0}]
@@ -218,7 +297,6 @@ text_measures_utf8_lines_and_rasterizes_fallback_at_device_scale :: proc(t: ^tes
 tween_samples_after_delay_sequences_and_cancels_with_owner :: proc(t: ^testing.T) {
 	tracker: mem.Tracking_Allocator
 	scope := heap_test_scope(&tracker)
-
 	defer mem.tracking_allocator_destroy(&tracker)
 	owner := create_child(scope)
 	value := signal(scope, f32(0))
@@ -227,10 +305,15 @@ tween_samples_after_delay_sequences_and_cancels_with_owner :: proc(t: ^testing.T
 
 	complete :: proc(data: rawptr) { (^int)(data)^ += 1 }
 
-	tween(&list, owner, value, {
-		{to = 12, duration_ms = 100, delay_ms = 25, easing = .Ease_Out, on_complete = complete, data = &calls},
-		{to = 4, duration_ms = 40, easing = .Ease_In_Out, on_complete = complete, data = &calls},
-	})
+	tween(
+		&list,
+		owner,
+		value,
+		{
+			{to = 12, duration_ms = 100, delay_ms = 25, easing = .Ease_Out, on_complete = complete, data = &calls},
+			{to = 4, duration_ms = 40, easing = .Ease_In_Out, on_complete = complete, data = &calls},
+		},
+	)
 	tweens_advance(&list, 20)
 	set(value, 4)
 	tweens_advance(&list, 500, true)

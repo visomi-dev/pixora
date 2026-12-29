@@ -43,11 +43,11 @@ update_metrics :: proc(walk: ^Walk, frame: ^Frame, parent: ^ast.Node) {
 		frame.metric.complexity += decision_count(frame.node)
 	}
 
-	if !increases_depth(frame.node, parent) {return}
+	if !increases_depth(frame.node, parent) { return }
 
 	frame.depth += 1
 
-	if frame.depth <= MAX_DEPTH {return}
+	if frame.depth <= MAX_DEPTH { return }
 
 	message := fmt.tprintf("Control flow is nested %d levels deep. Maximum is %d.", frame.depth, MAX_DEPTH)
 
@@ -56,8 +56,15 @@ update_metrics :: proc(walk: ^Walk, frame: ^Frame, parent: ^ast.Node) {
 
 decision_count :: proc(node: ^ast.Node) -> int {
 	#partial switch value in node.derived {
-	case ^ast.If_Stmt, ^ast.When_Stmt, ^ast.For_Stmt, ^ast.Range_Stmt,
-	     ^ast.Ternary_If_Expr, ^ast.Ternary_When_Expr, ^ast.Or_Else_Expr, ^ast.Or_Return_Expr, ^ast.Or_Branch_Expr:
+	case ^ast.If_Stmt,
+	     ^ast.When_Stmt,
+	     ^ast.For_Stmt,
+	     ^ast.Range_Stmt,
+	     ^ast.Ternary_If_Expr,
+	     ^ast.Ternary_When_Expr,
+	     ^ast.Or_Else_Expr,
+	     ^ast.Or_Return_Expr,
+	     ^ast.Or_Branch_Expr:
 		return 1
 	case ^ast.Case_Clause:
 		return int(len(value.list) > 0)
@@ -71,7 +78,7 @@ decision_count :: proc(node: ^ast.Node) -> int {
 }
 
 check_complexity :: proc(file: ^Source_File, metric: ^Proc_Metric) {
-	if metric.complexity <= MAX_COMPLEXITY {return}
+	if metric.complexity <= MAX_COMPLEXITY { return }
 
 	message := fmt.tprintf("Procedure has complexity %d. Maximum is %d.", metric.complexity, MAX_COMPLEXITY)
 
@@ -145,7 +152,7 @@ check_else :: proc(file: ^Source_File, body, alternate: ^ast.Stmt, pos: tokenize
 
 	block, ok := alternate.derived.(^ast.Block_Stmt)
 
-	if !ok || len(block.stmts) != 1 {return}
+	if !ok || len(block.stmts) != 1 { return }
 
 	nested := block.stmts[0]
 	_, is_if := nested.derived.(^ast.If_Stmt)
@@ -305,8 +312,10 @@ logical_depth :: proc(expr: ^ast.Expr, parent: tokenizer.Token_Kind) -> int {
 		}
 	case ^ast.Binary_Expr:
 		if is_logical(node.op.kind) {
-			return int(node.op.kind != parent) +
-			       max(logical_depth(node.left, node.op.kind), logical_depth(node.right, node.op.kind))
+			return(
+				int(node.op.kind != parent) +
+				max(logical_depth(node.left, node.op.kind), logical_depth(node.right, node.op.kind)) \
+			)
 		}
 	}
 

@@ -10,6 +10,63 @@ PANEL :: 0x102635
 LINE :: 0x3a6270
 FOOTER_Y :: HEIGHT - 100
 
+Flight_Art :: struct {
+	scope: px.Scope,
+	game: ^Game,
+	ship_damage_alpha: px.Signal(f32),
+	ship: px.Graphics,
+	bodies: [Kind]px.Graphics,
+	bursts: [dynamic]^Burst,
+}
+
+flight_art_init :: proc(art: ^Flight_Art, parent: ^px.Object, game: ^Game, ship_damage_alpha: px.Signal(f32)) {
+	layer := px.object_add(parent, .Frame_Draw)
+
+	art^ = {
+		scope = layer.scope,
+		game = game,
+		ship_damage_alpha = ship_damage_alpha,
+	}
+	draw_ship(nil, &art.ship)
+	for kind in Kind {
+		draw_glass(kind, &art.bodies[kind])
+	}
+	px.on_destroy(art.scope, art, flight_art_destroy)
+	px.frame_draw(layer, art, draw_flight)
+}
+
+flight_art_destroy :: proc(art: ^Flight_Art) {
+	px.graphics_destroy(&art.ship)
+	for &graphics in art.bodies { px.graphics_destroy(&graphics) }
+	delete(art.bursts)
+}
+
+draw_flight :: proc(art: ^Flight_Art, draw: ^px.Frame_Draw) {
+	px.frame_place_graphics(draw, &art.ship, {{f32(art.game.ship_x), SHIP_Y}, 1, px.get(art.ship_damage_alpha)})
+	threats, pulses := art.game.threats[:], art.game.pulses[:]
+	burst_index := 0
+
+	// Merge the two simulation arrays and flashes in the old scene insertion order.
+	for len(threats) > 0 || len(pulses) > 0 {
+		body: Body
+
+		if len(pulses) == 0 || (len(threats) > 0 && threats[0].draw_order < pulses[0].draw_order) {
+			body, threats = threats[0], threats[1:]
+		} else {
+			body, pulses = pulses[0], pulses[1:]
+		}
+
+		for burst_index < len(art.bursts) && art.bursts[burst_index].before <= body.draw_order {
+			px.frame_place_object(draw, art.bursts[burst_index].flash)
+			burst_index += 1
+		}
+		px.frame_place_graphics(draw, &art.bodies[body.kind], {{f32(body.x), f32(body.y)}, 1, 1})
+	}
+	for burst in art.bursts[burst_index:] {
+		px.frame_place_object(draw, burst.flash)
+	}
+}
+
 draw_ship :: proc(_: rawptr, g: ^px.Graphics) {
 	px.poly(g, {{-10, 8}, {-6, 22}, {0, 16}, {6, 22}, {10, 8}})
 	px.fill(g, MINT, 0.36)
@@ -27,10 +84,6 @@ draw_ship :: proc(_: rawptr, g: ^px.Graphics) {
 	px.fill(g, INK)
 }
 
-draw_body :: proc(body: ^Body, g: ^px.Graphics) {
-	draw_glass(body.kind, g)
-}
-
 draw_glass :: proc(kind: Kind, g: ^px.Graphics) {
 	switch kind {
 	case .Pulse:
@@ -38,23 +91,27 @@ draw_glass :: proc(kind: Kind, g: ^px.Graphics) {
 		px.fill(g, MINT)
 		px.round_rect(g, -1, -6, 2, 10, 1)
 		px.fill(g, INK)
+
 		return
 	case .Spark:
 		px.poly(g, {{0, -10}, {6, 1}, {0, 7}, {-6, 1}})
 		px.fill(g, AMBER)
 		px.circle(g, 0, 1, 2)
 		px.fill(g, INK)
+
 		return
 	case .Shard:
 		px.poly(g, {{0, -11}, {10, -3}, {5, 9}, {-7, 7}, {-10, -1}})
 		px.fill(g, 0x493354)
 		px.stroke(g, 0xf3a9e0, 1.5)
+
 		return
 	case .Lantern, .Splitter, .Ember:
 	}
 	glass: px.Color = 0xf3a9e0 if kind == .Splitter else 0x91dafa
 	edge: px.Color = AMBER if kind == .Ember else glass
 	w: f32 = 18 if kind == .Splitter else 15
+
 	px.circle(g, 0, 0, 25)
 	px.fill(g, edge, 0.09)
 	px.poly(g, {{0, -20}, {w, -9}, {w, 8}, {0, 19}, {-w, 8}, {-w, -9}})

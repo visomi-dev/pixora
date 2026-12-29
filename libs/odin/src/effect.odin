@@ -40,13 +40,15 @@ stop :: proc(handle: Effect) {
 
 	state.holds += 1
 	defer release_hold()
+
 	unregister(node.registration)
 	retire_node(node)
 
-	if node.running {return}
+	if node.running { return }
 
 	state.batch_depth += 1
 	defer end_batch()
+
 	run_effect_cleanups(node)
 }
 
@@ -81,8 +83,10 @@ run_effect_cleanups :: proc(node: ^Node) {
 run_effect :: proc(node: ^Node) {
 	state.holds += 1
 	defer release_hold()
+
 	state.batch_depth += 1
 	defer end_batch()
+
 	node.running = true
 	run_effect_cleanups(node)
 

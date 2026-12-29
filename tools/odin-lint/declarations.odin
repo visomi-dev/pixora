@@ -7,21 +7,21 @@ import "core:strings"
 import "core:slice"
 
 Private_Proc :: struct {
-	file:      ^Source_File,
-	key:       Package_Name,
-	decl:      ^ast.Value_Decl,
-	pos:       tokenizer.Pos,
+	file: ^Source_File,
+	key: Package_Name,
+	decl: ^ast.Value_Decl,
+	pos: tokenizer.Pos,
 	file_only: bool,
 }
 
 Reference :: struct {
-	file:    ^Source_File,
-	pos:     tokenizer.Pos,
+	file: ^Source_File,
+	pos: tokenizer.Pos,
 }
 
 Local_Binding :: struct {
 	start: int,
-	end:   int,
+	end: int,
 	value: ^ast.Expr,
 }
 
@@ -56,9 +56,10 @@ check_declaration :: proc(walk: ^Walk, decl: ^ast.Value_Decl) {
 		if visibility == .Public {
 			check_public_doc(walk.file, decl, name.pos)
 		} else if !decl.is_mutable && style == .Snake && !has_attribute(decl.attributes[:], "export") {
-			append(&walk.workspace.procedures, Private_Proc{
-				walk.file, package_key(walk.file, ident_name(name)), decl, name.pos, visibility == .File,
-			})
+			append(
+				&walk.workspace.procedures,
+				Private_Proc{walk.file, package_key(walk.file, ident_name(name)), decl, name.pos, visibility == .File},
+			)
 		}
 	}
 }
@@ -79,7 +80,8 @@ is_proc_value :: proc(expr: ^ast.Expr) -> bool {
 declaration_visibility :: proc(walk: ^Walk, decl: ^ast.Value_Decl) -> Visibility {
 	if attribute := find_attribute(decl.attributes[:], "private"); attribute != nil {
 		if value, ok := attribute.derived.(^ast.Field_Value); ok {
-			if literal, is_literal := value.value.derived.(^ast.Basic_Lit); is_literal && literal_path(literal.tok) == "file" {
+			if literal, is_literal := value.value.derived.(^ast.Basic_Lit);
+			   is_literal && literal_path(literal.tok) == "file" {
 				return .File
 			}
 		}
@@ -170,8 +172,14 @@ local_scope :: proc(walk: ^Walk) -> ^ast.Node {
 		#partial switch _ in frame.node.derived {
 		case ^ast.Proc_Lit:
 			return scope
-		case ^ast.Block_Stmt, ^ast.Case_Clause, ^ast.If_Stmt, ^ast.When_Stmt, ^ast.For_Stmt,
-		     ^ast.Range_Stmt, ^ast.Switch_Stmt, ^ast.Type_Switch_Stmt:
+		case ^ast.Block_Stmt,
+		     ^ast.Case_Clause,
+		     ^ast.If_Stmt,
+		     ^ast.When_Stmt,
+		     ^ast.For_Stmt,
+		     ^ast.Range_Stmt,
+		     ^ast.Switch_Stmt,
+		     ^ast.Type_Switch_Stmt:
 			if scope == nil {
 				scope = frame.node
 			}
@@ -184,7 +192,7 @@ local_scope :: proc(walk: ^Walk) -> ^ast.Node {
 bind_name :: proc(file: ^Source_File, expr: ^ast.Expr, start, end: int, value: ^ast.Expr = nil) {
 	name := ident_name(expr)
 
-	if name == "" || name == "_" {return}
+	if name == "" || name == "_" { return }
 
 	bindings := file.bindings[name]
 
@@ -200,7 +208,7 @@ record_parameter :: proc(walk: ^Walk, name: ^ast.Expr) {
 
 	stack := walk.stack[:len(walk.stack) - 1]
 
-	if len(stack) < 2 {return}
+	if len(stack) < 2 { return }
 
 	procedure, is_signature := stack[len(stack) - 1].node.derived.(^ast.Proc_Type)
 	literal, is_literal := stack[len(stack) - 2].node.derived.(^ast.Proc_Lit)
@@ -227,7 +235,7 @@ check_type_switch_name :: proc(walk: ^Walk, node: ^ast.Type_Switch_Stmt) {
 }
 
 record_reference :: proc(walk: ^Walk, ident: ^ast.Ident, parent: ^ast.Node) {
-	if parent == nil || !is_reference(ident, parent) {return}
+	if parent == nil || !is_reference(ident, parent) { return }
 
 	key := package_key(walk.file, ident.name)
 	references := walk.workspace.references[key]
@@ -269,8 +277,7 @@ check_private_proc :: proc(workspace: ^Workspace, entry: Private_Proc) {
 			continue
 		}
 
-		if ref.file == entry.file && ref.pos.offset >= entry.decl.pos.offset &&
-		   ref.pos.offset < entry.decl.end.offset {
+		if ref.file == entry.file && ref.pos.offset >= entry.decl.pos.offset && ref.pos.offset < entry.decl.end.offset {
 			continue
 		}
 

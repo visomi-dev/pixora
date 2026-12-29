@@ -11,7 +11,7 @@ Font :: struct {
 
 // Loads metadata for the first face. Keep the supplied bytes alive while using the font.
 font_init :: proc(font: ^Font, bytes: []byte) -> bool {
-	if len(bytes) == 0 {return false}
+	if len(bytes) == 0 { return false }
 
 	offset := stb.GetFontOffsetForIndex(raw_data(bytes), 0)
 
@@ -19,7 +19,11 @@ font_init :: proc(font: ^Font, bytes: []byte) -> bool {
 }
 
 // Positions each line inside the measured width of the widest line.
-Text_Align :: enum {Left, Center, Right}
+Text_Align :: enum {
+	Left,
+	Center,
+	Right,
+}
 
 // Describes the fonts, layout and styling of a retained text node.
 Text :: struct {
@@ -45,7 +49,7 @@ text_glyph :: proc(t: ^Text, codepoint: rune) -> Glyph {
 	if index == 0 && t.fallback != nil {
 		fallback := stb.FindGlyphIndex(&t.fallback.info, codepoint)
 
-		if fallback != 0 {return {t.fallback, fallback}}
+		if fallback != 0 { return {t.fallback, fallback} }
 	}
 
 	return {t.font, index}
@@ -78,7 +82,7 @@ line_width :: proc(t: ^Text, line: string) -> f32 {
 
 		width += advance + kern
 
-		if previous.font != nil {width += t.spacing}
+		if previous.font != nil { width += t.spacing }
 
 		previous = glyph
 	}
@@ -92,7 +96,7 @@ line_at :: proc(value: string) -> (line, tail: string, more: bool) {
 		if c == '\n' {
 			end := i
 
-			if end > 0 && value[end - 1] == '\r' {end -= 1}
+			if end > 0 && value[end - 1] == '\r' { end -= 1 }
 
 			return value[:end], value[i + 1:], true
 		}
@@ -108,7 +112,7 @@ text_line_height :: proc(t: ^Text) -> f32 {
 
 // Measures the widest line and total line height in drawing coordinates.
 text_measure :: proc(t: ^Text) -> Vec2 {
-	if t.font == nil || t.size <= 0 {return {}}
+	if t.font == nil || t.size <= 0 { return {} }
 
 	size: Vec2
 	tail := t.value
@@ -119,7 +123,7 @@ text_measure :: proc(t: ^Text) -> Vec2 {
 		size.x = max(size.x, line_width(t, line))
 		size.y += text_line_height(t)
 
-		if !more {break}
+		if !more { break }
 
 		tail = rest
 	}
@@ -160,7 +164,9 @@ Atlas_Page :: struct {
 
 @(private)
 atlas_init :: proc(a: ^Atlas, allocator: runtime.Allocator) {
-	a^ = {allocator = allocator}
+	a^ = {
+		allocator = allocator,
+	}
 	a.glyphs = make(map[Glyph_Key]Glyph_Image, allocator)
 	a.pages = make([dynamic]^Atlas_Page, allocator)
 }
@@ -171,7 +177,7 @@ atlas_reset :: proc(a: ^Atlas) {
 	a.page = 0
 	for p in a.pages {
 		p.x, p.y, p.row_height = 0, 0, 0
-		for &pixel in p.texture.pixels {pixel = 0}
+		for &pixel in p.texture.pixels { pixel = 0 }
 		p.texture.revision += 1
 	}
 }
@@ -215,7 +221,7 @@ atlas_pack :: proc(a: ^Atlas, width, height: int) -> (p: ^Atlas_Page, x, y: int)
 
 @(private)
 cached_glyph :: proc(a: ^Atlas, key: Glyph_Key) -> Glyph_Image {
-	if cached, ok := a.glyphs[key]; ok {return cached}
+	if cached, ok := a.glyphs[key]; ok { return cached }
 
 	info := &key.glyph.font.info
 	scale := stb.ScaleForMappingEmToPixels(info, key.size)
@@ -258,7 +264,7 @@ rasterize_outline :: proc(page: ^Atlas_Page, origin: [2]int, key: Glyph_Key, sca
 	gw, gh: i32
 	bitmap := stb.GetGlyphBitmap(&key.glyph.font.info, scale, scale, key.glyph.index, &gw, &gh, nil, nil)
 
-	if bitmap == nil {return}
+	if bitmap == nil { return }
 
 	defer stb.FreeBitmap(bitmap, nil)
 	r := key.outline
@@ -287,7 +293,7 @@ blend_glyph_bitmap :: proc(dst: []u8, offset: int, bitmap: [^]u8, size: [2]int) 
 
 @(private)
 frame_text :: proc(f: ^Frame, t: ^Text, transform: Transform) {
-	if t.font == nil || t.size <= 0 || t.value == "" {return}
+	if t.font == nil || t.size <= 0 || t.value == "" { return }
 
 	size := text_measure(t)
 	scale := f.atlas.device_scale * abs(transform.scale)
@@ -312,7 +318,7 @@ frame_text :: proc(f: ^Frame, t: ^Text, transform: Transform) {
 
 		frame_text_line(f, t, line, Text_Line{transform, {left, y}, scale, 0})
 
-		if !more {break}
+		if !more { break }
 
 		tail = rest
 		y += line_height
@@ -339,7 +345,7 @@ frame_text_line :: proc(f: ^Frame, t: ^Text, line: string, layout: Text_Line) {
 
 		x += kern
 
-		if previous.font != nil {x += t.spacing}
+		if previous.font != nil { x += t.spacing }
 
 		image := cached_glyph(&f.atlas, {glyph, t.size * scale, outline})
 
