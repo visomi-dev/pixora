@@ -334,7 +334,7 @@ ui_pointer_focus :: proc(ui: ^Ui, root: ^Object, event: Pointer_Event, sequence:
 
 	object := object_hit_test_at(root, {Vec2(event.position), .Interaction, sequence})
 
-	if object != nil && (object.button != nil || object.scroll != nil) && ui_focusable(ui, object, root) {
+	if object != nil && object.scroll != nil && ui_focusable(ui, object, root) {
 		ui_focus(ui, object, false)
 	} else {
 		ui_focus(ui, nil, false)
@@ -372,7 +372,7 @@ ui_button_key :: proc(ui: ^Ui, object: ^Object, key: Key_Event) -> bool {
 	case .Enter, .Numpad_Enter:
 		if key.down && !key.repeat { button_activate(object.button) }
 
-		return true
+		return key.down
 	case .Space:
 		if key.repeat { return true }
 
@@ -383,7 +383,7 @@ ui_button_key :: proc(ui: ^Ui, object: ^Object, key: Key_Event) -> bool {
 			button_activate(object.button)
 		}
 
-		return true
+		return key.down
 	}
 
 	return false

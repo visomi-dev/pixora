@@ -205,3 +205,56 @@ motion_requires_grant_and_drops_stale_sessions :: proc(t: ^testing.T) {
 	motion_stop(device)
 	testing.expect(t, !motion_start(device))
 }
+
+@(test)
+activation_key_releases_reach_input_after_button_focus :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
+	game: Ui_Test
+	button: Button
+
+	ui_test_init(&game)
+	defer app_destroy(&game.app)
+
+	button_create(&button, game.app.root, {panel = {size = {60, 30}}}, &game, ui_test_activate)
+	ui_test_frame(&game)
+	id := ui_controls(&game.app.ui)[0].id
+
+	for key in ([3]Key_Code{.Space, .Enter, .Numpad_Enter}) {
+		app_queue_input(&game.app, Ui_Event{.Blur, id})
+		app_queue_input(&game.app, Key_Event{key = key, down = true})
+		ui_test_frame(&game)
+		testing.expect(t, key_held(&game.app.input.view, key))
+		app_queue_input(&game.app, Ui_Event{.Focus, id})
+		app_queue_input(&game.app, Key_Event{key = key})
+		ui_test_frame(&game)
+		testing.expectf(t, !key_held(&game.app.input.view, key), "%v remained held", key)
+		testing.expectf(t, key_released(&game.app.input.view, key), "%v release was dropped", key)
+	}
+
+	testing.expect_value(t, game.taps, 0)
+}
+
+@(test)
+space_held_before_tab_focus_can_be_released_without_activation :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
+	game: Ui_Test
+	button: Button
+
+	ui_test_init(&game)
+	defer app_destroy(&game.app)
+
+	button_create(&button, game.app.root, {panel = {size = {60, 30}}}, &game, ui_test_activate)
+	ui_test_frame(&game)
+	app_queue_input(&game.app, Key_Event{key = .Space, down = true})
+	ui_test_frame(&game)
+	testing.expect(t, key_held(&game.app.input.view, .Space))
+	ui_test_key(&game, .Tab)
+	testing.expect(t, button.focused)
+	app_queue_input(&game.app, Key_Event{key = .Space})
+	ui_test_frame(&game)
+	testing.expect(t, !key_held(&game.app.input.view, .Space))
+	testing.expect(t, key_released(&game.app.input.view, .Space))
+	testing.expect_value(t, game.taps, 0)
+}

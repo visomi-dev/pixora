@@ -73,6 +73,9 @@ button_states_pointer_keyboard_and_accessibility_follow_the_display :: proc(t: ^
 	testing.expect_value(t, peek(button.state), .Pressed)
 	ui_test_pointer(&game, .Up, {22, 12})
 	testing.expect_value(t, game.taps, 1)
+	testing.expect(t, !button.focused)
+	ui_test_key(&game, .Tab)
+	testing.expect(t, button.focused)
 	ui_test_key(&game, .Space)
 	testing.expect_value(t, game.taps, 2)
 	app_queue_input(&game.app, Ui_Event{.Activate, id})
@@ -321,4 +324,81 @@ modal_routes_queued_accessibility_and_wheel_away_from_the_previous_scene :: proc
 @(private)
 ui_empty_scene :: proc(_: ^Ui_Test, _: ^Scene, _: Empty_Payload) -> string {
 	return ""
+}
+
+@(private)
+ui_test_touch :: proc(game: ^Ui_Test, phase: Pointer_Phase, point: [2]f64, id: i32 = 1) {
+	app_queue_input(&game.app, Pointer_Event{phase, id, point, .Touch, game.time, true})
+	ui_test_frame(game)
+}
+
+@(test)
+touch_release_wakes_inertia_and_a_later_tap_activates_a_row :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
+	game: Ui_Test
+	list: Scroll_List
+	rows: [6]Button
+
+	ui_test_init(&game)
+	defer app_destroy(&game.app)
+
+	ui_test_list(&game, &list, rows[:])
+	ui_test_touch(&game, .Down, {8, 90})
+	ui_test_touch(&game, .Move, {8, 65})
+	ui_test_touch(&game, .Move, {8, 40})
+	position := list.position
+
+	testing.expect(t, position > 0 && position < list.max_position)
+	ui_test_touch(&game, .Up, {8, 40})
+	ui_test_frame(&game)
+	testing.expect(t, list.position > position)
+
+	for _ in 0 ..< 100 { ui_test_frame(&game) }
+
+	ui_test_touch(&game, .Down, {50, 35}, 2)
+	ui_test_touch(&game, .Up, {50, 35}, 2)
+	testing.expect_value(t, game.taps, 1)
+
+	scroll_to(&list, 0)
+	ui_test_pointer(&game, .Down, {8, 90})
+	ui_test_pointer(&game, .Up, {8, 90})
+	ui_test_key(&game, .Down)
+	testing.expect_value(t, list.position, 40)
+}
+
+@(test)
+button_click_and_tap_activate_without_leaving_keyboard_focus :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
+	game: Ui_Test
+	button: Button
+
+	ui_test_init(&game)
+	defer app_destroy(&game.app)
+
+	button_create(&button, game.app.root, {panel = {size = {60, 30}}}, &game, ui_test_activate)
+	ui_test_frame(&game)
+	app_queue_input(&game.app, Key_Event{key = .Space, down = true})
+	ui_test_frame(&game)
+	ui_test_pointer(&game, .Down, {12, 12})
+	ui_test_pointer(&game, .Up, {12, 12})
+	app_queue_input(&game.app, Key_Event{key = .Space})
+	ui_test_frame(&game)
+	testing.expect(t, !key_held(&game.app.input.view, .Space))
+	testing.expect(t, key_released(&game.app.input.view, .Space))
+	testing.expect(t, !button.focused)
+	testing.expect_value(t, game.taps, 1)
+
+	ui_test_key(&game, .Tab)
+	testing.expect(t, button.focused)
+	ui_test_touch(&game, .Down, {12, 12})
+	ui_test_touch(&game, .Up, {12, 12})
+	testing.expect(t, !button.focused)
+	testing.expect_value(t, game.taps, 2)
+
+	ui_test_key(&game, .Tab)
+	testing.expect(t, button.focused)
+	ui_test_pointer(&game, .Down, {90, 90})
+	testing.expect(t, !button.focused)
 }

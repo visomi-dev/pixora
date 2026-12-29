@@ -151,7 +151,10 @@ scroll_finish :: proc(list: ^Scroll_List, time: f64) {
 			y := previous.y + (next.y - previous.y) * f32((start - previous.time) / (next.time - previous.time))
 			velocity := (y - last.y) / f32(time - start)
 
-			if layout_number(velocity) && abs(velocity) > 0.01 { list.velocity = velocity }
+			if layout_number(velocity) && abs(velocity) > 0.01 {
+				list.velocity = velocity
+				object_redraw(list.track)
+			}
 
 			return
 		}

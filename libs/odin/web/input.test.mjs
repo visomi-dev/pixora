@@ -150,3 +150,23 @@ function wheel(canvas, options) {
 
   return event.defaultPrevented;
 }
+
+test('Space, Enter and Tab releases reach the game after moving to a native button', async (t) => {
+  for (const [code, usage] of [
+    ['Space', 44],
+    ['Enter', 40],
+    ['NumpadEnter', 88],
+    ['Tab', 43],
+  ]) {
+    await t.test(code, () => {
+      const { view, canvas, button, input, abort } = setup();
+
+      read(input);
+      key(view, canvas, 'keydown', { code });
+      assert.deepEqual(read(input)?.slice(0, 3), [1, 1, usage]);
+      assert.equal(key(view, button, 'keyup', { code }), false);
+      assert.deepEqual(read(input)?.slice(0, 3), [1, 0, usage]);
+      abort.abort();
+    });
+  }
+});

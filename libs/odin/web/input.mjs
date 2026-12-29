@@ -93,7 +93,7 @@ export function createInput(canvas, { signal, surface, controls, previewWheel })
   }
 
   function usesNativeKeys(event, down) {
-    if (!isButton(event.target)) {
+    if (!down || !isButton(event.target)) {
       return false;
     }
 
@@ -104,7 +104,7 @@ export function createInput(canvas, { signal, surface, controls, previewWheel })
       return false;
     }
 
-    if (down && event.repeat && event.code !== 'Tab') {
+    if (event.repeat && event.code !== 'Tab') {
       event.preventDefault();
     }
 

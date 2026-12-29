@@ -197,6 +197,40 @@ test('lays out a padded row and keeps the menu in native Tab order', async ({ pa
     .toBeLessThanOrEqual(2);
 });
 
+test('clicking a row focuses the canvas and clears the row focus ring', async ({ page }) => {
+  await open(page, 'Scroll list');
+
+  const canvas = page.getByLabel('Pixora Workbench', { exact: true });
+  const row = page.getByRole('button', { name: 'Row 1', exact: true });
+
+  await row.focus();
+
+  await expect(row).toBeFocused();
+
+  await expect
+    .poll(
+      pixelError(page, [
+        [
+          [76, 145],
+          [255, 255, 255],
+        ],
+      ]),
+    )
+    .toBeLessThanOrEqual(2);
+
+  await page.mouse.click(120, 145);
+
+  await expect(canvas).toBeFocused();
+
+  await expect
+    .poll(async () => {
+      const samples = await pixels(page, [[76, 145]]);
+
+      return samples[0][0];
+    })
+    .toBeLessThan(180);
+});
+
 async function rowY(page: Page, row: number) {
   const bounds = await page.getByRole('button', { name: `Row ${row}`, exact: true }).boundingBox();
 
