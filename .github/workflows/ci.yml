@@ -93,6 +93,48 @@ jobs:
       - name: Build and test
         run: pnpm nx "$NX_TASK_COMMAND" -t build test-ci
 
+  odin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Select Odin checks
+        id: selection
+        run: |
+          selection=()
+          if [ "$NX_TASK_COMMAND" = affected ]; then
+            selection+=(--affected)
+          fi
+          projects=$(pnpm nx show projects "${selection[@]}" -t odin-test --json)
+          has_odin=$(jq 'length > 0' <<< "$projects")
+          echo "has-odin=$has_odin" >> "$GITHUB_OUTPUT"
+      - name: Install pinned Odin compiler
+        if: steps.selection.outputs.has-odin == 'true'
+        run: |
+          odin_dir=$(mktemp -d "$RUNNER_TEMP/odin.XXXXXX")
+          archive="$odin_dir/odin.tar.gz"
+          curl --fail --show-error --silent --location --retry 3 \
+            --output "$archive" \
+            https://github.com/odin-lang/Odin/releases/download/dev-2026-12a/odin-linux-amd64-dev-2026-12a-christmas.tar.gz
+          printf '%s  %s\n' 891edd28dd430925b1d22de0d73e731eb9a74d049bf16ee50244e970b94c00c3 "$archive" | sha256sum --check
+          tar --extract --gzip --file "$archive" --directory "$odin_dir"
+          odin_bin=$(find "$odin_dir" -name odin -xtype f -executable -print -quit)
+          test -n "$odin_bin"
+          dirname "$odin_bin" >> "$GITHUB_PATH"
+      - name: Check and test Odin
+        if: steps.selection.outputs.has-odin == 'true'
+        run: pnpm nx "$NX_TASK_COMMAND" -t odin-test
+
   e2e:
     name: E2E (${{ matrix.project }})
     needs: verify
@@ -152,18 +194,20 @@ jobs:
 
   required:
     if: always()
-    needs: [verify, e2e, container]
+    needs: [verify, odin, e2e, container]
     runs-on: ubuntu-latest
     steps:
       - name: Require every selected verification job
         env:
           VERIFY_RESULT: ${{ needs.verify.result }}
+          ODIN_RESULT: ${{ needs.odin.result }}
           E2E_RESULT: ${{ needs.e2e.result }}
           CONTAINER_RESULT: ${{ needs.container.result }}
           HAS_E2E: ${{ needs.verify.outputs.has-e2e }}
           HAS_CONTAINER: ${{ needs.verify.outputs.has-container }}
         run: |
           test "$VERIFY_RESULT" = success
+          test "$ODIN_RESULT" = success
           if [ "$HAS_E2E" = true ]; then
             test "$E2E_RESULT" = success
           else

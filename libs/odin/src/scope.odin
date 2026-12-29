@@ -1,0 +1,163 @@
+package pixora
+
+import "base:runtime"
+
+Scope :: struct {
+	key: Key,
+}
+
+Registration :: struct {
+	key: Key,
+}
+
+@(private)
+Scope_State :: struct {
+	key: Key,
+	disposing: bool,
+	parent, first_child, last_child, previous_sibling, next_sibling: ^Scope_State,
+	last_cleanup: ^Registration_State,
+	values: ^Node,
+}
+
+@(private)
+Registration_State :: struct {
+	key: Key,
+	owner: ^Scope_State,
+	previous, next: ^Registration_State,
+	callback: Callback,
+}
+
+scope_create :: proc() -> Scope {
+	if state.allocator.procedure == nil {
+		state.allocator = context.allocator
+		state.slots = make([dynamic]Slot, state.allocator)
+	}
+	return {make_scope(nil).key}
+}
+
+create_child :: proc(scope: Scope, loc := #caller_location) -> Scope {
+	return {make_scope(require_scope(scope, loc)).key}
+}
+
+disposed :: proc(scope: Scope) -> bool {
+	owner, _ := lookup_slot(scope.key).(^Scope_State)
+	return owner == nil || owner.disposing
+}
+
+on_destroy :: proc(scope: Scope, data: ^$D, callback: proc(data: ^D)) -> Registration {
+	owner, _ := lookup_slot(scope.key).(^Scope_State)
+	cleanup := make_callback(data, callback)
+	if owner == nil || owner.disposing {
+		invoke_cleanup(cleanup)
+		return {}
+	}
+	return {register_cleanup(owner, cleanup).key}
+}
+
+unregister :: proc(registration: Registration) {
+	entry, _ := lookup_slot(registration.key).(^Registration_State)
+	if entry != nil {
+		remove_registration(entry)
+	}
+}
+
+dispose :: proc(scope: Scope) {
+	owner, _ := lookup_slot(scope.key).(^Scope_State)
+	if owner == nil || owner.disposing {
+		return
+	}
+
+	owner.disposing = true
+	detach_child(owner)
+
+	// Drop graph edges before any disposal callback can write to the graph.
+	for owner.values != nil {
+		node := owner.values
+		owner.values = node.next_owned
+		retire_node(node)
+	}
+	for owner.first_child != nil {
+		dispose(Scope{owner.first_child.key})
+	}
+	for owner.last_cleanup != nil {
+		entry := owner.last_cleanup
+		callback := entry.callback
+		remove_registration(entry)
+		invoke_cleanup(callback)
+	}
+
+	release_slot(owner.key)
+	free(owner, state.allocator)
+	collect_retired()
+}
+
+@(private)
+require_scope :: proc(scope: Scope, loc: runtime.Source_Code_Location) -> ^Scope_State {
+	owner, _ := lookup_slot(scope.key).(^Scope_State)
+	if owner == nil || owner.disposing {
+		panic("Pixora scope is disposed or belongs to another thread", loc)
+	}
+	return owner
+}
+
+@(private)
+make_scope :: proc(parent: ^Scope_State) -> ^Scope_State {
+	owner := new(Scope_State, state.allocator)
+	owner.key = insert_slot(owner)
+	owner.parent = parent
+	if parent != nil {
+		owner.previous_sibling = parent.last_child
+		if parent.last_child != nil {
+			parent.last_child.next_sibling = owner
+		} else {
+			parent.first_child = owner
+		}
+		parent.last_child = owner
+	}
+	return owner
+}
+
+@(private)
+detach_child :: proc(owner: ^Scope_State) {
+	parent := owner.parent
+	if parent == nil {
+		return
+	}
+	if owner.previous_sibling != nil {
+		owner.previous_sibling.next_sibling = owner.next_sibling
+	} else {
+		parent.first_child = owner.next_sibling
+	}
+	if owner.next_sibling != nil {
+		owner.next_sibling.previous_sibling = owner.previous_sibling
+	} else {
+		parent.last_child = owner.previous_sibling
+	}
+	owner.parent = nil
+}
+
+@(private)
+register_cleanup :: proc(owner: ^Scope_State, callback: Callback) -> ^Registration_State {
+	entry := new(Registration_State, state.allocator)
+	entry^ = {owner = owner, previous = owner.last_cleanup, callback = callback}
+	entry.key = insert_slot(entry)
+	if owner.last_cleanup != nil {
+		owner.last_cleanup.next = entry
+	}
+	owner.last_cleanup = entry
+	return entry
+}
+
+@(private)
+remove_registration :: proc(entry: ^Registration_State) {
+	if entry.previous != nil {
+		entry.previous.next = entry.next
+	}
+	if entry.next != nil {
+		entry.next.previous = entry.previous
+	} else {
+		entry.owner.last_cleanup = entry.previous
+	}
+	release_slot(entry.key)
+	free(entry, state.allocator)
+}

@@ -13,6 +13,7 @@
 - Put apps in `apps/<platform>/<name>` and name their Nx projects `<platform>-<name>`. Use `web` today and `desktop` for future Electron apps.
 - Put queue workers in `apps/jobs/<name>` and name their Nx projects `jobs-<name>`.
 - Put libraries in `libs/<name>` or `libs/<scope>/<name>`.
+- The experimental Odin library lives in `libs/odin` with Nx targets `odin-check` and `odin-test`.
 - Use `@nx/web:application` with Vite for browser games and `@nx/js:library` for TypeScript libraries. Use `@nx/node:application` with Rolldown for Node applications. Use inferred targets where available. Keep Playwright projects alongside the apps they exercise and configure Astro targets in `project.json`. See the [generator commands](docs/development.md#project-generators).
 
 ## Web deployment
