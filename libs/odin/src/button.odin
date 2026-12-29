@@ -22,6 +22,7 @@ Button_Style :: struct {
 	disabled: bool,
 	icon: ^Texture,
 	icon_size: Maybe(f32),
+	focus_stroke: Maybe(Panel_Stroke), // Zero width leaves the focus indicator to the host.
 	hovered, pressed, disabled_appearance: Button_Appearance,
 }
 
@@ -132,7 +133,7 @@ button_style_valid :: proc(style: Button_Style) -> bool {
 	return(
 		panel_style_valid(style.panel) &&
 		label_style_valid(style.caption) &&
-		layout_size_valid({style.icon_size.? or_else 24, 0}) &&
+		layout_size_valid({style.icon_size.? or_else 24, (style.focus_stroke.? or_else {}).width}) &&
 		panel_art_valid(style.hovered.art) &&
 		panel_art_valid(style.pressed.art) &&
 		panel_art_valid(style.disabled_appearance.art) \
@@ -216,7 +217,11 @@ button_refresh :: proc(button: ^Button, arrangement: bool) {
 	}
 	override := overrides[state]
 	art := panel.style.art if override.art == nil else override.art
-	appearance := Panel_Appearance{override.fill.? or_else colors[state], art, button.focused && !style.disabled}
+	focus := Panel_Stroke{}
+
+	if button.focused && !style.disabled { focus = style.focus_stroke.? or_else {0xffffff, 2} }
+
+	appearance := Panel_Appearance{override.fill.? or_else colors[state], art, focus}
 
 	if arrangement {
 		panel.object.hit_rect = Rect{{}, panel.size}

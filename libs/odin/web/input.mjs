@@ -37,7 +37,7 @@ const pointerDevices = new Map([
 ]);
 
 /** Captures native events into a reusable numeric buffer consumed by the WASM host. */
-export function createInput(canvas, buttons, { signal, shareButtonKeys, surface, controls, previewWheel }) {
+export function createInput(canvas, { signal, surface, controls, previewWheel }) {
   const view = canvas.ownerDocument.defaultView;
   const document = canvas.ownerDocument;
   const listeners = { signal };
@@ -85,10 +85,7 @@ export function createInput(canvas, buttons, { signal, shareButtonKeys, surface,
   }
 
   function isButton(target) {
-    return (
-      Boolean(controls?.entry(target) && !target.disabled) ||
-      (shareButtonKeys && buttons.includes(target) && !target.hidden && !target.disabled)
-    );
+    return Boolean(controls?.entry(target) && !target.disabled);
   }
 
   function acceptsKeys(event) {
@@ -107,11 +104,11 @@ export function createInput(canvas, buttons, { signal, shareButtonKeys, surface,
       return false;
     }
 
-    if (down && event.repeat && (event.code !== 'Tab' || control)) {
+    if (down && event.repeat && event.code !== 'Tab') {
       event.preventDefault();
     }
 
-    return down || Boolean(control);
+    return true;
   }
 
   function keyEvent(event) {
@@ -219,7 +216,7 @@ export function createInput(canvas, buttons, { signal, shareButtonKeys, surface,
   view.addEventListener(
     'focusout',
     (event) => {
-      if (event.target !== canvas && !buttons.includes(event.target) && !controls?.entry(event.target)) {
+      if (event.target !== canvas && !controls?.entry(event.target)) {
         return;
       }
 

@@ -2,7 +2,6 @@ package harbor
 
 import px "pixora:src"
 
-// The browser's accessible buttons follow this order, omitting None.
 Action :: enum {
 	None,
 	Start,
@@ -28,6 +27,9 @@ Button :: struct {
 	using bounds: Button_Bounds,
 	primary: bool,
 	visual: px.Signal(Button_State),
+	widget: px.Button,
+	app: ^App,
+	action: Action,
 }
 
 Fonts :: struct {
@@ -37,7 +39,7 @@ Fonts :: struct {
 fonts_init :: proc(fonts: ^Fonts) -> bool {
 	return(
 		px.font_init(&fonts.display, #load("../assets/orbitron-600.ttf", []byte)) &&
-		px.font_init(&fonts.body, #load("../assets/inter-400.ttf", []byte)) &&
+		px.font_init(&fonts.body, #load("../../../../libs/odin/examples/assets/inter-400.ttf", []byte)) &&
 		px.font_init(&fonts.fire, #load("../assets/inter-700.ttf", []byte)) \
 	)
 }
@@ -52,10 +54,17 @@ Label_Style :: struct {
 
 label :: proc(fonts: ^Fonts, parent: ^px.Object, value: string, style: Label_Style) -> ^px.Object {
 	obj := px.object_add(parent, .Text)
-	size, align, body := style.size, style.align, style.body
 
 	obj.x, obj.y = style.position.x, style.position.y
-	obj.text = {
+	obj.text = label_text(fonts, value, style)
+
+	return obj
+}
+
+label_text :: proc(fonts: ^Fonts, value: string, style: Label_Style) -> px.Text {
+	size, align, body := style.size, style.align, style.body
+
+	return {
 		value = value,
 		font = &fonts.body if body else &fonts.display,
 		fallback = &fonts.display if body else &fonts.body,
@@ -66,8 +75,6 @@ label :: proc(fonts: ^Fonts, parent: ^px.Object, value: string, style: Label_Sty
 		spacing = 1.15 if !body && size < 17 else 0,
 		anchor = {f32(int(align)) / 2, 0},
 	}
-
-	return obj
 }
 
 Button_Spec :: struct {
@@ -77,44 +84,62 @@ Button_Spec :: struct {
 }
 
 add_button :: proc(scene: ^Scene, parent: ^px.Object, action: Action, spec: Button_Spec) {
-	obj := px.object_add(parent, .Graphics)
 	bounds := spec.bounds
-
-	obj.x, obj.y = bounds.x, bounds.y
 	button := &scene.buttons[action]
-
-	button^ = {bounds, spec.primary, px.signal(obj.scope, Button_State.Idle)}
-	px.draw(obj, button, draw_button)
 	color: px.Color = 0x091e24 if spec.primary else INK
-	text := label(
-		scene.fonts,
-		obj,
-		spec.caption,
-		{
-			position = {bounds.width / 2, bounds.height / 2},
-			size = 11 if bounds.height < 48 else 15,
-			color = color,
-			align = .Center,
+	style := px.Button_Style {
+		panel = {
+			size = {bounds.width, bounds.height},
+			radius = f32(9),
+			fill = button_color(spec.primary, .Idle),
+			stroke = {MINT if spec.primary else LINE, 1.25},
+		},
+		caption = {
+			text = label_text(
+				scene.fonts,
+				spec.caption,
+				{size = 11 if bounds.height < 48 else 15, color = color, align = .Center},
+			),
+		},
+		focus_stroke = px.Panel_Stroke{},
+	}
+
+	button^ = {
+		bounds = bounds,
+		primary = spec.primary,
+		app = scene.app,
+		action = action,
+	}
+	px.button_create(
+		&button.widget,
+		parent,
+		style,
+		button,
+		proc(button: ^Button) {
+			// Change screens after the library releases the activation callback's borrowed scope.
+			if button.app.pending_action == .None { button.app.pending_action = button.action }
 		},
 	)
+	obj := button.widget.panel.object
 
-	text.text.anchor.y = 0.5
+	obj.x, obj.y = bounds.x, bounds.y
+	obj.interaction = .Passive
+	button.visual = px.signal(obj.scope, Button_State.Idle)
+	px.effect(obj.scope, button, style_button)
 }
 
-draw_button :: proc(b: ^Button, g: ^px.Graphics) {
-	secondary := [Button_State]px.Color {
-		.Idle = PANEL,
-		.Hover = 0x244957,
-		.Pressed = 0x183b4b,
-	}
-	primary := [Button_State]px.Color {
-		.Idle = MINT,
-		.Hover = 0xbaf7e8,
-		.Pressed = 0x69ceb8,
-	}
-	state := px.get(b.visual)
+style_button :: proc(button: ^Button) {
+	style := button.widget.style
 
-	px.round_rect(g, 0, 0, b.width, b.height, 9)
-	px.fill(g, primary[state] if b.primary else secondary[state])
-	px.stroke(g, MINT if b.primary else LINE, 1.25)
+	style.panel.fill = button_color(button.primary, px.get(button.visual))
+	px.button_style(&button.widget, style)
+}
+
+button_color :: proc(primary: bool, state: Button_State) -> px.Color {
+	colors := [2][Button_State]px.Color {
+		{.Idle = PANEL, .Hover = 0x244957, .Pressed = 0x183b4b},
+		{.Idle = MINT, .Hover = 0xbaf7e8, .Pressed = 0x69ceb8},
+	}
+
+	return colors[int(primary)][state]
 }

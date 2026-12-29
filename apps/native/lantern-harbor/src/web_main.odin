@@ -20,8 +20,6 @@ ready: bool
 main :: proc() {
 	web.init()
 
-	if !patrol_display_init(&view) { return }
-
 	error := patrol_view_init(&view, web.has_touch())
 
 	if error != "" {
@@ -32,14 +30,14 @@ main :: proc() {
 	}
 
 	ready = true
-	px.app_on_tick(&view.display, &view, web_tick)
+	px.app_on_tick(&view.app.display, &view, web_tick)
 }
 
 @(export)
 step :: proc(seconds: f64) -> bool {
 	if !ready { return false }
 
-	if web.run(&view.display, seconds) { return true }
+	if web.run(&view.app.display, seconds) { return true }
 
 	harbor_destroy()
 
@@ -50,20 +48,7 @@ web_tick :: proc(view: ^Patrol_View, tick: px.App_Tick) {
 	if tick.hidden { return }
 
 	patrol_tick(view, tick)
-	for action in Action {
-		if action == .None { continue }
-
-		button := &view.app.scene.buttons[action]
-
-		bounds := px.Rect{{button.bounds.x, button.bounds.y}, {button.bounds.width, button.bounds.height}}
-
-		web.set_button(
-			int(action) - 1,
-			&bounds if button_available(&view.app.scene, app_screen(&view.app), action) else nil,
-		)
-	}
 	update_web_status(&view.app)
-
 }
 
 update_web_status :: proc(app: ^App) {
@@ -117,13 +102,6 @@ web_status_text :: proc(app: ^App, status: Web_Status, buffer: []byte) -> string
 		result.score,
 		result.best,
 	)
-}
-
-@(export)
-harbor_activate :: proc(index: i32) {
-	if !ready { return }
-
-	activate_button(&view.app, Action(index + 1))
 }
 
 @(export)

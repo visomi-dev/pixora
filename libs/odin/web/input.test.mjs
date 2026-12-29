@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { createInput } from './input.mjs';
 
-function setup({ sensors = {}, shareButtonKeys = false, region = false, previewWheel } = {}) {
+function setup({ sensors = {}, region = false, previewWheel } = {}) {
   const view = Object.assign(new EventTarget(), sensors);
   const canvas = Object.assign(new EventTarget(), {
     ownerDocument: { defaultView: view },
@@ -11,11 +11,10 @@ function setup({ sensors = {}, shareButtonKeys = false, region = false, previewW
   });
   const button = {};
   const abort = new AbortController();
-  const controls = region ? { entry: (target) => (target === button ? { region: true } : undefined) } : undefined;
+  const controls = { entry: (target) => (target === button ? { region } : undefined) };
   const surface = { left: 10, top: 20, width: 200, height: 100 };
-  const input = createInput(canvas, [button], {
+  const input = createInput(canvas, {
     signal: abort.signal,
-    shareButtonKeys,
     surface,
     controls,
     previewWheel,
@@ -40,12 +39,15 @@ function read(input) {
 }
 
 test('focused surfaces share release edges while preserving native button activation', () => {
-  const { view, canvas, button, input, abort } = setup({ shareButtonKeys: true });
+  const { view, canvas, button, input, abort } = setup();
 
   assert.deepEqual(read(input).slice(0, 2), [5, 0]);
   assert.equal(key(view, canvas, 'keydown', { code: 'ArrowLeft' }), true);
   assert.equal(key(view, canvas, 'keydown', { code: 'ArrowLeft', repeat: true }), true);
   assert.equal(key(view, button, 'keydown', { code: 'Enter' }), false);
+  assert.equal(key(view, button, 'keydown', { code: 'Enter', repeat: true }), true);
+  assert.equal(key(view, button, 'keydown', { code: 'Space', repeat: true }), true);
+  assert.equal(key(view, button, 'keydown', { code: 'Tab', repeat: true }), false);
   assert.equal(key(view, button, 'keydown', { code: 'ArrowUp', altKey: true }), false);
   assert.equal(key(view, button, 'keyup', { code: 'ArrowLeft' }), false);
   assert.equal(key(view, canvas, 'keydown', { code: 'KeyA', isComposing: true }), false);
@@ -120,7 +122,7 @@ test('forwards scroll repeats and reserves repeated Tab for native controls', ()
   read(input);
   assert.equal(key(view, button, 'keydown', { code: 'ArrowDown', repeat: true }), true);
   assert.equal(key(view, button, 'keydown', { code: 'PageDown', repeat: true }), true);
-  assert.equal(key(view, button, 'keydown', { code: 'Tab', repeat: true }), true);
+  assert.equal(key(view, button, 'keydown', { code: 'Tab', repeat: true }), false);
   assert.deepEqual(read(input).slice(0, 5), [1, 1, 81, 0, 1]);
   assert.deepEqual(read(input).slice(0, 5), [1, 1, 78, 0, 1]);
   assert.equal(read(input), undefined);

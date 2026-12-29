@@ -53,9 +53,6 @@ foreign browser {
 	running :: proc "c" () -> bool ---
 
 	@(private)
-	sync_viewport :: proc "c" (x, y, scale: f64) ---
-
-	@(private)
 	begin_draw :: proc "c" (render: ^Web_Render) -> bool ---
 
 	@(private)
@@ -95,9 +92,6 @@ foreign browser {
 	submit :: proc "c" (first, count: int) ---
 
 	@(private)
-	button_bounds :: proc "c" (button: i32, bounds: ^px.Rect) ---
-
-	@(private)
 	announce :: proc "c" (text: [^]u8, length: int, visible: bool) ---
 }
 
@@ -127,7 +121,6 @@ run :: proc(app: ^px.App($Payload), seconds: f64) -> bool {
 	pointer_cursor(.Hidden not_in flags && app.pointer_cursor)
 	placement := app.viewport.placement
 
-	sync_viewport(placement.offset.x, placement.offset.y, placement.scale)
 	sync_controls(&app.ui, placement, .Hidden in flags)
 
 	if result.scene_error != "" { set_status(result.scene_error, visible = true) }
@@ -137,9 +130,6 @@ run :: proc(app: ^px.App($Payload), seconds: f64) -> bool {
 
 // Reports whether the browser has touch input.
 has_touch :: proc() -> bool { return prefers_touch() }
-
-// Places an accessible button at logical bounds, or hides it with nil. Button indexes start at zero.
-set_button :: proc(index: int, bounds: ^px.Rect) { button_bounds(i32(index), bounds) }
 
 // Updates the host's live status region with caller-provided text.
 set_status :: proc(text: string, visible := false) { announce(raw_data(text), len(text), visible) }

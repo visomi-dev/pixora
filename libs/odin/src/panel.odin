@@ -39,7 +39,7 @@ Panel :: struct {
 Panel_Appearance :: struct {
 	fill: Color,
 	art: Maybe(Panel_Art),
-	focused: bool,
+	focus: Panel_Stroke,
 }
 
 // Adds a panel with its own content box.
@@ -128,7 +128,7 @@ panel_refresh :: proc(panel: ^Panel) {
 		return
 	}
 
-	panel_paint(panel, {panel.style.fill.? or_else 0x203044, panel.style.art, false})
+	panel_paint(panel, {panel.style.fill.? or_else 0x203044, panel.style.art, {}})
 
 	if object.scroll != nil { scroll_resize(object.scroll) }
 }
@@ -154,7 +154,7 @@ panel_paint :: proc(panel: ^Panel, appearance: Panel_Appearance) {
 		panel_hide_art(panel)
 	}
 
-	if visible && (appearance.focused || !has_art) {
+	if visible && (appearance.focus.width > 0 || !has_art) {
 		panel_paint_box(panel, g, has_art)
 	}
 
@@ -170,7 +170,7 @@ panel_paint_box :: proc(panel: ^Panel, g: ^Graphics, has_art: bool) {
 	round_rect(g, 0, 0, size.x, size.y, style.radius.? or_else 8)
 
 	if has_art {
-		stroke(g, 0xffffff, 2)
+		stroke(g, appearance.focus.color, appearance.focus.width)
 
 		return
 	}
@@ -179,7 +179,7 @@ panel_paint_box :: proc(panel: ^Panel, g: ^Graphics, has_art: bool) {
 
 	if style.stroke.width > 0 { stroke(g, style.stroke.color, style.stroke.width) }
 
-	if appearance.focused { stroke(g, 0xffffff, 2) }
+	if appearance.focus.width > 0 { stroke(g, appearance.focus.color, appearance.focus.width) }
 }
 
 @(private)

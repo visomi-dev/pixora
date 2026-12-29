@@ -287,3 +287,45 @@ expect_ui_names :: proc(t: ^testing.T, game: ^Ui_Test, names: []string) {
 
 	for i in 0 ..< min(len(controls), len(names)) { testing.expect_value(t, controls[i].name, names[i]) }
 }
+
+@(test)
+changing_layout_and_scrolling_five_controls_allocate_nothing_after_warmup :: proc(t: ^testing.T) {
+	heap := test_support.heap_tracker(t)
+
+	context.allocator = mem.tracking_allocator(heap)
+
+	game: Ui_Test
+	list: Scroll_List
+	rows: [5]Button
+
+	ui_test_init(&game)
+	defer app_destroy(&game.app)
+
+	ui_test_list(&game, &list, rows[:])
+	root, _ := layout_root(&game.app.layout, game.app.root)
+	slot, _ := layout_add(root, list.panel.object)
+
+	for frame in 0 ..< 8 { move_warm_scroll_frame(&game, &list, slot, frame) }
+
+	allocations := heap.total_allocation_count
+	bytes := heap.total_memory_allocated
+	submissions := game.probe.submissions
+
+	for frame in 0 ..< 40 { move_warm_scroll_frame(&game, &list, slot, frame) }
+
+	testing.expect_value(t, game.probe.submissions, submissions + 40)
+	testing.expect_value(t, len(ui_controls(&game.app.ui)), 6)
+	testing.expect_value(t, list.position, 80)
+	testing.expect_value(t, slot.rect.?.origin, Vec2{12, 0})
+	testing.expect_value(t, heap.total_allocation_count, allocations)
+	testing.expect_value(t, heap.total_memory_allocated, bytes)
+}
+
+@(private)
+move_warm_scroll_frame :: proc(game: ^Ui_Test, list: ^Scroll_List, slot: ^Layout_Node, frame: int) {
+	shift := frame % 2 != 0
+
+	layout_update(slot, {offset = {12 if shift else 0, 0}})
+	scroll_to(list, 80 if shift else 20)
+	ui_test_frame(game)
+}

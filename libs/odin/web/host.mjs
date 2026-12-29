@@ -5,8 +5,7 @@ import { createControls } from './accessibility.mjs';
 import { createTextures } from './textures.mjs';
 
 /** Mounts a WebAssembly app and owns its canvas renderer, input listeners, and safe-area probe. */
-export async function runWeb({ canvas, wasm, status, actions, shareButtonKeys = false, exports = {} }) {
-  const buttons = actions ? [...actions.querySelectorAll('button')] : [];
+export async function runWeb({ canvas, wasm, status, exports = {} }) {
   // Keep the last frame available as a canvas source while the app is idle.
   const gl = canvas.getContext('webgl2', {
     antialias: true,
@@ -46,9 +45,6 @@ export async function runWeb({ canvas, wasm, status, actions, shareButtonKeys = 
   let floats;
   let words;
   let bytes;
-  let overlayX;
-  let overlayY;
-  let overlayScale;
   let inputWords;
   let wasHidden = false;
 
@@ -148,19 +144,6 @@ export async function runWeb({ canvas, wasm, status, actions, shareButtonKeys = 
       invalidated = false;
 
       return result;
-    },
-    sync_viewport(x, y, scale) {
-      const left = surface.left + x;
-      const top = surface.top + y;
-
-      if (!actions || (left === overlayX && top === overlayY && scale === overlayScale)) {
-        return;
-      }
-
-      actions.style.transform = `translate(${left}px, ${top}px) scale(${scale})`;
-      overlayX = left;
-      overlayY = top;
-      overlayScale = scale;
     },
     controls_begin(version, x, y, scale, ui) {
       wheelUi = ui;
@@ -289,32 +272,6 @@ export async function runWeb({ canvas, wasm, status, actions, shareButtonKeys = 
 
       return key !== 0 && textures.use(key, words, start, bytes, managed);
     },
-    button_bounds(index, bounds) {
-      const button = buttons[index];
-
-      if (!button) {
-        return;
-      }
-
-      if (bounds === 0) {
-        if (document.activeElement === button) {
-          canvas.focus({ preventScroll: true });
-        }
-
-        button.hidden = true;
-
-        return;
-      }
-
-      refreshMemory();
-      const start = bounds / 4;
-
-      button.style.left = `${floats[start]}px`;
-      button.style.top = `${floats[start + 1]}px`;
-      button.style.width = `${floats[start + 2]}px`;
-      button.style.height = `${floats[start + 3]}px`;
-      button.hidden = false;
-    },
     use_blend(mode) {
       setBlend(gl, renderer, mode);
     },
@@ -383,13 +340,7 @@ export async function runWeb({ canvas, wasm, status, actions, shareButtonKeys = 
   }
 
   function connectInput() {
-    const api = memory.exports;
-    const context = api.default_context_ptr();
-
-    input = createInput(canvas, buttons, { signal: abort.signal, shareButtonKeys, surface, controls, previewWheel });
-    for (const [index, button] of buttons.entries()) {
-      button.addEventListener('click', () => api[exports.activate]?.(index, context), listeners);
-    }
+    input = createInput(canvas, { signal: abort.signal, surface, controls, previewWheel });
     document.addEventListener(
       'visibilitychange',
       () => {

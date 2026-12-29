@@ -14,7 +14,21 @@ export function createControls(canvas, signal, queue) {
     }
 
     layer = document.createElement('div');
+    layer.className = 'pixora-controls';
     layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:1';
+
+    const style = document.createElement('style');
+
+    style.textContent = `
+      :where(.pixora-controls > button) {
+        outline: none;
+      }
+      :where(.pixora-controls > [role="group"]:focus) {
+        outline: 2px solid white;
+        box-shadow: 0 0 0 4px #111;
+      }
+    `;
+    layer.append(style);
     canvas.after(layer);
 
     for (const [phase, type] of ['focusin', 'focusout', 'click'].entries()) {
@@ -45,7 +59,7 @@ export function createControls(canvas, signal, queue) {
     }
 
     element.style.cssText =
-      'position:absolute;pointer-events:none;appearance:none;background:transparent;border:0;outline:none;margin:0;padding:0';
+      'position:absolute;pointer-events:none;appearance:none;background:transparent;border:0;margin:0;padding:0';
     const entry = { id, element, region, generation };
 
     elements.set(id, entry);
@@ -56,7 +70,7 @@ export function createControls(canvas, signal, queue) {
 
   function begin() {
     generation++;
-    next = layer?.firstElementChild ?? null;
+    next = layer?.firstElementChild?.nextElementSibling ?? null;
   }
 
   function place(entry, name, disabled, bounds) {

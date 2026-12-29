@@ -5,11 +5,8 @@ const status = document.querySelector('#status');
 runWeb({
   canvas: document.querySelector('canvas'),
   status,
-  actions: document.querySelector('#actions'),
   wasm: './lantern-harbor.wasm',
-  shareButtonKeys: true,
   exports: {
-    activate: 'harbor_activate',
     destroy: 'harbor_destroy',
   },
 }).catch((error) => {

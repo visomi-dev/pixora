@@ -19,11 +19,11 @@ App_Store :: struct {
 }
 
 App :: struct {
-	scope: px.Scope,
+	display: px.App(struct {}),
 	store: App_Store,
 	allocator: runtime.Allocator,
 	background: ^px.Texture,
-	redraw_pending: ^bool,
+	pending_action: Action,
 	fonts: Fonts,
 	scene: Scene,
 	menu: Menu_Scene,
@@ -34,6 +34,7 @@ App :: struct {
 }
 
 Scene :: struct {
+	app: ^App,
 	scope: px.Scope,
 	allocator: runtime.Allocator,
 	root: ^px.Object,
@@ -43,15 +44,18 @@ Scene :: struct {
 }
 
 app_init :: proc(app: ^App, background: ^px.Texture, touch: bool) -> bool {
-	app^ = {
-		allocator = context.allocator,
-		background = background,
-	}
-
 	if !fonts_init(&app.fonts) { return false }
 
-	app.scope = px.scope_create()
-	app.store = {px.signal(app.scope, Screen.Menu), px.signal(app.scope, 0)}
+	if !px.app_create(&app.display, {viewport = {mode = .Fit, design = {WIDTH, HEIGHT}}, background = 0x070f1c}) {
+		return false
+	}
+
+	// The game handles shortcuts on Linux. The browser provides native Tab navigation.
+	app.display.ui.external_tab = true
+	app.allocator, app.background = context.allocator, background
+	scope := app.display.scope
+
+	app.store = {px.signal(scope, Screen.Menu), px.signal(scope, 0)}
 	app.controls = {
 		touch = touch,
 		stick = NO_POINTER,
@@ -64,7 +68,7 @@ app_init :: proc(app: ^App, background: ^px.Texture, touch: bool) -> bool {
 }
 
 app_destroy :: proc(app: ^App) {
-	px.dispose(app.scope)
+	px.app_destroy(&app.display)
 	px.tweens_destroy(&app.scene.tweens)
 	delete(app.controls.presses)
 	app^ = {}
@@ -80,19 +84,18 @@ open_screen :: proc(app: ^App, screen: Screen) {
 	px.tweens_destroy(&app.scene.tweens)
 	delete(app.controls.presses)
 	app.controls.presses = make([dynamic]Press, app.allocator)
+	root := px.object_add(app.display.root)
+
 	app.scene = {
-		scope = px.create_child(app.scope),
+		app = app,
+		scope = root.scope,
+		root = root,
 		allocator = app.allocator,
 		fonts = &app.fonts,
 	}
 	app.play = {}
 	app.pause = {}
 	px.set(app.store.screen, screen)
-	app.scene.root = px.object_create(app.scene.scope)
-	app.scene.root.redraw_pending = app.redraw_pending
-
-	if app.redraw_pending != nil { app.redraw_pending^ = true }
-
 	background := px.object_add(app.scene.root, .Sprite)
 
 	background.sprite.texture = app.background
@@ -119,6 +122,7 @@ patrol_pause :: proc(app: ^App) {
 
 	reset_controls(app)
 	px.set(app.store.screen, .Pause)
+	app.scene.buttons[.Pause].widget.panel.object.input_blocked = true
 	build_pause(&app.pause, &app.scene)
 }
 
@@ -130,6 +134,7 @@ patrol_resume :: proc(app: ^App) {
 	app.pause = {}
 	app.scene.buttons[.Resume] = {}
 	app.scene.buttons[.Return_To_Menu] = {}
+	app.scene.buttons[.Pause].widget.panel.object.input_blocked = false
 	px.set(app.store.screen, .Play)
 }
 

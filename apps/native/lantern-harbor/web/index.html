@@ -32,26 +32,11 @@
         user-select: none;
       }
 
-      #actions {
-        top: 0;
-        left: 0;
-        position: absolute;
-        transform-origin: top left;
-        pointer-events: none;
-      }
-
-      #actions button {
-        position: absolute;
-        box-sizing: border-box;
-        padding: 0;
-        border: 0;
+      canvas + div button {
         border-radius: 9px;
-        background: transparent;
-        color: transparent;
-        pointer-events: none;
       }
 
-      #actions button:focus-visible {
+      canvas + div button:focus-visible {
         outline: 2px solid #e9faf7;
         outline-offset: 3px;
       }
@@ -79,24 +64,6 @@
 
   <body>
     <canvas aria-label="Lantern Harbor" tabindex="0"></canvas>
-
-    <div id="actions">
-      <button type="button" hidden>Start patrol</button>
-
-      <button type="button" hidden>How to play</button>
-
-      <button type="button" hidden>Pause</button>
-
-      <button type="button" hidden>Resume patrol</button>
-
-      <button type="button" hidden>Return to menu</button>
-
-      <button type="button" hidden>Retry patrol</button>
-
-      <button type="button" hidden>Back to menu</button>
-
-      <button type="button" hidden>Play again</button>
-    </div>
 
     <div id="status" role="status">Opening Lantern Harbor…</div>
   </body>

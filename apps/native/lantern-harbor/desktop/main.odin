@@ -10,24 +10,20 @@ import harbor "../src"
 main :: proc() {
 	view: harbor.Patrol_View
 
-	if !harbor.patrol_display_init(&view) { os.exit(1) }
+	if error := harbor.patrol_view_init(&view, false); error != "" {
+		fmt.eprintln(error)
+		os.exit(1)
+	}
 
-	ok := desktop.run(
-		&view.display,
-		{title = "Lantern Harbor", size = {harbor.WIDTH, harbor.HEIGHT}},
-		&view,
-		{start = start},
-	)
+	ok := desktop.run(&view.app.display, {title = "Lantern Harbor", size = {harbor.WIDTH, harbor.HEIGHT}}, &view.app, {
+		start = proc(app: ^harbor.App, touch: bool) -> bool {
+			app.controls.touch = touch
+
+			return true
+		},
+	})
 
 	harbor.patrol_view_destroy(&view)
 
 	if !ok { os.exit(1) }
-}
-
-start :: proc(view: ^harbor.Patrol_View, touch: bool) -> bool {
-	error := harbor.patrol_view_init(view, touch)
-
-	if error != "" { fmt.eprintln(error) }
-
-	return error == ""
 }

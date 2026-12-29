@@ -10,13 +10,7 @@
       "cache": false,
       "options": {
         "cwd": "apps/native/lantern-harbor",
-        "commands": [
-          "sh ../../../tools/odin-lint/strict-odin.sh --native-stb check src -collection:pixora=../../../libs/odin -no-entry-point -vet -strict-style -vet-tabs",
-          "sh ../../../tools/odin-lint/strict-odin.sh check src -collection:pixora=../../../libs/odin -target:js_wasm32 -vet -strict-style -vet-tabs",
-          "sh ../../../tools/odin-lint/strict-odin.sh --native-stb check desktop -collection:pixora=../../../libs/odin -target:linux_amd64 -vet -strict-style -vet-tabs",
-          "sh ../../../tools/odin-lint/strict-odin.sh --native-stb check desktop -collection:pixora=../../../libs/odin -target:windows_amd64 -vet -strict-style -vet-tabs"
-        ],
-        "parallel": false
+        "command": "sh ../../../libs/odin/app.sh check lantern-harbor"
       },
       "inputs": ["default", "^default"]
     },
@@ -40,7 +34,7 @@
       "outputs": ["{workspaceRoot}/dist/apps/native/lantern-harbor"],
       "options": {
         "cwd": "apps/native/lantern-harbor",
-        "command": "sh build-web.sh"
+        "command": "sh ../../../libs/odin/app.sh build lantern-harbor"
       },
       "inputs": ["default", "^default"]
     },
@@ -51,7 +45,7 @@
       "outputs": ["{workspaceRoot}/dist/apps/native/lantern-harbor-linux"],
       "options": {
         "cwd": "apps/native/lantern-harbor",
-        "command": "sh build-linux.sh"
+        "command": "sh ../../../libs/odin/app.sh build-linux lantern-harbor"
       },
       "inputs": ["default", "^default"]
     },
@@ -61,7 +55,7 @@
       "dependsOn": ["odin-build-linux"],
       "options": {
         "cwd": "apps/native/lantern-harbor",
-        "command": "xvfb-run -a -e /dev/stderr sh smoke-linux.sh ../../../dist/apps/native/lantern-harbor-linux/lantern-harbor"
+        "command": "xvfb-run -a -e /dev/stderr sh ../../../libs/odin/smoke-linux.sh ../../../dist/apps/native/lantern-harbor-linux/lantern-harbor \"Lantern Harbor\""
       },
       "inputs": ["default", "^default"]
     },
