@@ -203,7 +203,43 @@ async function rowY(page: Page, row: number) {
   return bounds?.y ?? 0;
 }
 
-test('scrolls by wheel and drag, then hands wheel movement back to the page', async ({ page }) => {
+async function verifyWheel(
+  page: Page,
+  { browserName, isMobile }: { browserName: string; isMobile: boolean },
+  [clientX, clientY]: Point,
+  deltaY: number,
+  handledBy: 'list' | 'page',
+) {
+  // Playwright's native mouse wheel is unavailable in mobile WebKit.
+  if (browserName === 'webkit' && isMobile) {
+    const prevented = await page
+      .getByLabel('Pixora Workbench', { exact: true })
+      .evaluate(
+        (canvas, init) => !canvas.dispatchEvent(new WheelEvent('wheel', { ...init, bubbles: true, cancelable: true })),
+        { clientX, clientY, deltaY },
+      );
+
+    expect(prevented).toBe(handledBy === 'list');
+
+    return;
+  }
+
+  await page.mouse.move(clientX, clientY);
+
+  await page.mouse.wheel(0, deltaY);
+
+  if (handledBy === 'page') {
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  }
+}
+
+test('scrolls by wheel and drag, then hands wheel movement back to the page', async ({
+  page,
+  browserName,
+  isMobile,
+}) => {
+  const browser = { browserName, isMobile };
+
   await open(page, 'Scroll list');
 
   const group = page.getByRole('group', { name: 'Sample rows' });
@@ -216,9 +252,7 @@ test('scrolls by wheel and drag, then hands wheel movement back to the page', as
   expect(bounds).toEqual({ x: 64, y: 120, width: 320, height: 264 });
   expect(top).toBe(244);
 
-  await page.mouse.move(200, 230);
-
-  await page.mouse.wheel(0, 56);
+  await verifyWheel(page, browser, [200, 230], 56, 'list');
 
   await expect.poll(() => rowY(page, 3)).toBe(188);
 
@@ -242,9 +276,7 @@ test('scrolls by wheel and drag, then hands wheel movement back to the page', as
 
   await expect.poll(() => rowY(page, 10)).toBe(324);
 
-  await page.mouse.wheel(0, 400);
-
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await verifyWheel(page, browser, [200, 238], 400, 'page');
 });
 
 test('scrolls with a held key and reveals a focused button', async ({ page }) => {
