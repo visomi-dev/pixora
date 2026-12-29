@@ -85,6 +85,35 @@ fill_and_centered_stroke_geometry :: proc(t: ^testing.T) {
 }
 
 @(test)
+vertical_gradient_draws_a_textureless_strip_at_each_stop :: proc(t: ^testing.T) {
+	scope := heap_test_scope()
+	defer dispose(scope)
+	art := object_create(scope, .Graphics)
+	art.alpha = 0.5
+	vertical_gradient_rect(&art.graphics, 5, 10, 30, 100, {
+		{0, 0xff0000, 0.8},
+		{0.25, 0x00ff00, 0.5},
+		{1, 0x0000ff, 0},
+	})
+	frame: Frame
+	frame_init(&frame)
+	defer frame_destroy(&frame)
+	frame_build(&frame, art, 1)
+	testing.expect_value(t, len(frame.vertices), 6)
+	testing.expect_value(t, len(frame.indices), 12)
+	testing.expect_value(t, len(frame.commands), 1)
+	testing.expect_value(t, frame.commands[0], Draw_Command{nil, 0, 12})
+	colors := [?][4]f32{{1, 0, 0, 0.4}, {0, 1, 0, 0.25}, {0, 0, 1, 0}}
+	rows := [?]f32{10, 35, 110}
+	for color, i in colors {
+		testing.expect_value(t, frame.vertices[2 * i].position, Vec2{5, rows[i]})
+		testing.expect_value(t, frame.vertices[2 * i + 1].position, Vec2{35, rows[i]})
+		testing.expect_value(t, frame.vertices[2 * i].color, color)
+		testing.expect_value(t, frame.vertices[2 * i + 1].color, color)
+	}
+}
+
+@(test)
 tracks_draw_dependencies_and_reuses_warm_frame_storage :: proc(t: ^testing.T) {
 	tracker: mem.Tracking_Allocator
 	scope := heap_test_scope(&tracker)

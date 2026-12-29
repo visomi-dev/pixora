@@ -15,7 +15,7 @@
 
   const memory = new odin.WasmMemoryInterface();
   const keyCodes = new Map(
-    ['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD', 'Space', 'Escape', 'KeyP', 'Enter'].map((code, i) => [code, i]),
+    ['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD', 'Space', 'Escape', 'KeyP', 'Enter', 'KeyI'].map((code, i) => [code, i]),
   );
   let renderer;
   let cssScale = 1;
@@ -276,13 +276,15 @@
       window.addEventListener(type, (event) => {
         const key = keyCodes.get(event.code);
 
-        if (key === undefined || event.altKey || event.ctrlKey || event.metaKey) {
+        if (key === undefined || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) {
           return;
         }
 
         if (buttons.includes(event.target) && (event.code === 'Enter' || event.code === 'Space')) {
           if (type === 'keyup') {
             api.harbor_key(key, false, false, context);
+          } else if (event.repeat) {
+            event.preventDefault();
           }
 
           return;
@@ -323,6 +325,7 @@
 
     connectInput();
     status.hidden = true;
+    canvas.focus({ preventScroll: true });
   }
 
   start().catch((error) => {

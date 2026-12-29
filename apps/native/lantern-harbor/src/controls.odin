@@ -5,7 +5,7 @@ import px "pixora:src"
 
 NO_POINTER :: -1
 
-Key :: enum {Left, Right, A, D, Space, Escape, P, Enter}
+Key :: enum {Left, Right, A, D, Space, Escape, P, Enter, I}
 Pointer_Phase :: enum {Down, Move, Up, Cancel, Leave}
 
 Press :: struct {
@@ -33,11 +33,11 @@ reset_controls :: proc(p: ^Patrol) {
 	c.stick_direction = {}
 	c.hover = .None
 	clear(&c.presses)
-	if !px.disposed(p.session) {
+	if p.touch_hud != nil {
 		px.set(c.fire_pressed, false)
 		place_knob(p)
-		update_buttons(p)
 	}
+	update_buttons(p)
 }
 
 flight_input :: proc(c: ^Controls) -> Flight_Input {
@@ -58,25 +58,24 @@ patrol_key :: proc(p: ^Patrol, key: Key, down, repeat: bool) {
 		return
 	}
 	if repeat {return}
-	if key == .Escape || key == .P {
-		switch p.screen {
-		case .Play: patrol_pause(p)
-		case .Pause: patrol_resume(p)
-		case .Result:
+	switch p.screen {
+	case .Menu:
+		if key == .Enter {patrol_start(p)}
+		if key == .I {open_instructions(p)}
+	case .Instructions, .Victory:
+		if key == .Enter || key == .Escape {open_menu(p)}
+	case .Play:
+		#partial switch key {
+		case .Escape, .P: patrol_pause(p)
+		case .Left, .Right, .A, .D, .Space:
+			p.controls.keys += {key}
+			if key == .Space {p.controls.shot_requested = true}
 		}
-		return
-	}
-	if key == .Enter {
-		switch p.screen {
-		case .Play:
-		case .Pause: patrol_resume(p)
-		case .Result: patrol_restart(p)
-		}
-		return
-	}
-	if p.screen == .Play {
-		p.controls.keys += {key}
-		if key == .Space {p.controls.shot_requested = true}
+	case .Pause:
+		if key == .Enter || key == .Escape || key == .P {patrol_resume(p)}
+	case .Game_Over:
+		if key == .Enter {patrol_start(p)}
+		if key == .Escape {open_menu(p)}
 	}
 }
 
@@ -84,25 +83,24 @@ patrol_touch_size :: proc(p: ^Patrol, css_scale: f32) {
 	size := clamp(math.ceil(44 / max(0.01, css_scale)), 72, 84)
 	if size == p.controls.size {return}
 	p.controls.size = size
-	px.set(p.touch_size, size)
-	place_knob(p)
+	if p.touch_hud != nil {
+		px.set(p.touch_size, size)
+		place_knob(p)
+	}
 }
 
 button_available :: proc(p: ^Patrol, action: Action) -> bool {
-	switch p.screen {
-	case .Play: return action == .Pause
-	case .Pause: return action == .Resume || action == .Restart
-	case .Result: return action == .Play_Again
-	}
-	return false
+	return p.buttons[action].width > 0 && !(p.screen == .Pause && action == .Pause)
 }
 
 activate_button :: proc(p: ^Patrol, action: Action) {
 	if !button_available(p, action) {return}
 	switch action {
+	case .Start, .Retry, .Play_Again: patrol_start(p)
+	case .Instructions: open_instructions(p)
 	case .Pause: patrol_pause(p)
 	case .Resume: patrol_resume(p)
-	case .Restart, .Play_Again: patrol_restart(p)
+	case .Return_To_Menu, .Back_To_Menu: open_menu(p)
 	case .None:
 	}
 }
@@ -154,8 +152,10 @@ patrol_pointer :: proc(p: ^Patrol, phase: Pointer_Phase, id: i32, x, y: f64, mou
 	c := &p.controls
 	if touch && !c.touch {
 		c.touch = true
-		p.touch_hud.visible = true
-		p.keyboard_hint.visible = false
+		if p.touch_hud != nil {
+			p.touch_hud.visible = true
+			p.keyboard_hint.visible = false
+		}
 	}
 	action := button_at(p, x, y)
 	if mouse {

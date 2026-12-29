@@ -1,6 +1,6 @@
 # Lantern Harbor in Odin
 
-This experimental port opens directly into a three-wave patrol. It uses Pixora's Odin drawing layer and runs in a browser with WebGL 2 or in a native Linux window.
+This experimental port includes the start menu, instructions, three-wave patrol, pause menu, and game-over and victory debriefs. It uses Pixora's Odin drawing layer and runs in a browser with WebGL 2 or in a native Linux window. The best score starts at zero and lasts while the game is open.
 
 Build from the workspace root with Odin `dev-2026-12a` on your path.
 
@@ -30,6 +30,8 @@ The executable embeds its fonts and background. It opens a resizable window and 
 
 - Use Left and Right or A and D to steer. Press or hold Space to fire.
 - On touch, use the stick and FIRE together, or drag in the field to steer and fire.
-- Press Esc or P, or select Pause, to pause. Press Enter on a card to resume or play again. The pause card also offers Restart patrol.
+- From the menu, press Enter to start or I for instructions. Press Enter or Esc in the instructions to go back.
+- Press Esc or P, or select Pause, to pause. Press Enter, Esc, or P to resume, or select Return to menu to leave the patrol.
+- On game over, press Enter to retry or Esc to go back to the menu. On victory, press Enter or Esc to go back to the menu, or select Play again.
 
-This slice omits the start and instructions scenes, full debriefs, and best-score tracking. It uses embedded Inter 400 for body text and Inter 700 for the bold FIRE label.
+The port uses embedded Inter 400 for body text and Inter 700 for the bold FIRE label.

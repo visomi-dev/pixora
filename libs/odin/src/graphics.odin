@@ -53,6 +53,30 @@ rect :: proc(g: ^Graphics, x, y, width, height: f32) {
 	poly(g, {{x, y}, {x + width, y}, {x + width, y + height}, {x, y + height}})
 }
 
+Gradient_Stop :: struct {
+	offset: f32,
+	color: Color,
+	alpha: f32,
+}
+
+// Draw a rectangle with strictly increasing stops spanning 0 (top) to 1 (bottom).
+vertical_gradient_rect :: proc(g: ^Graphics, x, y, width, height: f32, stops: []Gradient_Stop) {
+	assert(len(stops) >= 2 && stops[0].offset == 0 && stops[len(stops) - 1].offset == 1)
+	ensure_graphics(g)
+	base := u32(len(g.vertices))
+	for stop, i in stops {
+		row := y + height * stop.offset
+		color := vertex_color(stop.color, stop.alpha)
+		append(&g.vertices, Vertex{position = {x, row}, color = color},
+			Vertex{position = {x + width, row}, color = color})
+		if i > 0 {
+			assert(stop.offset > stops[i - 1].offset)
+			a := base + u32(2 * (i - 1))
+			append(&g.indices, a, a + 1, a + 3, a, a + 3, a + 2)
+		}
+	}
+}
+
 round_rect :: proc(g: ^Graphics, x, y, width, height, radius: f32) {
 	r := clamp(radius, 0, min(width, height) / 2)
 	if r == 0 {
