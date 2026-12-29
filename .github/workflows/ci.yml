@@ -115,7 +115,7 @@ jobs:
           if [ "$NX_TASK_COMMAND" = affected ]; then
             selection+=(--affected)
           fi
-          projects=$(pnpm nx show projects "${selection[@]}" -t odin-test --json)
+          projects=$(pnpm nx show projects "${selection[@]}" -t odin-lint --json)
           has_odin=$(jq 'length > 0' <<< "$projects")
           echo "has-odin=$has_odin" >> "$GITHUB_OUTPUT"
       - name: Install pinned Odin compiler
@@ -136,9 +136,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends lld
-      - name: Check, test and build Odin
+      - name: Lint, test and build Odin
         if: steps.selection.outputs.has-odin == 'true'
-        run: pnpm nx "$NX_TASK_COMMAND" -t odin-test odin-build
+        run: pnpm nx "$NX_TASK_COMMAND" -t odin-lint odin-test odin-build
 
   e2e:
     name: E2E (${{ matrix.project }})

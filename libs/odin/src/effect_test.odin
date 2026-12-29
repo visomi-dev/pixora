@@ -14,9 +14,11 @@ cleans_up_before_rerunning_and_unsubscribes_when_its_scope_is_disposed :: proc(t
 		count: int,
 	}
 	source_scope := heap_test_scope()
+
 	defer dispose(source_scope)
 	scope := scope_create()
 	data := Fixture{source = signal(source_scope, 1)}
+
 	data.derived = computed(scope, &data, proc(f: ^Fixture) -> int { return get(f.source) * 2 })
 	effect(scope, &data, proc(f: ^Fixture) {
 		f.value = get(f.derived)
@@ -65,6 +67,7 @@ releases_an_effect_when_its_first_run_disposes_its_scope :: proc(t: ^testing.T) 
 		runs, cleanups: int,
 	}
 	source_scope := heap_test_scope()
+
 	defer dispose(source_scope)
 	data := Fixture{source = signal(source_scope, 0), scope = scope_create()}
 	handle := effect(data.scope, &data, proc(f: ^Fixture) {
@@ -73,6 +76,7 @@ releases_an_effect_when_its_first_run_disposes_its_scope :: proc(t: ^testing.T) 
 		dispose(f.scope)
 		on_cleanup(&f.cleanups, record_cleanup)
 	})
+
 	stop(handle)
 	set(data.source, 1)
 	testing.expect(t, disposed(data.scope))
@@ -86,6 +90,7 @@ runs_effect_cleanups_in_scope_registration_order :: proc(t: ^testing.T) {
 		items: [4]int,
 		count: int,
 	}
+
 	push :: proc(f: ^Fixture, value: int) {
 		f.items[f.count] = value
 		f.count += 1
@@ -93,6 +98,7 @@ runs_effect_cleanups_in_scope_registration_order :: proc(t: ^testing.T) {
 
 	scope := scope_create()
 	data: Fixture
+
 	on_destroy(scope, &data, proc(f: ^Fixture) { push(f, 1) })
 	effect(scope, &data, proc(f: ^Fixture) {
 		on_cleanup(f, proc(cleaned: ^Fixture) { push(cleaned, 2) })
@@ -111,15 +117,18 @@ stopping_during_a_rerun_waits_for_the_callback_to_return :: proc(t: ^testing.T) 
 		runs, cleanups, cleanups_during_stop: int,
 	}
 	scope := heap_test_scope()
+
 	defer dispose(scope)
 	data := Fixture{source = signal(scope, false)}
+
 	data.handle = effect(scope, &data, proc(f: ^Fixture) {
 		f.runs += 1
-		if get(f.source) {
-			stop(f.handle)
-			on_cleanup(&f.cleanups, record_cleanup)
-			f.cleanups_during_stop = f.cleanups
-		}
+
+		if !get(f.source) {return}
+
+		stop(f.handle)
+		on_cleanup(&f.cleanups, record_cleanup)
+		f.cleanups_during_stop = f.cleanups
 	})
 	set(data.source, true)
 	set(data.source, false)
@@ -137,6 +146,7 @@ stopping_from_cleanup_skips_the_rerun :: proc(t: ^testing.T) {
 	}
 	scope := heap_test_scope()
 	data := Fixture{scope = scope, source = signal(scope, false)}
+
 	effect(scope, &data, proc(f: ^Fixture) {
 		f.runs += 1
 		_ = get(f.source)
@@ -158,9 +168,11 @@ disposing_a_scope_removes_its_effects_from_an_open_batch :: proc(t: ^testing.T) 
 		runs: int,
 	}
 	owner := heap_test_scope()
+
 	defer dispose(owner)
 	effect_scope := create_child(owner)
 	data := Fixture{source = signal(owner, 0)}
+
 	effect(effect_scope, &data, proc(f: ^Fixture) {
 		_ = get(f.source)
 		f.runs += 1
@@ -170,6 +182,7 @@ disposing_a_scope_removes_its_effects_from_an_open_batch :: proc(t: ^testing.T) 
 		set(data.source, 1)
 		dispose(effect_scope)
 	}
+
 	testing.expect_value(t, data.runs, 1)
 }
 
@@ -177,8 +190,10 @@ when !testing.INLINE {
 	@(test)
 	effect_requires_a_live_scope :: proc(t: ^testing.T) {
 		scope := scope_create()
+
 		dispose(scope)
 		calls: int
+
 		testing.expect_assert(t, "Pixora scope is disposed or belongs to another thread")
 		effect(scope, &calls, record_cleanup)
 	}

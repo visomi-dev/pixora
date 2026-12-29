@@ -9,7 +9,7 @@
       "cache": false,
       "options": {
         "cwd": "libs/odin",
-        "command": "sh with-native-stb.sh check src -no-entry-point -vet -strict-style -vet-tabs && odin check src -target:js_wasm32 -no-entry-point -vet -strict-style -vet-tabs"
+        "command": "sh ../../tools/odin-lint/strict-odin.sh --native-stb check src -no-entry-point -vet -strict-style -vet-tabs && sh ../../tools/odin-lint/strict-odin.sh check src -target:js_wasm32 -no-entry-point -vet -strict-style -vet-tabs"
       }
     },
     "odin-test": {
@@ -18,8 +18,16 @@
       "dependsOn": ["odin-check"],
       "options": {
         "cwd": "libs/odin",
-        "command": "mkdir -p ../../dist/odin && sh with-native-stb.sh test src -debug -sanitize:address -define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true -out:../../dist/odin/odin-test"
+        "command": "mkdir -p ../../dist/odin && sh ../../tools/odin-lint/strict-odin.sh --native-stb test src -debug -sanitize:address -define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true -out:../../dist/odin/odin-test"
+      }
+    },
+    "odin-lint": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "sh tools/odin-lint/lint.sh libs/odin"
       }
     }
-  }
+  },
+  "implicitDependencies": ["odin-lint"]
 }

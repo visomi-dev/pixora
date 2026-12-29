@@ -33,7 +33,7 @@ px.effect(scope, &game, proc(g: ^Game) { fmt.println(px.get(g.doubled)) })
 px.set(game.score, 10)
 ```
 
-Run `pnpm nx run odin:odin-check` for static checks or `pnpm nx run odin:odin-test` for the debug suite with AddressSanitizer and memory tracking. The pre-push hook runs `odin-check` alongside lint and typecheck when Nx selects the Odin project. In CI, the Odin job installs the pinned compiler when Nx selects the project.
+Run `pnpm nx run odin:odin-check` for compiler checks, `pnpm nx run odin:odin-lint` for source lint, or `pnpm nx run odin:odin-test` for the debug suite with AddressSanitizer and memory tracking. The pre-push hook checks and lints affected Odin projects. The required CI Odin job uses the pinned compiler to lint, test and build selected Odin projects.
 
 The TypeScript tests include cases specific to that API.
 

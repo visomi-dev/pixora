@@ -1,0 +1,30 @@
+{
+  "name": "odin-lint",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "tools/odin-lint",
+  "projectType": "application",
+  "targets": {
+    "odin-check": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "sh tools/odin-lint/strict-odin.sh check tools/odin-lint -vet -strict-style -vet-tabs"
+      }
+    },
+    "odin-test": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["odin-check"],
+      "options": {
+        "command": "mkdir -p dist/odin && sh tools/odin-lint/strict-odin.sh test tools/odin-lint -debug -sanitize:address -define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true -out:dist/odin/odin-lint-test"
+      }
+    },
+    "odin-lint": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "sh tools/odin-lint/lint.sh tools/odin-lint"
+      }
+    }
+  }
+}

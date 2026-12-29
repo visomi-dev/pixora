@@ -12,11 +12,14 @@ import "core:testing"
 @(private)
 heap_test_scope :: proc(tracker: ^mem.Tracking_Allocator = nil) -> Scope {
 	allocator := runtime.heap_allocator()
+
 	if tracker != nil {
 		mem.tracking_allocator_init(tracker, allocator)
 		allocator = mem.tracking_allocator(tracker)
 	}
+
 	context.allocator = allocator
+
 	return scope_create()
 }
 
@@ -32,6 +35,7 @@ disposes_children_first_then_cleanups_in_reverse_registration_order :: proc(t: ^
 		order: [5]string,
 		count: int,
 	}
+
 	record :: proc(calls: ^Calls, name: string) {
 		calls.order[calls.count] = name
 		calls.count += 1
@@ -42,6 +46,7 @@ disposes_children_first_then_cleanups_in_reverse_registration_order :: proc(t: ^
 	sibling := create_child(parent)
 	grandchild := create_child(child)
 	calls := Calls{parent = parent}
+
 	on_destroy(parent, &calls, proc(c: ^Calls) { record(c, "first parent cleanup") })
 	on_destroy(parent, &calls, proc(c: ^Calls) {
 		record(c, "second parent cleanup")
@@ -69,6 +74,7 @@ detaches_a_disposed_child_from_its_parent :: proc(t: ^testing.T) {
 	parent := scope_create()
 	child := create_child(parent)
 	calls: int
+
 	on_destroy(child, &calls, record_cleanup)
 
 	dispose(child)
@@ -76,6 +82,7 @@ detaches_a_disposed_child_from_its_parent :: proc(t: ^testing.T) {
 	testing.expect_value(t, calls, 1)
 
 	replacement := scope_create()
+
 	defer dispose(replacement)
 	dispose(parent)
 	testing.expect(t, !disposed(replacement))
@@ -87,6 +94,7 @@ unregisters_individual_cleanup_registrations_without_running_them :: proc(t: ^te
 	scope := scope_create()
 	calls: int
 	reg := on_destroy(scope, &calls, record_cleanup)
+
 	on_destroy(scope, &calls, record_cleanup)
 	unregister(reg)
 	unregister(reg)
@@ -101,6 +109,7 @@ unregisters_a_pending_cleanup_from_another_cleanup :: proc(t: ^testing.T) {
 	scope := scope_create()
 	calls: int
 	reg := on_destroy(scope, &calls, record_cleanup)
+
 	on_destroy(scope, &reg, proc(r: ^Registration) { unregister(r^) })
 	dispose(scope)
 	testing.expect_value(t, calls, 0)
@@ -109,9 +118,11 @@ unregisters_a_pending_cleanup_from_another_cleanup :: proc(t: ^testing.T) {
 @(test)
 runs_late_cleanup_immediately_on_a_disposed_scope :: proc(t: ^testing.T) {
 	scope := scope_create()
+
 	dispose(scope)
 	calls: int
 	reg := on_destroy(scope, &calls, record_cleanup)
+
 	testing.expect_value(t, calls, 1)
 	unregister(reg)
 	dispose(scope)
@@ -122,6 +133,7 @@ when !testing.INLINE {
 	@(test)
 	rejects_creating_a_child_of_a_disposed_scope :: proc(t: ^testing.T) {
 		scope := scope_create()
+
 		dispose(scope)
 		testing.expect_assert(t, "Pixora scope is disposed or belongs to another thread")
 		create_child(scope)
@@ -130,6 +142,7 @@ when !testing.INLINE {
 	@(test)
 	rejects_creating_a_signal_in_a_disposed_scope :: proc(t: ^testing.T) {
 		scope := scope_create()
+
 		dispose(scope)
 		testing.expect_assert(t, "Pixora scope is disposed or belongs to another thread")
 		signal(scope, 0)
@@ -138,8 +151,10 @@ when !testing.INLINE {
 	@(test)
 	rejects_creating_a_computed_in_a_disposed_scope :: proc(t: ^testing.T) {
 		scope := scope_create()
+
 		dispose(scope)
 		value := 0
+
 		testing.expect_assert(t, "Pixora scope is disposed or belongs to another thread")
 		computed(scope, &value, proc(v: ^int) -> int { return v^ })
 	}

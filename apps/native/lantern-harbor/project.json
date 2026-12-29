@@ -3,7 +3,7 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "apps/native/lantern-harbor/src",
   "projectType": "application",
-  "implicitDependencies": ["odin"],
+  "implicitDependencies": ["odin", "odin-lint"],
   "targets": {
     "odin-check": {
       "executor": "nx:run-commands",
@@ -11,10 +11,10 @@
       "options": {
         "cwd": "apps/native/lantern-harbor",
         "commands": [
-          "sh ../../../libs/odin/with-native-stb.sh check src -collection:pixora=../../../libs/odin -no-entry-point -vet -strict-style -vet-tabs",
-          "odin check src -collection:pixora=../../../libs/odin -target:js_wasm32 -vet -strict-style -vet-tabs",
-          "sh ../../../libs/odin/with-native-stb.sh check desktop -collection:pixora=../../../libs/odin -target:linux_amd64 -vet -strict-style -vet-tabs",
-          "sh ../../../libs/odin/with-native-stb.sh check desktop -collection:pixora=../../../libs/odin -target:windows_amd64 -vet -strict-style -vet-tabs"
+          "sh ../../../tools/odin-lint/strict-odin.sh --native-stb check src -collection:pixora=../../../libs/odin -no-entry-point -vet -strict-style -vet-tabs",
+          "sh ../../../tools/odin-lint/strict-odin.sh check src -collection:pixora=../../../libs/odin -target:js_wasm32 -vet -strict-style -vet-tabs",
+          "sh ../../../tools/odin-lint/strict-odin.sh --native-stb check desktop -collection:pixora=../../../libs/odin -target:linux_amd64 -vet -strict-style -vet-tabs",
+          "sh ../../../tools/odin-lint/strict-odin.sh --native-stb check desktop -collection:pixora=../../../libs/odin -target:windows_amd64 -vet -strict-style -vet-tabs"
         ],
         "parallel": false
       }
@@ -25,7 +25,7 @@
       "dependsOn": ["odin-check"],
       "options": {
         "cwd": "apps/native/lantern-harbor",
-        "command": "mkdir -p ../../../dist/odin && sh ../../../libs/odin/with-native-stb.sh test src -collection:pixora=../../../libs/odin -debug -sanitize:address -define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true -out:../../../dist/odin/harbor-test"
+        "command": "mkdir -p ../../../dist/odin && sh ../../../tools/odin-lint/strict-odin.sh --native-stb test src -collection:pixora=../../../libs/odin -debug -sanitize:address -define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true -out:../../../dist/odin/harbor-test"
       }
     },
     "odin-build": {
@@ -44,6 +44,13 @@
       "options": {
         "cwd": "apps/native/lantern-harbor",
         "command": "sh build-linux.sh"
+      }
+    },
+    "odin-lint": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "sh tools/odin-lint/lint.sh apps/native/lantern-harbor"
       }
     }
   }

@@ -14,7 +14,6 @@
 - Put native apps in `apps/native/<name>` and name their Nx projects `native-<name>`.
 - Put queue workers in `apps/jobs/<name>` and name their Nx projects `jobs-<name>`.
 - Put libraries in `libs/<name>` or `libs/<scope>/<name>`.
-- The experimental Odin library lives in `libs/odin` with Nx targets `odin-check` and `odin-test`.
 - Use `@nx/web:application` with Vite for browser games and `@nx/js:library` for TypeScript libraries. Use `@nx/node:application` with Rolldown for Node applications. Use inferred targets where available. Keep Playwright projects alongside the apps they exercise and configure Astro targets in `project.json`. See the [generator commands](docs/development.md#project-generators).
 
 ## Web deployment
@@ -45,6 +44,17 @@
 - Define object shapes with `type` and keep imports at the top of each file. Mark type-only imports with `import type` or an inline `type` specifier.
 - Use kebab-case filenames, with `.spec.ts` for tests. Prefix intentionally unused variables and parameters with `_`.
 - Group imports with external dependencies first and relative imports after a blank line. Omit JavaScript and TypeScript file extensions from relative module imports and exports. Keep extensions such as `.json`, `.css`, `.astro`, `.mjs`, `.cjs`, `.mts`, and `.cts`.
+
+## Odin
+
+- Use the pinned Odin compiler and `tools/odin-lint/strict-odin.sh` for checks, tests and builds. Keep strict compiler vetting enabled.
+- Use snake_case for files, packages, procedures, variables, parameters and fields, Ada_Case for types and enum members, and SCREAMING_SNAKE_CASE for constants. Use domain-specific file and folder names.
+- Limit lines to 120 columns with a tab width of 2. Exempt URLs and string literals as in ESLint. Limit files to 500 lines excluding blanks and comments. Limit procedures to 5 parameters, 3 levels of control nesting and complexity 15, counting Odin branches and error shortcuts.
+- Use early returns when a conditional wraps the rest of a procedure. Avoid redundant returns, else after a return, lone conditionals in else blocks, nested ternaries and negated conditions with two branches. Follow the ESLint limits on mixed logical groups and callback nesting. Pad declarations, import blocks, procedures, conditionals and returns as in the workspace's ESLint rules.
+- Group core/base/vendor imports, then other collections, then relative imports. Separate groups with a blank line. Keep `libs/odin` independent of apps. Only app desktop packages may import SDL3 and OpenGL. App `src` packages may not import their desktop package.
+- Document public library declarations with a comment that adds information. Remove unused private procedures. For a necessary exception, put `// odin-lint-disable-next-line <rule> -- <reason>` immediately above the diagnostic line.
+- Run `pnpm nx run <project>:odin-check` or `pnpm nx run <project>:odin-lint` locally for `odin`, `odin-lint` and `native-lantern-harbor`. Run `odin-test` on those projects for AddressSanitizer tests. Use `native-lantern-harbor:odin-build` for WebAssembly and `native-lantern-harbor:odin-build-linux` for the Linux desktop build.
+- Pre-push runs affected Odin checks and lint. The required CI Odin job runs lint, tests with their compiler checks, and the WebAssembly build for selected projects.
 
 ## Privacy and evidence
 
