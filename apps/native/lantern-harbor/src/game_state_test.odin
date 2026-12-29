@@ -153,12 +153,13 @@ full_patrol_restart_reclaims_drawings_signals_and_tweens :: proc(t: ^testing.T) 
 	context.allocator = mem.tracking_allocator(&tracker)
 	p: Patrol
 	testing.expect(t, patrol_init(&p, nil, false))
+	patrol_key(&p, .Enter, true, false)
 	frame: px.Frame
 	px.frame_init(&frame)
 	baseline: i64
 	for run in 0 ..< 3 {
 		for _ in 0 ..< 3600 {
-			if p.screen == .Result {break}
+			if p.screen == .Victory {break}
 			if len(p.game.threats) > 0 {
 				p.controls.pilot = 1
 				p.controls.pilot_target = lead(p.game.threats[0])
@@ -169,9 +170,8 @@ full_patrol_restart_reclaims_drawings_signals_and_tweens :: proc(t: ^testing.T) 
 			patrol_advance(&p, 16)
 			px.frame_build(&frame, p.root, 2)
 		}
-		testing.expect_value(t, p.screen, Screen.Result)
-		testing.expect_value(t, px.get(p.game.outcome), Outcome.Victory)
-		patrol_key(&p, .Enter, true, false)
+		testing.expect_value(t, p.screen, Screen.Victory)
+		activate_button(&p, .Play_Again)
 		testing.expect_value(t, p.screen, Screen.Play)
 		testing.expect_value(t, px.get(p.game.lives), STARTING_LIVES)
 		testing.expect_value(t, px.get(p.game.score), 0)
@@ -193,6 +193,7 @@ touch_controls_handle_independent_pointers_and_pause_clears_input :: proc(t: ^te
 	p: Patrol
 	testing.expect(t, patrol_init(&p, nil, true))
 	defer patrol_destroy(&p)
+	patrol_key(&p, .Enter, true, false)
 	patrol_touch_size(&p, 0.4)
 	testing.expect_value(t, p.controls.size, f32(84))
 

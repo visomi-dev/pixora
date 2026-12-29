@@ -67,7 +67,7 @@ harbor_key :: proc(key: Key, down, repeat: bool) {
 
 @(export)
 harbor_blur :: proc() {
-	patrol_pause(&view.patrol)
+	patrol_blur(&view.patrol)
 }
 
 @(export)

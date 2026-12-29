@@ -3,7 +3,8 @@ package harbor
 import "core:fmt"
 import px "pixora:src"
 
-Action :: enum {None, Pause, Resume, Restart, Play_Again}
+// The browser's accessible buttons follow this order, omitting None.
+Action :: enum {None, Start, Instructions, Pause, Resume, Return_To_Menu, Retry, Back_To_Menu, Play_Again}
 Button_State :: enum {Idle, Hover, Pressed}
 
 Button_Bounds :: struct {
@@ -130,36 +131,4 @@ draw_pad :: proc(g: ^px.Graphics, x, y, radius: f32, color: px.Color) {
 	px.circle(g, x, y, radius)
 	px.fill(g, color, 0.85)
 	px.stroke(g, 0x8894a6, 2)
-}
-
-build_card :: proc(p: ^Patrol) {
-	p.card = px.object_add(p.root)
-	px.draw(px.object_add(p.card, .Graphics), rawptr(nil), proc(_: rawptr, g: ^px.Graphics) {
-		px.rect(g, 0, 0, WIDTH, HEIGHT)
-		px.fill(g, 0x060e17, 0.76)
-	})
-	panel := px.object_add(p.card, .Graphics)
-	panel.x = 32
-	if p.screen == .Pause {
-		panel.y = 229
-		px.draw(panel, rawptr(nil), proc(_: rawptr, g: ^px.Graphics) {draw_card(g, 282)})
-		label(p, p.card, "Patrol paused", WIDTH / 2, 271, 27, INK, .Center)
-		label(p, p.card, "The harbor can wait.", WIDTH / 2, 320, 16, MUTED, .Center, true)
-		add_button(p, p.card, .Resume, "Resume patrol", 67, 373, 286, 52, true)
-		add_button(p, p.card, .Restart, "Restart patrol", 67, 441, 286, 52)
-	} else {
-		panel.y = 267
-		px.draw(panel, rawptr(nil), proc(_: rawptr, g: ^px.Graphics) {draw_card(g, 206)})
-		won := px.get(p.game.outcome) == .Victory
-		label(p, p.card, "Harbor secured" if won else "Lights out", WIDTH / 2, 295, 27, MINT if won else AMBER, .Center)
-		score := fmt.bprintf(p.result_buffer[:], "SCORE  %04d", px.get(p.game.score))
-		label(p, p.card, score, WIDTH / 2, 350, 15, INK, .Center)
-		add_button(p, p.card, .Play_Again, "Play again", 67, 397, 286, 52, true)
-	}
-}
-
-draw_card :: proc(g: ^px.Graphics, height: f32) {
-	px.round_rect(g, 0, 0, 356, height, 18)
-	px.fill(g, PANEL)
-	px.stroke(g, LINE)
 }

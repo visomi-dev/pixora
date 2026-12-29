@@ -23,11 +23,7 @@ handle_event :: proc(input: ^Input, event: ^sdl.Event) -> bool {
 	case .WINDOW_RESIZED:
 		input_resize(input, event.window.data1, event.window.data2)
 	case .WINDOW_FOCUS_LOST, .WINDOW_HIDDEN, .WINDOW_MINIMIZED:
-		if input.patrol.screen == .Play {
-			harbor.patrol_pause(input.patrol)
-		} else {
-			harbor.reset_controls(input.patrol)
-		}
+		harbor.patrol_blur(input.patrol)
 		clear(&input.fingers)
 		_ = sdl.SetCursor(sdl.GetDefaultCursor())
 	case .WINDOW_MOUSE_LEAVE:
@@ -114,6 +110,7 @@ handle_key :: proc(patrol: ^harbor.Patrol, event: sdl.KeyboardEvent) {
 	case .ESCAPE: key = .Escape
 	case .P: key = .P
 	case .RETURN: key = .Enter
+	case .I: key = .I
 	case: return
 	}
 	harbor.patrol_key(patrol, key, event.down, event.repeat)

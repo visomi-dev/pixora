@@ -28,7 +28,10 @@ draw_ship :: proc(_: rawptr, g: ^px.Graphics) {
 }
 
 draw_body :: proc(body: ^Body, g: ^px.Graphics) {
-	kind := body.kind
+	draw_glass(body.kind, g)
+}
+
+draw_glass :: proc(kind: Kind, g: ^px.Graphics) {
 	switch kind {
 	case .Pulse:
 		px.round_rect(g, -2, -9, 4, 18, 2)
