@@ -210,3 +210,44 @@ layout_snaps_shared_edges_at_fractional_density :: proc(t: ^testing.T) {
 	testing.expect(t, abs(left * 1.5 - 1) < 0.0001)
 	testing.expect(t, abs(left + a.rect.?.size.x * host.scale - right) < 0.0001)
 }
+
+@(test)
+sprite_and_graphics_intrinsic_sizes_ignore_layout_child_positions :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
+	app: App(Empty_Payload)
+	probe := App_Probe {
+		app = &app,
+	}
+	texture := Texture {
+		width = 50,
+		height = 20,
+	}
+
+	app_create(&app, {initial = {size = {200, 200}}})
+	defer app_destroy(&app)
+
+	root, _ := layout_root(&app.layout, app.root, nil)
+
+	for kind in ([?]Object_Kind{.Sprite, .Graphics}) {
+		parent := object_add(app.root, kind)
+
+		parent.sprite.texture = &texture
+		rect(&parent.graphics, 0, 0, 50, 20)
+		fill(&parent.graphics, 0xffffff)
+
+		slot, _ := layout_add(root, parent, {justify = .End, direction = .Row})
+		child := object_add(parent, .Graphics)
+
+		rect(&child.graphics, 0, 0, 10, 10)
+		fill(&child.graphics, 0xffffff)
+		layout_add(slot, child, {offset = {5, 0}})
+
+		for _ in 0 ..< 3 {
+			layout_invalidate(root)
+			app_run(&app, {16, false}, &probe, app_probe_submit)
+		}
+
+		testing.expect_value(t, slot.rect.?.size, Vec2{50, 20})
+	}
+}

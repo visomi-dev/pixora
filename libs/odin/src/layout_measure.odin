@@ -237,6 +237,10 @@ layout_intrinsic :: proc(node: ^Layout_Node, axes: Layout_Axes) -> Rect {
 		bounds.size = object.layout_box.size
 	} else if object.kind == .Text {
 		bounds = layout_measure_text(node, axes)
+	} else if node.first != nil && (object.kind == .Sprite || object.kind == .Graphics) {
+		own := object_content_box(object, IDENTITY)
+
+		bounds = box_rect(mask_bounds(own, object.mask, IDENTITY, object))
 	} else if object.kind != .Container || node.first == nil {
 		bounds = object_local_bounds(object)
 	}

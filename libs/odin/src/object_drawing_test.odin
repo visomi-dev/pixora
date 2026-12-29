@@ -300,3 +300,26 @@ paint_test_rect :: proc(obj: ^Object, area: Rect, color: Color) {
 	rect(&obj.graphics, area.origin.x, area.origin.y, area.size.x, area.size.y)
 	fill(&obj.graphics, color)
 }
+
+@(test)
+reparent_keeps_uniform_scale_and_rotation_editable :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
+	owner := scope_create()
+	defer dispose(owner)
+	root := object_create(owner)
+	source, destination := object_add(root), object_add(root)
+	object := object_add(source)
+
+	source.scale, source.rotation = 2, math.PI / 3
+	destination.scale, destination.rotation = 4, math.PI / 6
+	testing.expect(t, object_reparent(object, destination))
+	testing.expect(t, abs(object.scale - 0.5) < 0.001)
+	testing.expect(t, abs(object.rotation - math.PI / 6) < 0.001)
+	expect_point(t, object.scale_axes, {1, 1})
+	expect_point(t, object.skew, {})
+
+	object.scale, object.rotation = 0.25, 0
+	expect_point(t, object_world_transform(object).right, {math.sqrt(f32(3)) / 2, 0.5})
+	expect_point(t, object_world_transform(object).down, {-0.5, math.sqrt(f32(3)) / 2})
+}

@@ -88,7 +88,27 @@ set_object_transform :: proc(obj: ^Object, m: Affine) {
 	position := affine_point(m, obj.pivot) - obj.layout_offset
 
 	obj.x, obj.y = position.x, position.y
-	obj.scale, obj.rotation = 1, 0
-	obj.scale_axes = {length(m.right), length(m.down)}
-	obj.skew = {math.atan2(m.down.x, m.down.y), math.atan2(m.right.y, m.right.x)}
+	right, down := length(m.right), length(m.down)
+
+	if right == 0 {
+		obj.scale, obj.rotation = down, math.atan2(-m.down.x, m.down.y)
+		obj.scale_axes = {0, 1}
+		obj.skew = {}
+
+		if down == 0 { obj.scale_axes = {1, 1} }
+
+		return
+	}
+
+	obj.scale = max(right, down)
+	obj.rotation = math.atan2(m.right.y, m.right.x)
+	remainder := Vec2{m.down.y, -m.down.x}
+
+	if cross(m.right, m.down) < 0 {
+		remainder = -remainder
+		down = -down
+	}
+
+	obj.scale_axes = Vec2{right, down} / obj.scale
+	obj.skew = {math.atan2(cross(remainder, m.right), remainder.x * m.right.x + remainder.y * m.right.y), 0}
 }

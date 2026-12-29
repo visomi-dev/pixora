@@ -271,32 +271,112 @@ stroke :: proc(g: ^Graphics, color: Color, width: f32 = 1, alpha: f32 = 1) {
 	rgba := vertex_color(color, alpha)
 
 	for path in g.paths {
-		points := g.points[path.start:path.start + path.count]
-		n := len(points)
-
-		if n < 2 { continue }
-
-		base := u32(len(g.vertices))
-
-		for p, i in points {
-			incoming := normal(p - points[(i + n - 1) % n])
-			outgoing := normal(points[(i + 1) % n] - p)
-
-			if !path.closed && i == 0 { incoming = outgoing }
-
-			if !path.closed && i == n - 1 { outgoing = incoming }
-
-			join := incoming + outgoing
-			denominator := join.x * outgoing.x + join.y * outgoing.y
-			offset := join * (width / 2 / denominator) if denominator > 0.2 else outgoing * (width / 2)
-
-			append(&g.vertices, Vertex{position = p + offset, color = rgba}, Vertex{position = p - offset, color = rgba})
-		}
-		for i in 0 ..< (n if path.closed else n - 1) {
-			a := base + u32(i * 2)
-			b := base + u32((i + 1) % n * 2)
-
-			append(&g.indices, a, a + 1, b, b, a + 1, b + 1)
-		}
+		stroke_path(g, g.points[path.start:path.start + path.count], path.closed, width / 2, rgba)
 	}
+}
+
+@(private)
+stroke_path :: proc(g: ^Graphics, points: []Vec2, closed: bool, half: f32, color: [4]f32) {
+	n := len(points)
+
+	if n < 2 { return }
+
+	first := u32(len(g.vertices))
+	outgoing := first
+
+	for p, i in points {
+		in_edge := p - points[(i + n - 1) % n]
+		out_edge := points[(i + 1) % n] - p
+
+		if !closed && i == 0 { in_edge = out_edge }
+
+		if !closed && i == n - 1 { out_edge = in_edge }
+
+		incoming := u32(len(g.vertices))
+		next := stroke_join(g, Vertex{position = p, color = color}, in_edge, out_edge, half)
+
+		if i > 0 { stroke_segment(g, outgoing, incoming) }
+
+		outgoing = next
+	}
+
+	if closed { stroke_segment(g, outgoing, first) }
+}
+
+@(private)
+stroke_segment :: proc(g: ^Graphics, a, b: u32) {
+	append(&g.indices, a, a + 1, b, b, a + 1, b + 1)
+}
+
+@(private)
+stroke_join :: proc(g: ^Graphics, vertex: Vertex, in_edge, out_edge: Vec2, half: f32) -> u32 {
+	incoming, outgoing := normal(in_edge), normal(out_edge)
+	join := incoming + outgoing
+	denominator := join.x * outgoing.x + join.y * outgoing.y
+	base := u32(len(g.vertices))
+
+	if incoming == {} || outgoing == {} {
+		offset := join * half
+
+		stroke_pair(g, vertex, offset, -offset)
+
+		return base
+	}
+
+	// The miter ratio for unit normals is sqrt(2 / denominator). PixiJS defaults to 10.
+	if denominator >= 2.0 / (10 * 10) {
+		offset := join * (half / denominator)
+
+		stroke_pair(g, vertex, offset, -offset)
+
+		return base
+	}
+
+	inside := Vec2{}
+	sign: f32 = 1 if cross(incoming, outgoing) >= 0 else -1
+
+	// Share the inner intersection if it fits on both segments.
+	if denominator > 0 {
+		offset := join * (half / denominator)
+
+		if length(offset) <= min(length(in_edge), length(out_edge)) { inside = offset }
+	}
+
+	stroke_bevel(g, vertex, [2]Vec2{incoming * half, outgoing * half}, inside * sign, sign)
+
+	return base + 2
+}
+
+@(private)
+stroke_pair :: proc(g: ^Graphics, at: Vertex, left, right: Vec2) {
+	append(
+		&g.vertices,
+		Vertex{position = at.position + left, color = at.color},
+		Vertex{position = at.position + right, color = at.color},
+	)
+}
+
+@(private)
+stroke_bevel :: proc(g: ^Graphics, at: Vertex, edges: [2]Vec2, inner: Vec2, side: f32) {
+	incoming, outgoing := edges[0], edges[1]
+	base := u32(len(g.vertices))
+	a, b := base, base + 2
+	center := base + 4
+
+	if side > 0 {
+		stroke_pair(g, at, incoming if inner == {} else inner, -incoming)
+		stroke_pair(g, at, outgoing if inner == {} else inner, -outgoing)
+		a, b = a + 1, b + 1
+	} else {
+		stroke_pair(g, at, incoming, -incoming if inner == {} else inner)
+		stroke_pair(g, at, outgoing, -outgoing if inner == {} else inner)
+	}
+
+	if inner == {} {
+		append(&g.vertices, at)
+	} else {
+		center = base if side > 0 else base + 1
+	}
+
+	append(&g.indices, a, center, b)
 }

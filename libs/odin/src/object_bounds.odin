@@ -28,13 +28,7 @@ object_world_bounds :: proc(obj: ^Object) -> Rect {
 
 @(private)
 object_bounds :: proc(obj: ^Object, affine: Affine, local_root: ^Object) -> Box {
-	bounds: Box
-
-	if obj.kind == .Graphics {
-		bounds = graphics_bounds(&obj.graphics, affine)
-	} else {
-		bounds = rect_box(object_content_rect(obj), affine)
-	}
+	bounds := object_content_box(obj, affine)
 
 	for child := obj.first_child; child != nil; child = child.next {
 		if child.visible && child.first_mask_user == nil {
@@ -45,6 +39,13 @@ object_bounds :: proc(obj: ^Object, affine: Affine, local_root: ^Object) -> Box 
 	}
 
 	return mask_bounds(bounds, obj.mask, affine, local_root)
+}
+
+@(private)
+object_content_box :: proc(obj: ^Object, affine: Affine) -> Box {
+	if obj.kind == .Graphics { return graphics_bounds(&obj.graphics, affine) }
+
+	return rect_box(object_content_rect(obj), affine)
 }
 
 @(private)
