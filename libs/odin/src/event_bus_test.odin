@@ -108,3 +108,35 @@ bus_subscriptions_follow_explicit_scope_and_owner_disposal :: proc(t: ^testing.T
 	event_emit(&probe.bus, .Score, 2)
 	testing.expect(t, slice.equal(probe.calls[:], []int{1}))
 }
+
+@(test)
+child_cleanup_emits_only_to_receivers_outside_the_disposing_subtree :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
+	data: struct {
+		parent: Signal(int),
+		inside_events, outside_events: int,
+		bus: Event_Bus(int, int),
+	}
+	owner := scope_create()
+	defer dispose(owner)
+	parent := create_child(owner)
+	first, second := create_child(parent), create_child(parent)
+
+	data.parent = signal(parent, 1)
+	event_bus_init(&data.bus, owner)
+	event_on(&data.bus, 0, second, &data, proc(data: ^type_of(data), _: int) -> string {
+		data.inside_events += get(data.parent)
+
+		return ""
+	})
+	event_on(&data.bus, 0, owner, &data.outside_events, proc(count: ^int, payload: int) -> string {
+		count^ += payload
+
+		return ""
+	})
+	on_destroy(first, &data.bus, proc(bus: ^Event_Bus(int, int)) { event_emit(bus, 0, 1) })
+	dispose(parent)
+	testing.expect_value(t, data.inside_events, 0)
+	testing.expect_value(t, data.outside_events, 1)
+}

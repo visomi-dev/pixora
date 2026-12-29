@@ -97,7 +97,7 @@ run_effect :: proc(node: ^Node) {
 	node.running = true
 	run_effect_cleanups(node)
 
-	if node.dead || node.owner.disposing {
+	if node.dead || scope_is_disposing(node.owner) {
 		node.running = false
 
 		return

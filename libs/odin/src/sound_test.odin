@@ -307,3 +307,55 @@ sound_completion_can_destroy_its_owner_app_or_asset :: proc(t: ^testing.T) {
 		testing.expect_value(t, fixture.probe.stops, 2)
 	}
 }
+
+@(private)
+start_scene_music :: proc(t: ^testing.T, fixture: ^Sound_Probe) -> Sound_Player {
+	sound_probe_init(t, fixture)
+	scene_register(&fixture.app.scenes, "sound", fixture, proc(data: ^Sound_Probe, scene: ^Scene, index: int) -> string {
+		if index == 0 { data.scene = scene }
+
+		return ""
+	})
+	scene_go_to(&fixture.app.scenes, "sound", 0)
+	sound_scene_tick(fixture)
+	player := Sound_Player{&fixture.mixer, fixture.scene.scope, fixture.scene.paused}
+
+	sound_play(player, fixture.asset, {loop = true, channel = .Music})
+
+	return player
+}
+
+@(test)
+scene_voice_completion_can_restore_music_volume_mid_transition :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
+	fixture: Sound_Probe
+	player := start_scene_music(t, &fixture)
+	defer app_destroy(&fixture.app)
+
+	finished := sound_finished(
+		&fixture.mixer.music_volume,
+		proc(volume: ^Signal(f32), _: Sound_Result) { set(volume^, 0.5) },
+	)
+
+	sound_play(player, fixture.asset, {}, finished)
+	scene_go_to(&fixture.app.scenes, "sound", 1)
+	sound_scene_tick(&fixture)
+	testing.expect_value(t, fixture.probe.stops, 2)
+	testing.expect_value(t, peek(fixture.mixer.music_volume), 0.5)
+}
+
+@(test)
+scene_cleanup_can_restore_music_volume_before_the_voice_stops :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
+	fixture: Sound_Probe
+	player := start_scene_music(t, &fixture)
+	defer app_destroy(&fixture.app)
+
+	on_destroy(player.owner, &fixture.mixer.music_volume, proc(volume: ^Signal(f32)) { set(volume^, 0.5) })
+	scene_go_to(&fixture.app.scenes, "sound", 1)
+	sound_scene_tick(&fixture)
+	testing.expect_value(t, fixture.probe.stops, 1)
+	testing.expect_value(t, peek(fixture.mixer.music_volume), 0.5)
+}

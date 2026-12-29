@@ -112,7 +112,9 @@ scope_dispose :: proc(owner: ^Scope_State) {
 	scope_unqueue_disposal(owner)
 	owner.disposing = true
 
-	// Drop graph edges before any disposal callback can write to the graph.
+	// A cleanup can write to a signal whose readers still depend on a value being retired.
+	_ = batch()
+
 	for owner.values != nil {
 		node := owner.values
 
@@ -134,6 +136,15 @@ scope_dispose :: proc(owner: ^Scope_State) {
 	release_slot(owner.key)
 	free(owner, state.allocator)
 	collect_retired()
+}
+
+@(private)
+scope_is_disposing :: proc(owner: ^Scope_State) -> bool {
+	for ancestor := owner; ancestor != nil; ancestor = ancestor.parent {
+		if ancestor.disposing { return true }
+	}
+
+	return false
 }
 
 @(private)

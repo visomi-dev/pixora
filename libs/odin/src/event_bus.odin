@@ -129,6 +129,10 @@ event_emit :: proc(bus: ^Event_Bus($Key, $Payload), key: Key, payload: Payload) 
 
 		if entry.removed || entry.key != key { continue }
 
+		owner, _ := lookup_slot(entry.owner.key).(^Scope_State)
+
+		if owner == nil || scope_is_disposing(owner) { continue }
+
 		if entry.once { event_mark_removed(entry) }
 
 		listener: Scope_Borrow

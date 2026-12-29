@@ -167,3 +167,27 @@ when !testing.INLINE {
 		computed(scope, &value, proc(v: ^int) -> int { return v^ })
 	}
 }
+
+@(test)
+child_cleanup_does_not_rerun_a_sibling_effect_reading_their_parent :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
+	owner := scope_create()
+	defer dispose(owner)
+	parent := object_create(owner)
+	first, second := object_add(parent), object_add(parent)
+	data: struct {
+		parent, external: Signal(int),
+		effect_runs: int,
+	}
+
+	data.parent, data.external = signal(parent.scope, 1), signal(owner, 0)
+
+	on_destroy(first.scope, &data.external, proc(value: ^Signal(int)) { set(value^, 1) })
+	effect(second.scope, &data, proc(data: ^type_of(data)) {
+		data.effect_runs += get(data.parent) + get(data.external)
+	})
+	destroy(parent)
+	testing.expect_value(t, data.effect_runs, 1)
+	testing.expect_value(t, peek(data.external), 1)
+}
