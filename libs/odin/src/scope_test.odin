@@ -1,6 +1,22 @@
 package pixora
 
+import "base:runtime"
+import "core:mem"
 import "core:testing"
+
+// Use for the first root so ASan sees individual frees. The test runner's
+// rollback allocator keeps freed memory accessible. An optional tracker
+// counts live allocations while still forwarding frees to the heap.
+@(private)
+heap_test_scope :: proc(tracker: ^mem.Tracking_Allocator = nil) -> Scope {
+	allocator := runtime.heap_allocator()
+	if tracker != nil {
+		mem.tracking_allocator_init(tracker, allocator)
+		allocator = mem.tracking_allocator(tracker)
+	}
+	context.allocator = allocator
+	return scope_create()
+}
 
 @(private)
 record_cleanup :: proc(count: ^int) {
@@ -19,7 +35,7 @@ disposes_children_first_then_cleanups_in_reverse_registration_order :: proc(t: ^
 		calls.count += 1
 	}
 
-	parent := scope_create()
+	parent := heap_test_scope()
 	child := create_child(parent)
 	sibling := create_child(parent)
 	grandchild := create_child(child)

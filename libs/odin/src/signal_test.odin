@@ -183,7 +183,7 @@ allows_a_computed_to_dispose_its_own_scope_mid_run :: proc(t: ^testing.T) {
 		scope: Scope,
 		source: Signal(int),
 	}
-	scope := scope_create()
+	scope := heap_test_scope()
 	data := Fixture{scope = scope, source = signal(scope, 5)}
 	value := computed(scope, &data, proc(f: ^Fixture) -> int {
 		current := get(f.source)
@@ -209,16 +209,10 @@ reclaims_cross_scope_edges_values_and_shared_tables :: proc(t: ^testing.T) {
 	}
 
 	caller_allocator := context.allocator
-	tracker: mem.Tracking_Allocator
-	mem.tracking_allocator_init(&tracker, caller_allocator)
-	defer mem.tracking_allocator_destroy(&tracker)
-
 	for _ in 0..<4 {
-		owner: Scope
-		{
-			context.allocator = mem.tracking_allocator(&tracker)
-			owner = scope_create()
-		}
+		tracker: mem.Tracking_Allocator
+		owner := heap_test_scope(&tracker)
+		defer mem.tracking_allocator_destroy(&tracker)
 		data := Fixture{active = signal(owner, false), caller_allocator = caller_allocator}
 		effect(owner, &data, proc(f: ^Fixture) {
 			f.saw_caller_allocator = context.allocator.data == f.caller_allocator.data

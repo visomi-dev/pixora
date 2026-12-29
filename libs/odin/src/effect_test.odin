@@ -11,7 +11,7 @@ cleans_up_before_rerunning_and_unsubscribes_when_its_scope_is_disposed :: proc(t
 		calls: [4]int,
 		count: int,
 	}
-	source_scope := scope_create()
+	source_scope := heap_test_scope()
 	defer dispose(source_scope)
 	scope := scope_create()
 	data := Fixture{source = signal(source_scope, 1)}
@@ -62,7 +62,7 @@ releases_an_effect_when_its_first_run_disposes_its_scope :: proc(t: ^testing.T) 
 		scope: Scope,
 		runs, cleanups: int,
 	}
-	source_scope := scope_create()
+	source_scope := heap_test_scope()
 	defer dispose(source_scope)
 	data := Fixture{source = signal(source_scope, 0), scope = scope_create()}
 	handle := effect(data.scope, &data, proc(f: ^Fixture) {
@@ -108,7 +108,7 @@ stopping_during_a_rerun_waits_for_the_callback_to_return :: proc(t: ^testing.T) 
 		handle: Effect,
 		runs, cleanups, cleanups_during_stop: int,
 	}
-	scope := scope_create()
+	scope := heap_test_scope()
 	defer dispose(scope)
 	data := Fixture{source = signal(scope, false)}
 	data.handle = effect(scope, &data, proc(f: ^Fixture) {
@@ -133,7 +133,7 @@ stopping_from_cleanup_skips_the_rerun :: proc(t: ^testing.T) {
 		source: Signal(bool),
 		runs, cleanups: int,
 	}
-	scope := scope_create()
+	scope := heap_test_scope()
 	data := Fixture{scope = scope, source = signal(scope, false)}
 	effect(scope, &data, proc(f: ^Fixture) {
 		f.runs += 1
@@ -155,7 +155,7 @@ disposing_a_scope_removes_its_effects_from_an_open_batch :: proc(t: ^testing.T) 
 		source: Signal(int),
 		runs: int,
 	}
-	owner := scope_create()
+	owner := heap_test_scope()
 	defer dispose(owner)
 	effect_scope := create_child(owner)
 	data := Fixture{source = signal(owner, 0)}
