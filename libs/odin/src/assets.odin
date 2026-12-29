@@ -14,6 +14,7 @@ Asset_Kind :: enum {
 	Texture,
 	Font,
 	Spritesheet,
+	Sound,
 }
 
 // Named assets use one source each. A spritesheet source supplies the atlas image.
@@ -23,6 +24,7 @@ Asset_Definition :: struct {
 	source: Asset_Source,
 	frames: []Sheet_Frame,
 	animations: []Sheet_Animation,
+	decode_sound: proc(asset: ^Sound_Asset, owner: Scope, bytes: []byte, allocator: runtime.Allocator) -> Asset_Status,
 }
 
 // Names a group of assets, with repeated keys counted once.
@@ -102,6 +104,7 @@ Asset_Entry :: struct {
 	texture: Texture,
 	font: Font,
 	sheet: Spritesheet,
+	sound: Sound_Asset,
 	bytes: []byte,
 }
 
@@ -145,6 +148,8 @@ asset_registry_init :: proc(
 asset_register :: proc(registry: ^Asset_Registry, definitions: []Asset_Definition) -> bool {
 	for def, i in definitions {
 		if def.name == "" || def.name in registry.names || def.source == nil { return false }
+
+		if def.kind == .Sound && def.decode_sound == nil { return false }
 
 		entry := &registry.entries[i]
 
@@ -316,11 +321,12 @@ Asset_Value :: union {
 	^Texture,
 	^Font,
 	^Spritesheet,
+	Sound_Asset,
 }
 
 // Looks up a decoded asset by name within a ready lease.
 asset_get :: proc(lease: ^Asset_Lease, name: string) -> Asset_Value {
-	if lease.result.status != .Ready || !asset_named_in(lease.names, name) { return nil }
+	if disposed(lease.scope) || lease.result.status != .Ready || !asset_named_in(lease.names, name) { return nil }
 
 	entry := asset_name(lease.registry, name)
 
@@ -333,6 +339,8 @@ asset_get :: proc(lease: ^Asset_Lease, name: string) -> Asset_Value {
 		return &entry.font
 	case .Spritesheet:
 		return &entry.sheet
+	case .Sound:
+		return entry.sound
 	}
 
 	return nil
@@ -347,19 +355,10 @@ asset_unload :: proc(lease: ^Asset_Lease) {
 asset_release_lease :: proc(lease: ^Asset_Lease) {
 	registry := lease.registry
 
+	entries, names := lease.entries, lease.names
+
 	unregister(lease.closing)
-
-	for entry in lease.entries {
-		if entry == nil { break }
-
-		entry.claims -= 1
-
-		if entry.claims == 0 { asset_release_entry(registry, entry) }
-	}
-	delete(lease.entries, registry.allocator)
-	delete(lease.names, registry.allocator)
-	lease.entries, lease.names = nil, nil
-	lease.registry = nil
+	lease.entries, lease.names, lease.registry = nil, nil, nil
 
 	#partial switch lease.result.status {
 	case .Pending:
@@ -368,6 +367,16 @@ asset_release_lease :: proc(lease: ^Asset_Lease) {
 		lease.result.status = .Closed
 	case:
 	}
+
+	for entry in entries {
+		if entry == nil { break }
+
+		entry.claims -= 1
+
+		if entry.claims == 0 { asset_release_entry(registry, entry) }
+	}
+	delete(entries, registry.allocator)
+	delete(names, registry.allocator)
 }
 
 @(private)
@@ -400,6 +409,8 @@ asset_read_path :: proc(registry: ^Asset_Registry, entry: ^Asset_Entry, path: st
 asset_release_entry :: proc(registry: ^Asset_Registry, entry: ^Asset_Entry) {
 	if entry.status == .Pending && registry.reader.cancel != nil { registry.reader.cancel(&entry.read) }
 
+	sound_lifetime := entry.sound.lifetime
+
 	dispose(entry.scope)
 	asset_free_pixels(&entry.texture)
 	delete(entry.read.bytes, registry.allocator)
@@ -407,6 +418,7 @@ asset_release_entry :: proc(registry: ^Asset_Registry, entry: ^Asset_Entry) {
 	entry^ = {
 		definition = entry.definition,
 	}
+	dispose(sound_lifetime)
 }
 
 @(private)

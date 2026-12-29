@@ -5,7 +5,7 @@ import { createControls } from './accessibility.mjs';
 import { createTextures } from './textures.mjs';
 
 /** Mounts a WebAssembly app and owns its canvas renderer, input listeners, and safe-area probe. */
-export async function runWeb({ canvas, wasm, status, exports = {} }) {
+export async function runWeb({ canvas, wasm, status, exports = {}, createAudio }) {
   // Keep the last frame available as a canvas source while the app is idle.
   const gl = canvas.getContext('webgl2', {
     antialias: true,
@@ -30,6 +30,7 @@ export async function runWeb({ canvas, wasm, status, exports = {} }) {
   const backingObserver = new MutationObserver(() => {
     invalidated = true;
   });
+  let audio;
   let input;
   const controls = createControls(canvas, abort.signal, (phase, id) => input?.queueControl(phase, id));
   let controlLeft;
@@ -90,6 +91,32 @@ export async function runWeb({ canvas, wasm, status, exports = {} }) {
   }
 
   const pixora = {
+    audio_start(pointer, info) {
+      if (!createAudio) {
+        return 0;
+      }
+
+      audio ??= createAudio();
+      refreshMemory();
+
+      const offset = info / 4;
+      const [count, channels, rate] = words.subarray(offset, offset + 3);
+      const flags = words[offset + 5];
+      const pcm = floats.subarray(pointer / 4, pointer / 4 + count);
+
+      return audio.start(pcm, {
+        channels,
+        rate,
+        speed: floats[offset + 3],
+        level: floats[offset + 4],
+        loop: Boolean(flags & 1),
+        paused: Boolean(flags & 2),
+      });
+    },
+    audio_change: (voice, gain, paused) => audio.change(voice, gain, Boolean(paused)),
+    audio_status: (voice) => audio.status(voice),
+    audio_stop: (voice) => audio.stop(voice),
+    audio_close: () => audio?.destroy(),
     running: () => !abort.signal.aborted,
     initialize(pointer) {
       refreshMemory();
@@ -378,6 +405,7 @@ export async function runWeb({ canvas, wasm, status, exports = {} }) {
     const api = memory.exports;
 
     api?.[exports.destroy]?.(api.default_context_ptr());
+    audio?.destroy();
     for (const request of fetching.values()) {
       request.controller.abort();
     }

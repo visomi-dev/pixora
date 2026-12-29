@@ -23,7 +23,8 @@ case "$task" in
     cp "$(odin root)/core/sys/wasm/js/odin.js" web/* "$output/"
     cp ../../../libs/odin/web/host.mjs ../../../libs/odin/web/surface.mjs \
       ../../../libs/odin/web/accessibility.mjs ../../../libs/odin/web/textures.mjs \
-      ../../../libs/odin/web/webgl-effects.mjs ../../../libs/odin/web/input.mjs "$output/pixora-web/"
+      ../../../libs/odin/web/webgl-effects.mjs ../../../libs/odin/web/input.mjs \
+      ../../../libs/odin/web/audio.mjs ../../../libs/odin/web/audio-context.mjs "$output/pixora-web/"
     ;;
   build-linux)
     mkdir -p "$output-linux"

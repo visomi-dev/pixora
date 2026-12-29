@@ -42,6 +42,8 @@ sheet_animation :: proc(sheet: ^Spritesheet, name: string) -> ([]string, bool) {
 @(private)
 asset_decode :: proc(registry: ^Asset_Registry, entry: ^Asset_Entry, bytes: []byte) -> Asset_Status {
 	switch entry.definition.kind {
+	case .Sound:
+		return entry.definition.decode_sound(&entry.sound, registry.scope, bytes, registry.allocator)
 	case .Bytes:
 		entry.bytes = bytes
 	case .Font:

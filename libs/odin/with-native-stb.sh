@@ -12,7 +12,7 @@ case " $* " in
     suffix=a ;;
 esac
 
-libraries="stb_truetype stb_rect_pack stb_image stb_image_resize2 stb_image_write"
+libraries="stb_truetype stb_rect_pack stb_image stb_image_resize2 stb_image_write stb_vorbis"
 missing=
 for library in $libraries; do
   if [ ! -f "$root/vendor/stb/lib/$library.$suffix" ]; then
@@ -35,7 +35,7 @@ for directory in "$root"/vendor/*; do
     ln -s "$directory" "$overlay/vendor/"
   fi
 done
-for package in truetype rect_pack image; do
+for package in truetype rect_pack image vorbis; do
   cp -R "$root/vendor/stb/$package" "$overlay/vendor/stb/"
 done
 for library in $libraries; do
