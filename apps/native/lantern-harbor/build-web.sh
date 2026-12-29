@@ -7,4 +7,4 @@ sh ../../../tools/odin-lint/strict-odin.sh build src -collection:pixora=../../..
 cp "$(odin root)/core/sys/wasm/js/odin.js" web/index.html web/harbor.js "$output/"
 mkdir -p "$output/pixora-web"
 cp ../../../libs/odin/web/host.mjs ../../../libs/odin/web/surface.mjs \
-  ../../../libs/odin/web/webgl-effects.mjs "$output/pixora-web/"
+  ../../../libs/odin/web/webgl-effects.mjs ../../../libs/odin/web/input.mjs "$output/pixora-web/"

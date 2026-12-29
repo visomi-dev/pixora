@@ -6,23 +6,16 @@ import px "pixora:src"
 
 NO_POINTER :: -1
 
-Key :: enum {
-	Left,
-	Right,
-	A,
-	D,
-	Space,
-	Escape,
-	P,
-	Enter,
-	I,
-}
-Pointer_Phase :: enum {
-	Down,
-	Move,
-	Up,
-	Cancel,
-	Leave,
+Key :: px.Key_Code
+Pointer_Phase :: px.Pointer_Phase
+Pointer_Device :: px.Pointer_Device
+
+Flight_Key :: enum {
+	Left  = int(Key.Left),
+	Right = int(Key.Right),
+	A     = int(Key.A),
+	D     = int(Key.D),
+	Space = int(Key.Space),
 }
 
 Press :: struct {
@@ -31,7 +24,7 @@ Press :: struct {
 }
 
 Controls :: struct {
-	keys: bit_set[Key],
+	keys: bit_set[Flight_Key;u128],
 	shot_requested, touch: bool,
 	stick, pilot: i32,
 	stick_direction: [2]f64,
@@ -75,7 +68,10 @@ flight_input :: proc(c: ^Controls, fire_pressed: px.Signal(bool)) -> Flight_Inpu
 
 app_key :: proc(app: ^App, key: Key, down, repeat: bool) {
 	if !down {
-		app.controls.keys -= {key}
+		#partial switch key {
+		case .Left, .Right, .A, .D, .Space:
+			app.controls.keys -= {Flight_Key(key)}
+		}
 
 		return
 	}
@@ -96,7 +92,7 @@ play_key :: proc(app: ^App, key: Key) {
 	case .Escape, .P:
 		patrol_pause(app)
 	case .Left, .Right, .A, .D, .Space:
-		app.controls.keys += {key}
+		app.controls.keys += {Flight_Key(key)}
 
 		if key == .Space { app.controls.shot_requested = true }
 	}
@@ -208,12 +204,6 @@ move_stick :: proc(controls: ^Controls, knob: ^px.Object, x, y: f64) {
 	}
 
 	place_knob(knob, controls)
-}
-
-Pointer_Device :: enum {
-	Other,
-	Mouse,
-	Touch,
 }
 
 Pointer_Input :: struct {

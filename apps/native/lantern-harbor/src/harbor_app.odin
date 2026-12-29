@@ -23,6 +23,7 @@ App :: struct {
 	store: App_Store,
 	allocator: runtime.Allocator,
 	background: ^px.Texture,
+	redraw_pending: ^bool,
 	fonts: Fonts,
 	scene: Scene,
 	menu: Menu_Scene,
@@ -88,6 +89,10 @@ open_screen :: proc(app: ^App, screen: Screen) {
 	app.pause = {}
 	px.set(app.store.screen, screen)
 	app.scene.root = px.object_create(app.scene.scope)
+	app.scene.root.redraw_pending = app.redraw_pending
+
+	if app.redraw_pending != nil { app.redraw_pending^ = true }
+
 	background := px.object_add(app.scene.root, .Sprite)
 
 	background.sprite.texture = app.background

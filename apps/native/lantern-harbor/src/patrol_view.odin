@@ -31,12 +31,23 @@ patrol_view_init :: proc(view: ^Patrol_View, touch: bool) -> string {
 		return "Could not open a patrol font"
 	}
 
+	view.app.redraw_pending = &view.display.dirty
+	view.app.scene.root.redraw_pending = view.app.redraw_pending
+
 	bridge := px.object_add(view.display.root, .Frame_Draw)
 
 	px.frame_draw(bridge, &view.app, proc(game: ^App, draw: ^px.Frame_Draw) {
 		px.frame_place_object(draw, game.scene.root)
 	})
 	px.app_on_tick(&view.display, view, patrol_tick)
+
+	for channel in ([]px.Input_Channel{.Key, .Pointer, .Reset}) {
+		px.input_on(&view.display.input.view, channel, view.display.scope, view, patrol_input)
+	}
+
+	px.effect(view.display.scope, view, proc(view: ^Patrol_View) {
+		app_touch_size(&view.app, f32(px.get(view.display.viewport.scale)))
+	})
 
 	return ""
 }
@@ -57,6 +68,24 @@ patrol_tick :: proc(view: ^Patrol_View, tick: px.App_Tick) {
 		px.request_render(&view.display)
 	}
 
-	app_touch_size(&view.app, f32(px.peek(view.display.viewport.scale)))
 	patrol_advance(&view.app, tick.elapsed_ms)
+}
+
+patrol_input :: proc(view: ^Patrol_View, notice: px.Input_Notice) -> string {
+	#partial switch event in notice {
+	case px.Key_Event:
+		if !event.down || event.modifiers & {.Alt, .Control, .Meta} == {} {
+			app_key(&view.app, event.key, event.down, event.repeat)
+		}
+	case px.Pointer_Event:
+		view.display.pointer_cursor = app_pointer(
+			&view.app,
+			{event.phase, event.id, event.position.x, event.position.y, event.device},
+		)
+	case px.Input_Reset:
+		app_blur(&view.app)
+		view.display.pointer_cursor = false
+	}
+
+	return ""
 }

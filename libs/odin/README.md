@@ -19,6 +19,8 @@ An effect runs immediately. Each callback takes a pointer to caller-owned data. 
 
 Disposing a scope invalidates its handles, disposes children in creation order, then runs scope cleanups and stops effects in reverse registration order. An effect runs its registered cleanups in reverse order before its next run or when stopped.
 
+Disposal is synchronous for scopes that are free to close. A scene hook keeps the scene and its root live, an input or gesture notice keeps its view live, and an event emission keeps its bus live. Each listener or effect can dispose its own live scope and continue using it through the callback. A request to dispose one of these scopes or an ancestor waits until the active deliveries that need it finish, including nested deliveries. While waiting, `disposed(scope)` returns false and its handles remain valid. An app that closes during a frame releases its resources at the end of that frame. Keep caller-owned callback data and dependencies from other scopes alive for as long as the callback uses them.
+
 Creating a child scope, signal, computed, or effect in a disposed scope panics at the caller's line. Reading or writing a disposed handle with `get`, `peek`, or `set` does the same.
 
 ```odin
@@ -87,7 +89,7 @@ Register a typed setup procedure with `scene_register`. Setup gets an offstage r
 
 | Stage B piece                   | Status               | Odin API and behavior                                                                                                                                                                                                                                                 |
 | ------------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Desktop host                    | Different equivalent | `desktop.run(&app, options, data, game)` owns the SDL window and drives the app. `Options` sets the initial window size and title. Optional typed `Game` callbacks handle startup, shutdown, resize and SDL events.                                                   |
+| Desktop host                    | Different equivalent | `desktop.run(&app, options, data, game)` owns the SDL window and drives the app. `Options` sets the initial window size and title. Optional typed `Game` callbacks handle startup, shutdown and resize. The host queues input for the app.                            |
 | Browser host                    | Different equivalent | `runWeb` mounts the canvas and WASM with optional controls and status. Call `web.init` from WASM startup and `web.run` from the exported animation step. WASM embeds the same GLSL as desktop. WebGL keeps the last frame available for canvas reads between draws.   |
 | App and background              | Different equivalent | `app_create`, `app_run`, and `app_destroy` own the root, viewport, scenes, and frame buffers. Both backends draw the same `App_Render` data, including the current background.                                                                                        |
 | Ticker                          | Ported               | `Ticker` caps elapsed milliseconds at 100 ms by default. Pausing skips updates and tweens while viewport changes, transitions, and redraws continue.                                                                                                                  |
@@ -95,7 +97,7 @@ Register a typed setup procedure with `scene_register`. Setup gets an offstage r
 | Viewport                        | Different equivalent | Both hosts supply size, backing-pixel ratio and safe bounds. Resize follows the surface. Fit centers and clips the design. Each backend uses the published placement and logical size for projection and filter sampling.                                             |
 | Scene stack and hooks           | Different equivalent | `scene_go_to`, `scene_push`, and `scene_pop` queue transitions. Preparation polls at frame start with an explicit cancellation scope. Results are values and failed entries leave the live stack intact. Modal entries pause the scenes below them.                   |
 | Event bus                       | Different equivalent | `Event_Bus(Key, Payload)` uses explicit scopes and typed callback data. `event_on`, `event_once`, `event_off`, `event_emit`, and `event_clear` preserve synchronous subscription order and permit removal during dispatch.                                            |
-| TypeScript-specific integration | Left out             | Dependency injection, class hooks, the PixiJS renderer selector, HTML text, and WebGPU recovery are specific to the TypeScript runtime. Scene input routing and layout-dependent draw triggers belong to the input and layout stages.                                 |
+| TypeScript-specific integration | Left out             | Dependency injection, class hooks, the PixiJS renderer selector, HTML text, and WebGPU recovery are specific to the TypeScript runtime. Layout-dependent draw triggers belong to the layout stage.                                                                    |
 
 ### Minimal desktop app
 
@@ -228,10 +230,59 @@ mkdir -p dist/odin/web-example
 sh tools/odin-lint/strict-odin.sh build libs/odin/examples/web -collection:pixora=libs/odin \
   -target:js_wasm32 -out:dist/odin/web-example/example.wasm
 cp "$(odin root)/core/sys/wasm/js/odin.js" libs/odin/examples/web/index.html dist/odin/web-example/
-cp libs/odin/web/host.mjs libs/odin/web/surface.mjs libs/odin/web/webgl-effects.mjs dist/odin/web-example/
+cp libs/odin/web/host.mjs libs/odin/web/surface.mjs libs/odin/web/input.mjs \
+  libs/odin/web/webgl-effects.mjs dist/odin/web-example/
 python3 -m http.server 15190 --bind 127.0.0.1 --directory dist/odin/web-example
 ```
 
-The check target covers the platform-free package on native and `js_wasm32`, the desktop package on Linux and Windows, and the browser bridge on `js_wasm32`. The test target runs the headless core and desktop tests and the browser helper tests. It checks for constant initializers on globals. Build and test code generation use the pinned SDK sources as shipped. When native stb archives are missing, the test and Linux build targets compile them from the bundled sources using `cc` and `ar`. Type checks only need placeholder archives. These temporary stb directories live under `dist/odin`.
+## Input
+
+Both hosts queue `Input_Event` values. Pointer positions arrive in logical viewport coordinates, including positions outside the fitted area during a capture. Each frame publishes the viewport, commits the next scene transition, applies queued input in capture order, then runs app and scene updates. Input queued by a callback waits for the next frame. A press followed by a release in one frame delivers both callbacks with the corresponding held state. Both edge queries are true in that frame and the final held state is false. Resets clear held keys without sending synthetic releases.
+
+Use `app.input.view` for app-wide input and `scene.input` for scene-local input. With a modal anywhere in the stack, only the top scene receives keyboard, pointer and gesture input. A scene that gains input starts with a clean state and skips events queued before activation. Device motion is app-wide. Input delivery leaves redraws on demand. An effect that changes retained drawing invalidates it through the usual path. After writing a display field directly, call `request_render` if the display actually changed.
+
+Every `pointer_on` notice keeps the target and its owned values live through delivery, including when a listener requests its destruction. Once delivery ends, teardown sends one `Cancel` for each remaining capture with its last delivered sample. During those callbacks the target reports no held pointers, and its scope and children are still live. A final `Cancel` can run during teardown of a wider scope, so the callback should rely on the target's live state and any other dependencies it owns explicitly.
+
+| Stage C piece                              | Status               | Odin API and behavior                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------ | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Host queue and coordinates                 | Different equivalent | `app_queue_input` takes the same value types on SDL and the browser. Both hosts use the viewport placement. The browser and Odin queues reuse storage, and Lantern Harbor keeps its existing game controls.                                                                                                                                                                                                        |
+| Keyboard                                   | Ported               | `input_on` delivers physical `Key_Code` transitions. `key_held`, `key_pressed`, and `key_released` expose a view's frame state. The browser scopes keys to the canvas and can share non-activation keys from its buttons with `shareButtonKeys`. Composition and repeats are ignored.                                                                                                                              |
+| Object pointer and drags                   | Different equivalent | `pointer_on` enables retained hit testing and scopes enter, leave, start, move, end, cancel and tap callbacks. Primary presses capture independently, drags resolve local positions during dispatch and retain the queued viewport position, and a tap requires release on the target within four viewport units of the press. `Object.interaction` supports passive traversal, disabled branches and static hits. |
+| Modal and lifecycle routing                | Ported               | Input follows the top scene while a modal exists. Blur, hidden surfaces and scene deactivation clear held state and cancel captures and gestures. Object disposal cancels its captures with their last delivered samples.                                                                                                                                                                                          |
+| Gestures                                   | Ported               | `gesture_touching`, `gesture_latest` and `input_on` expose tap, long press, four swipe directions, pinch and spread. The input phase advances long presses from host timestamps. Pinch and spread retain the starting distance and throttle changes against the last reported scale.                                                                                                                               |
+| Virtual button                             | Different equivalent | `virtual_button_create` draws a circular control and exposes a held signal shared by all its contacts. Captions use a supplied font. Change styling with `virtual_button_style`.                                                                                                                                                                                                                                   |
+| Virtual joystick                           | Different equivalent | `virtual_joystick_create` draws the pad and knob and exposes plain normalized axes, magnitude and angle. The first contact owns travel until release or cancellation.                                                                                                                                                                                                                                              |
+| Virtual gamepad                            | Different equivalent | `virtual_gamepad_create` combines the joystick and named buttons. `virtual_gamepad_configure` preserves held state for retained names and returns false for invalid names. `virtual_gamepad_pressed` queries the held state by name.                                                                                                                                                                               |
+| Device motion                              | Different equivalent | `motion_start` and `motion_stop` control the app-wide session. `permission` reports unavailable, prompt, granted or denied. The browser publishes available acceleration and orientation axes. SDL's accelerometer supplies acceleration including gravity and its gyroscope supplies rotation rate.                                                                                                               |
+| PixiJS and browser-specific input features | Left out             | PixiJS event bubbling, synthetic hover for stationary pointers on dynamic objects, and DOM listener injection depend on PixiJS or the DOM. Layout slots for virtual controls belong to Stage D. SDL does not synthesize linear acceleration or orientation from its raw sensor streams.                                                                                                                            |
+
+The [desktop example](examples/desktop/main.odin) registers `move_box` with `px.input_on(&app.input.view, .Key, app.scope, &controls, move_box)`. Each right-arrow press moves the rectangle once.
+
+```odin
+// Uses the shared app without scene payloads.
+Example_App :: px.App(struct {})
+
+// Supplies the scene node and app to the key callback.
+Controls :: struct {
+	app: ^Example_App,
+	box: ^px.Object,
+}
+
+// Moves a retained rectangle and invalidates its frame on a press.
+move_box :: proc(controls: ^Controls, notice: px.Input_Notice) -> string {
+	key := notice.(px.Key_Event)
+
+	if key.key == .Right && key.down {
+		controls.box.x += 8
+		px.request_render(controls.app)
+	}
+
+	return ""
+}
+```
+
+In the browser, `runWeb` returns `requestMotionPermission`. Call it directly from a native user gesture such as a button click. Once `app.input.motion.permission` publishes `.Granted`, the game can call `motion_start(&app.input.motion)` and read its latest values. Missing axes are represented by `nil`. Stopping preserves published samples and drops queued samples from the old session.
+
+The check target covers the platform-free package on native and `js_wasm32`, the desktop package on Linux and Windows, the browser bridge on `js_wasm32`, and the native test helpers. It checks for constant initializers on globals. The test target runs the headless core and desktop tests and the browser helper tests. Tests that create scopes, objects, apps or scenes use `test_support` to track leaks and expose individual heap frees to AddressSanitizer. Build and test code generation use the pinned SDK sources as shipped. When native stb archives are missing, the test and Linux build targets compile them from the bundled sources using `cc` and `ar`. Type checks only need placeholder archives. These temporary stb directories live under `dist/odin`.
 
 The [Lantern Harbor example](../../apps/native/lantern-harbor/README.md) exercises drawing and scope disposal across the menu, instructions, patrol, pause, and both debriefs. Its best score lasts while the game is open.

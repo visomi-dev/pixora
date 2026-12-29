@@ -1,8 +1,9 @@
 import { createEffects, linkProgram, setBlend } from './webgl-effects.mjs';
+import { createInput } from './input.mjs';
 import { createSurface } from './surface.mjs';
 
 /** Mounts a WebAssembly app and owns its canvas renderer, input listeners, and safe-area probe. */
-export async function runWeb({ canvas, wasm, status, actions, keyCodes = new Map(), exports = {} }) {
+export async function runWeb({ canvas, wasm, status, actions, shareButtonKeys = false, exports = {} }) {
   const buttons = actions ? [...actions.querySelectorAll('button')] : [];
   // Keep the last frame available as a canvas source while the app is idle.
   const gl = canvas.getContext('webgl2', {
@@ -25,20 +26,17 @@ export async function runWeb({ canvas, wasm, status, actions, keyCodes = new Map
   const backingObserver = new MutationObserver(() => {
     invalidated = true;
   });
-  const pointerDevices = new Map([
-    ['mouse', 1],
-    ['touch', 2],
-  ]);
+  let input;
+  let cursor;
   let renderer;
   let floats;
   let words;
   let bytes;
-  let offsetX = 0;
-  let offsetY = 0;
-  let cssScale = 0;
   let overlayX;
   let overlayY;
   let overlayScale;
+  let inputWords;
+  let wasHidden = false;
 
   function createRenderer() {
     const program = linkProgram(gl, shaders.meshVertex, shaders.meshFragment);
@@ -126,6 +124,12 @@ export async function runWeb({ canvas, wasm, status, actions, keyCodes = new Map
       words[start + 7] = w;
       words[start + 8] = h;
       const hidden = !renderer || document.hidden || canvas.hidden || gl.isContextLost();
+
+      if (hidden && !wasHidden) {
+        input?.reset();
+      }
+
+      wasHidden = hidden;
       const result = Number(hidden) | (Number(invalidated) << 1);
 
       invalidated = false;
@@ -133,9 +137,6 @@ export async function runWeb({ canvas, wasm, status, actions, keyCodes = new Map
       return result;
     },
     sync_viewport(x, y, scale) {
-      offsetX = x;
-      offsetY = y;
-      cssScale = scale;
       const left = surface.left + x;
       const top = surface.top + y;
 
@@ -170,6 +171,23 @@ export async function runWeb({ canvas, wasm, status, actions, keyCodes = new Map
       gl.viewport(renderer.x, renderer.y, renderer.width, renderer.height);
 
       return true;
+    },
+    next_input(pointer) {
+      refreshMemory();
+
+      return input?.consume(inputWords, pointer / 8) ?? false;
+    },
+    sync_motion(active, generation) {
+      input?.syncMotion(active, generation);
+    },
+    input_time: () => performance.now(),
+    pointer_cursor(show) {
+      if (cursor === show) {
+        return;
+      }
+
+      cursor = show;
+      canvas.style.cursor = show ? 'pointer' : '';
     },
     prefers_touch: () => navigator.maxTouchPoints > 0,
     announce(text, length, visible) {
@@ -293,6 +311,7 @@ export async function runWeb({ canvas, wasm, status, actions, keyCodes = new Map
     }
 
     words = new Uint32Array(buffer);
+    inputWords = new Float64Array(buffer);
     floats = new Float32Array(buffer);
     bytes = new Uint8Array(buffer);
   }
@@ -316,94 +335,18 @@ export async function runWeb({ canvas, wasm, status, actions, keyCodes = new Map
   function connectInput() {
     const api = memory.exports;
     const context = api.default_context_ptr();
-    const captured = new Set();
 
+    input = createInput(canvas, buttons, { signal: abort.signal, shareButtonKeys, surface });
     for (const [index, button] of buttons.entries()) {
       button.addEventListener('click', () => api[exports.activate]?.(index, context), listeners);
     }
-    for (const [phase, type] of [
-      'pointerdown',
-      'pointermove',
-      'pointerup',
-      'pointercancel',
-      'pointerleave',
-      'lostpointercapture',
-    ].entries()) {
-      canvas.addEventListener(
-        type,
-        (event) => {
-          if (phase === 0) {
-            if (event.button !== 0) {
-              return;
-            }
-
-            canvas.focus({ preventScroll: true });
-            canvas.setPointerCapture(event.pointerId);
-            captured.add(event.pointerId);
-          } else if (phase === 2 || phase === 3) {
-            captured.delete(event.pointerId);
-          } else if (phase === 5 && !captured.delete(event.pointerId)) {
-            return;
-          }
-
-          if (cssScale <= 0) {
-            return;
-          }
-
-          const bounds = canvas.getBoundingClientRect();
-          const hover = api[exports.pointer]?.(
-            phase === 5 ? 3 : phase,
-            event.pointerId,
-            (event.clientX - bounds.left - offsetX) / cssScale,
-            (event.clientY - bounds.top - offsetY) / cssScale,
-            pointerDevices.get(event.pointerType) ?? 0,
-            context,
-          );
-
-          canvas.style.cursor = hover ? 'pointer' : '';
-        },
-        listeners,
-      );
-    }
-    for (const type of ['keydown', 'keyup']) {
-      window.addEventListener(
-        type,
-        (event) => {
-          const key = keyCodes.get(event.code);
-
-          if (key === undefined || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) {
-            return;
-          }
-
-          if (buttons.includes(event.target) && (event.code === 'Enter' || event.code === 'Space')) {
-            if (type === 'keyup') {
-              api[exports.key]?.(key, false, false, context);
-            } else if (event.repeat) {
-              event.preventDefault();
-            }
-
-            return;
-          }
-
-          event.preventDefault();
-          api[exports.key]?.(key, type === 'keydown', event.repeat, context);
-        },
-        listeners,
-      );
-    }
-    const pause = () => {
-      api[exports.blur]?.(context);
-      canvas.style.cursor = '';
-    };
-
-    window.addEventListener('blur', pause, listeners);
     document.addEventListener(
       'visibilitychange',
       () => {
         invalidated = true;
 
         if (document.hidden) {
-          pause();
+          input.reset();
         }
       },
       listeners,
@@ -412,7 +355,7 @@ export async function runWeb({ canvas, wasm, status, actions, keyCodes = new Map
       'webglcontextlost',
       (event) => {
         event.preventDefault();
-        pause();
+        input.reset();
       },
       listeners,
     );
@@ -424,10 +367,6 @@ export async function runWeb({ canvas, wasm, status, actions, keyCodes = new Map
       },
       listeners,
     );
-
-    if (document.hidden) {
-      pause();
-    }
   }
 
   function destroy() {
@@ -461,7 +400,7 @@ export async function runWeb({ canvas, wasm, status, actions, keyCodes = new Map
     connectInput();
     canvas.focus({ preventScroll: true });
 
-    return { destroy };
+    return { destroy, requestMotionPermission: input.requestMotionPermission };
   } catch (error) {
     destroy();
 

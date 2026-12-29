@@ -2,11 +2,11 @@
 
 package harbor
 
-import "base:runtime"
 import "core:mem"
 import "core:testing"
 
 import px "pixora:src"
+import "pixora:test_support"
 
 tap_button :: proc(p: ^App, action: Action) {
 	b := p.scene.buttons[action]
@@ -31,7 +31,7 @@ finish_patrol :: proc(p: ^App, score, wave: int, won: bool) {
 
 @(test)
 screen_shortcuts_match_the_web_game :: proc(t: ^testing.T) {
-	context.allocator = runtime.heap_allocator()
+	context.allocator = test_support.heap_allocator(t)
 	p: App
 
 	testing.expect(t, app_init(&p, nil, false))
@@ -83,7 +83,7 @@ screen_shortcuts_match_the_web_game :: proc(t: ^testing.T) {
 
 @(test)
 screen_buttons_and_blur_follow_the_active_screen :: proc(t: ^testing.T) {
-	context.allocator = runtime.heap_allocator()
+	context.allocator = test_support.heap_allocator(t)
 	p: App
 
 	testing.expect(t, app_init(&p, nil, false))
@@ -153,7 +153,7 @@ scene_label :: proc(p: ^App, x, y: f32) -> string {
 
 @(test)
 debrief_shows_score_best_and_wave_and_menu_keeps_the_best :: proc(t: ^testing.T) {
-	context.allocator = runtime.heap_allocator()
+	context.allocator = test_support.heap_allocator(t)
 	p: App
 
 	testing.expect(t, app_init(&p, nil, false))
@@ -196,12 +196,9 @@ debrief_shows_score_best_and_wave_and_menu_keeps_the_best :: proc(t: ^testing.T)
 
 @(test)
 screen_changes_reclaim_scene_memory_and_cancel_tweens :: proc(t: ^testing.T) {
-	tracker: mem.Tracking_Allocator
+	tracker := test_support.heap_tracker(t)
 
-	mem.tracking_allocator_init(&tracker, runtime.heap_allocator())
-	defer mem.tracking_allocator_destroy(&tracker)
-
-	context.allocator = mem.tracking_allocator(&tracker)
+	context.allocator = mem.tracking_allocator(tracker)
 	p: App
 
 	testing.expect(t, app_init(&p, nil, false))

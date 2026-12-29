@@ -120,36 +120,10 @@ web_status_text :: proc(app: ^App, status: Web_Status, buffer: []byte) -> string
 }
 
 @(export)
-harbor_pointer :: proc(phase: Pointer_Phase, id: i32, x, y: f64, device: Pointer_Device) -> bool {
-	if !ready { return false }
-
-	px.request_render(&view.display)
-
-	return app_pointer(&view.app, {phase, id, x, y, device})
-}
-
-@(export)
-harbor_key :: proc(key: Key, down, repeat: bool) {
-	if !ready { return }
-
-	app_key(&view.app, key, down, repeat)
-	px.request_render(&view.display)
-}
-
-@(export)
-harbor_blur :: proc() {
-	if !ready { return }
-
-	app_blur(&view.app)
-	px.request_render(&view.display)
-}
-
-@(export)
 harbor_activate :: proc(index: i32) {
 	if !ready { return }
 
 	activate_button(&view.app, Action(index + 1))
-	px.request_render(&view.display)
 }
 
 @(export)

@@ -16,12 +16,15 @@ Game :: struct($D: typeid) {
 	start: proc(data: ^D, touch: bool) -> bool,
 	stop: proc(data: ^D),
 	resize: proc(data: ^D, window_size: [2]i32),
-	event: proc(data: ^D, event: ^sdl.Event),
 }
 
 @(private)
 Host :: struct($D, $Payload: typeid) {
 	window: ^sdl.Window,
+	input: Window_Input,
+	sensors: Sensors,
+	pointer_cursor: ^sdl.Cursor,
+	show_pointer: bool,
 	renderer: Renderer,
 	app: ^px.App(Payload),
 	data: ^D,
@@ -39,6 +42,8 @@ run :: proc(app: ^px.App($Payload), options: Options, data: ^$D, game: Game(D) =
 
 	_ = sdl.SetHint(sdl.HINT_TOUCH_MOUSE_EVENTS, "0")
 	_ = sdl.SetHint(sdl.HINT_MOUSE_TOUCH_EVENTS, "0")
+	_ = sdl.SetHint(sdl.HINT_PEN_MOUSE_EVENTS, "0")
+	_ = sdl.SetHint(sdl.HINT_PEN_TOUCH_EVENTS, "0")
 
 	if !sdl.Init(sdl.INIT_VIDEO) { return sdl_error("Could not initialize SDL video") }
 
@@ -75,6 +80,13 @@ run :: proc(app: ^px.App($Payload), options: Options, data: ^$D, game: Game(D) =
 		vsync = vsync,
 	}
 	defer renderer_destroy(&host.renderer)
+	defer delete(host.input.fingers)
+
+	host.pointer_cursor = sdl.CreateSystemCursor(.POINTER)
+	defer window_cursor_close(host.pointer_cursor)
+
+	px.app_queue_input(app, sensors_open(&host.sensors))
+	defer sensors_close(&host.sensors)
 
 	if !renderer_init(&host.renderer, sdl.gl_set_proc_address, profile == transmute(i32)sdl.GL_CONTEXT_PROFILE_ES) {
 		return false
@@ -111,6 +123,12 @@ configure_gl :: proc() -> bool {
 
 @(private)
 desktop_loop :: proc(host: ^Host($D, $Payload)) -> bool {
+	width, height: i32
+
+	if !sdl.GetWindowSize(host.window, &width, &height) { return sdl_error("Could not read the window size") }
+
+	window_input_size(&host.input, width, height, host.app.viewport.design)
+
 	last := sdl.GetTicksNS()
 
 	for !px.disposed(host.app.scope) {
@@ -138,7 +156,7 @@ pump_events :: proc(host: ^Host($D, $Payload)) -> bool {
 
 		if needs_redraw(event.type) { px.request_render(host.app) }
 
-		if host.game.event != nil { host.game.event(host.data, &event) }
+		window_input_event(host, &event)
 	}
 
 	return true
@@ -178,7 +196,11 @@ sample_surface :: proc(host: ^Host($D, $Payload), ms: f64) -> bool {
 	}
 
 	px.viewport_measure(&host.app.viewport, measurement)
+	px.app_input_time(host.app, f64(sdl.GetTicksNS()) / 1e6)
+
 	result := px.app_run(host.app, {ms, hidden}, host, present_frame)
+
+	window_cursor_update(host, !hidden && host.app.pointer_cursor)
 
 	if result.scene_error != "" { fmt.eprintln(result.scene_error) }
 
@@ -252,4 +274,20 @@ sdl_error :: proc(message: string) -> bool {
 	fmt.eprintf("%s: %s\n", message, sdl.GetError())
 
 	return false
+}
+
+@(private)
+window_cursor_update :: proc(host: ^Host($D, $Payload), show: bool) {
+	if host.pointer_cursor == nil || host.show_pointer == show { return }
+
+	host.show_pointer = show
+	_ = sdl.SetCursor(host.pointer_cursor if show else sdl.GetDefaultCursor())
+}
+
+@(private)
+window_cursor_close :: proc(cursor: ^sdl.Cursor) {
+	if cursor == nil { return }
+
+	_ = sdl.SetCursor(sdl.GetDefaultCursor())
+	sdl.DestroyCursor(cursor)
 }

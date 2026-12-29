@@ -113,7 +113,11 @@ run :: proc(app: ^px.App($Payload), seconds: f64) -> bool {
 
 	if .Redraw in flags { px.request_render(app) }
 
+	drain_input(app)
+
 	result := px.app_run(app, {seconds * 1000, .Hidden in flags}, &surface.pixels, submit_frame)
+
+	pointer_cursor(.Hidden not_in flags && app.pointer_cursor)
 	placement := app.viewport.placement
 
 	sync_viewport(placement.offset.x, placement.offset.y, placement.scale)

@@ -2,12 +2,12 @@
 
 package harbor
 
-import "base:runtime"
 import "core:math"
 import "core:mem"
 import "core:testing"
 
 import px "pixora:src"
+import "pixora:test_support"
 
 Patrol_Events :: struct {
 	hits, spawned, removed: [dynamic]Event,
@@ -17,7 +17,6 @@ Patrol_Events :: struct {
 }
 
 test_game :: proc(game: ^Game, events: ^Patrol_Events) -> px.Scope {
-	context.allocator = runtime.heap_allocator()
 	scope := px.scope_create()
 
 	game_init(game, scope, events, proc(data: rawptr, game: ^Game, event: Event) {
@@ -57,6 +56,8 @@ test_game :: proc(game: ^Game, events: ^Patrol_Events) -> px.Scope {
 
 @(test)
 uses_circle_edges_and_expires_pulses :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	testing.expect(t, circles_touch(3, 4, 5))
 	testing.expect(t, !circles_touch(4, 4, 5))
 	game: Game
@@ -80,6 +81,8 @@ lead :: proc(body: Body) -> f64 {
 
 @(test)
 scores_lanterns_shards_and_embers_splits_glass_and_clears_all_waves :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	game: Game
 	events: Patrol_Events
 	scope := test_game(&game, &events)
@@ -128,6 +131,8 @@ scores_lanterns_shards_and_embers_splits_glass_and_clears_all_waves :: proc(t: ^
 
 @(test)
 loses_lives_to_breaches_and_ends_an_abandoned_patrol :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	game: Game
 	events: Patrol_Events
 	scope := test_game(&game, &events)
@@ -143,6 +148,8 @@ loses_lives_to_breaches_and_ends_an_abandoned_patrol :: proc(t: ^testing.T) {
 
 @(test)
 moves_equal_distances_over_equal_elapsed_time_and_clamps_ship :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	first, second: Game
 	one_events, two_events: Patrol_Events
 	one := test_game(&first, &one_events)
@@ -162,12 +169,9 @@ moves_equal_distances_over_equal_elapsed_time_and_clamps_ship :: proc(t: ^testin
 
 @(test)
 full_patrol_restart_reclaims_drawings_signals_and_tweens :: proc(t: ^testing.T) {
-	tracker: mem.Tracking_Allocator
+	tracker := test_support.heap_tracker(t)
 
-	mem.tracking_allocator_init(&tracker, runtime.heap_allocator())
-	defer mem.tracking_allocator_destroy(&tracker)
-
-	context.allocator = mem.tracking_allocator(&tracker)
+	context.allocator = mem.tracking_allocator(tracker)
 	p: App
 
 	testing.expect(t, app_init(&p, nil, false))
@@ -212,7 +216,7 @@ full_patrol_restart_reclaims_drawings_signals_and_tweens :: proc(t: ^testing.T) 
 
 @(test)
 touch_controls_handle_independent_pointers_and_pause_clears_input :: proc(t: ^testing.T) {
-	context.allocator = runtime.heap_allocator()
+	context.allocator = test_support.heap_allocator(t)
 	p: App
 
 	testing.expect(t, app_init(&p, nil, true))
