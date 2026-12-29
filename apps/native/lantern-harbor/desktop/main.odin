@@ -87,6 +87,7 @@ configure_gl :: proc() -> bool {
 		{.GREEN_SIZE, 8},
 		{.BLUE_SIZE, 8},
 		{.DEPTH_SIZE, 0},
+		{.STENCIL_SIZE, 8},
 		{.DOUBLEBUFFER, 1},
 		{.MULTISAMPLEBUFFERS, 1},
 		{.MULTISAMPLESAMPLES, 4},

@@ -1,3 +1,5 @@
+import { createEffects, setBlend } from './harbor-effects.mjs';
+
 (() => {
   const width = 420;
   const height = 740;
@@ -5,7 +7,7 @@
   const status = document.querySelector('#status');
   const actions = document.querySelector('#actions');
   const buttons = [...actions.querySelectorAll('button')];
-  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
+  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, stencil: true });
 
   if (!gl) {
     status.textContent = 'Lantern Harbor requires WebGL 2.';
@@ -22,6 +24,7 @@
     ['touch', 2],
   ]);
   let renderer;
+  let effectFloats;
   let cssScale = 1;
   let left = 0;
   let top = 0;
@@ -60,6 +63,7 @@
       precision mediump float;
       uniform sampler2D image;
       uniform int mode;
+      uniform bool premultiply;
       in vec2 texCoord;
       in vec4 tint;
       out vec4 color;
@@ -70,6 +74,7 @@
         } else if (mode == 2) {
           color.a *= texture(image, texCoord).r;
         }
+        if (premultiply) color.rgb *= color.a;
       }`,
     );
 
@@ -104,11 +109,22 @@
     gl.useProgram(program);
     gl.uniform1i(gl.getUniformLocation(program, 'image'), 0);
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.clearColor(7 / 255, 15 / 255, 28 / 255, 1);
 
-    return { mode: gl.getUniformLocation(program, 'mode'), textures: new Map() };
+    return {
+      program,
+      mode: gl.getUniformLocation(program, 'mode'),
+      premultiply: gl.getUniformLocation(program, 'premultiply'),
+      blend: 1,
+      textures: new Map(),
+      effects: undefined,
+      x: 0,
+      y: 0,
+      width: 0,
+      height: 0,
+    };
   }
 
   function fit() {
@@ -144,12 +160,12 @@
       const viewportWidth = Math.round(width * scale);
       const viewportHeight = Math.round(height * scale);
 
-      gl.viewport(
-        Math.floor((w - viewportWidth) / 2),
-        Math.floor((h - viewportHeight) / 2),
-        viewportWidth,
-        viewportHeight,
-      );
+      renderer.x = Math.floor((w - viewportWidth) / 2);
+      renderer.y = Math.floor((h - viewportHeight) / 2);
+      renderer.width = viewportWidth;
+      renderer.height = viewportHeight;
+      renderer.effects?.reset();
+      gl.viewport(renderer.x, renderer.y, viewportWidth, viewportHeight);
 
       return scale;
     },
@@ -230,10 +246,45 @@
       button.style.height = `${h}px`;
       button.hidden = false;
     },
+    use_blend(mode) {
+      setBlend(gl, renderer, mode);
+    },
+    draw_mask(first, count, push) {
+      effects().drawMask(first, count, push);
+    },
+    begin_layer() {
+      effects().beginLayer();
+    },
+    prepare_layer(bounds) {
+      const values = effectMemory();
+      const offset = bounds / 4;
+
+      return effects().prepareLayer(values[offset], values[offset + 1], values[offset + 2], values[offset + 3]);
+    },
+    apply_filter(operation, strength, coefficients) {
+      effects().applyFilter(operation, strength, coefficients ? effectMemory() : null, coefficients / 4);
+    },
+    end_layer() {
+      effects().endLayer();
+    },
     submit(first, count) {
       gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, first * 4);
     },
   };
+
+  function effectMemory() {
+    if (effectFloats?.buffer !== memory.memory.buffer) {
+      effectFloats = new Float32Array(memory.memory.buffer);
+    }
+
+    return effectFloats;
+  }
+
+  function effects() {
+    renderer.effects ??= createEffects(gl, renderer, shader, width, height);
+
+    return renderer.effects;
+  }
 
   function connectInput() {
     const api = memory.exports;

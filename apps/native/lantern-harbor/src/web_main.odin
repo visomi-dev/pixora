@@ -31,6 +31,18 @@ foreign browser {
 
 	use_texture :: proc "c" (texture: ^px.Texture, info: ^Web_Texture) ---
 
+	use_blend :: proc "c" (blend: px.Blend_Mode) ---
+
+	draw_mask :: proc "c" (first, count: int, push: bool) ---
+
+	begin_layer :: proc "c" () ---
+
+	prepare_layer :: proc "c" (bounds: ^px.Rect) -> bool ---
+
+	apply_filter :: proc "c" (operation: i32, strength: f32, coefficients: ^px.Color_Matrix) ---
+
+	end_layer :: proc "c" () ---
+
 	submit :: proc "c" (first, count: int) ---
 
 	action_bounds :: proc "c" (action: Action, bounds: ^Button_Bounds) ---
@@ -69,22 +81,69 @@ step :: proc(seconds: f64) -> bool {
 		raw_data(view.frame.indices),
 		len(view.frame.indices),
 	)
-	for command in view.frame.commands {
-		tex := command.texture
-
-		if tex == nil {
-			use_texture(nil, nil)
-		} else {
-			info := Web_Texture{raw_data(tex.pixels), i32(tex.width), i32(tex.height), i32(tex.format) + 1, tex.revision}
-
-			use_texture(tex, &info)
-		}
-
-		submit(command.first, command.count)
-	}
+	submit_frame(&view.frame)
 	update_web_status(&view.app)
 
 	return true
+}
+
+submit_frame :: proc(frame: ^px.Frame) {
+	blend := px.Blend_Mode.Normal
+
+	for command in frame.commands {
+		switch command.kind {
+		case .Draw:
+			if command.blend != blend {
+				blend = command.blend
+				use_blend(blend)
+			}
+
+			submit_texture(command.texture)
+			submit(command.first, command.count)
+		case .Mask_Push, .Mask_Pop:
+			draw_mask(command.first, command.count, command.kind == .Mask_Push)
+		case .Layer_Begin:
+			begin_layer()
+		case .Layer_End:
+			submit_layer(&frame.layers[command.first])
+		}
+	}
+
+	if blend == .Normal { return }
+
+	blend = .Normal
+	use_blend(.Normal)
+}
+
+submit_texture :: proc(tex: ^px.Texture) {
+	if tex == nil {
+		use_texture(nil, nil)
+
+		return
+	}
+
+	info := Web_Texture{raw_data(tex.pixels), i32(tex.width), i32(tex.height), i32(tex.format) + 1, tex.revision}
+
+	use_texture(tex, &info)
+}
+
+submit_layer :: proc(layer: ^px.Frame_Layer) {
+	defer end_layer()
+
+	if !prepare_layer(&layer.bounds) { return }
+
+	for filter in layer.filters {
+		switch value in filter {
+		case px.Alpha_Filter:
+			apply_filter(1, f32(value), nil)
+		case px.Color_Matrix:
+			rows := value
+
+			apply_filter(2, 0, &rows)
+		case px.Blur_Filter:
+			if f32(value) > 0 && f32(value) <= max(f32) / 4 { apply_filter(3, f32(value), nil) }
+		}
+	}
 }
 
 update_web_status :: proc(app: ^App) {
