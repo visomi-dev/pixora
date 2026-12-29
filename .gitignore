@@ -32,6 +32,7 @@ node_modules
 # misc
 /coverage
 /apps/web/*-e2e/test-output/
+/apps/native/*-e2e/test-output/
 npm-debug.log
 yarn-error.log
 

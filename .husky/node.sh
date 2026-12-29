@@ -1,5 +1,5 @@
 if [ -n "${HOME:-}" ]; then
-  export PATH="$HOME/.local/bin:$PATH:$HOME/.local/share/fnm:$HOME/.local/share/pnpm/bin:$HOME/.local/share/pnpm"
+  export PATH="$PATH:$HOME/.local/share/fnm:$HOME/.local/share/pnpm/bin:$HOME/.local/share/pnpm:$HOME/.local/bin"
 fi
 
 run_hook() {

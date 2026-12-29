@@ -38,6 +38,9 @@
     },
     {
       "path": "./libs/shared/observability"
+    },
+    {
+      "path": "./apps/native/lantern-harbor-e2e"
     }
   ]
 }

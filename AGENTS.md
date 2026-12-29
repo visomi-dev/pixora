@@ -56,7 +56,7 @@
 - Group core/base/vendor imports, then other collections, then relative imports. Separate groups with a blank line. Keep `libs/odin` independent of apps. Only app desktop packages may import SDL3 and OpenGL. App `src` packages may not import their desktop package.
 - Document public library declarations with a comment that adds information. Remove unused private procedures. For a necessary exception, put `// odin-lint-disable-next-line <rule> -- <reason>` immediately above the diagnostic line.
 - Run `pnpm nx run <project>:odin-check`, `odin-lint` or `odin-test` locally for `odin`, `odin-lint` and `native-lantern-harbor`. `odin-lint` checks formatting with `odinfmt` from OLS `dev-2026-12`. `odin-test` uses AddressSanitizer. The app's `odin-build` and `odin-build-linux` targets run compiler checks before building.
-- Pre-commit formats and lints staged Odin files. Pre-push checks and lints affected Odin projects with the pinned tools. The required CI Odin job runs format checks, lint, tests with their compiler checks, and the WebAssembly build for selected projects.
+- Pre-commit formats and lints staged Odin files. Pre-push checks and lints affected Odin projects with the pinned tools. CI runs the headless input tests with `odin-test`, the Linux window smoke test with `native-lantern-harbor:odin-smoke-linux`, and the browser suite with `native-lantern-harbor-e2e:e2e`. See the [app README](apps/native/lantern-harbor/README.md) for local commands and dependencies.
 
 ## Privacy and evidence
 

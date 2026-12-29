@@ -13,6 +13,7 @@ Pause_Scene :: struct {
 }
 
 Debrief_Scene :: struct {
+	result: Patrol_Result,
 	score_buffer, best_buffer: [32]byte,
 	result_buffer: [48]byte,
 }
@@ -188,6 +189,7 @@ build_debrief :: proc(debrief: ^Debrief_Scene, scene: ^Scene, result: Patrol_Res
 	won := result.won
 	color: px.Color = MINT if won else AMBER
 
+	debrief.result = result
 	px.draw(px.object_add(scene.root, .Graphics), rawptr(nil), proc(_: rawptr, g: ^px.Graphics) {
 		draw_panel(g, {26, 102, 368, 536}, 18, 0x0b1e2d, 0.96)
 		px.rect(g, 55, 357, 310, 1)

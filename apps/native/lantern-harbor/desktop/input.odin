@@ -9,6 +9,12 @@ Finger :: struct {
 	id: sdl.FingerID,
 }
 
+Fit :: struct {
+	size: [2]f64,
+	offset: [2]f64,
+	scale: f64,
+}
+
 Input :: struct {
 	app: ^harbor.App,
 	cursor: ^sdl.Cursor,
@@ -54,12 +60,23 @@ input_resize :: proc(input: ^Input, width, height: i32) {
 	harbor.app_touch_size(input.app, f32(input.viewport.scale))
 }
 
+fit :: proc(width, height: i32) -> Fit {
+	size := [2]f64{f64(width), f64(height)}
+	scale := min(size.x / harbor.WIDTH, size.y / harbor.HEIGHT)
+
+	return {size, (size - [2]f64{harbor.WIDTH, harbor.HEIGHT} * scale) / 2, scale}
+}
+
+fit_position :: proc(view: Fit, window_pos: [2]f64) -> [2]f64 {
+	return (window_pos - view.offset) / view.scale
+}
+
 send_pointer :: proc(input: ^Input, phase: harbor.Pointer_Phase, id: i32, window_pos: [2]f64) {
 	view := input.viewport
 
 	if view.scale <= 0 { return }
 
-	pos := (window_pos - view.offset) / view.scale
+	pos := fit_position(view, window_pos)
 	device: harbor.Pointer_Device = .Mouse if id == 0 else .Touch
 	hover := harbor.app_pointer(input.app, {phase, id, pos.x, pos.y, device})
 
@@ -67,12 +84,20 @@ send_pointer :: proc(input: ^Input, phase: harbor.Pointer_Phase, id: i32, window
 }
 
 handle_finger :: proc(input: ^Input, event: sdl.TouchFingerEvent) {
+	id, phase, ok := map_finger(input, event)
+
+	if !ok { return }
+
+	pos := [2]f64{f64(event.x), f64(event.y)} * input.viewport.size
+
+	send_pointer(input, phase, id, pos)
+}
+
+map_finger :: proc(input: ^Input, event: sdl.TouchFingerEvent) -> (id: i32, phase: harbor.Pointer_Phase, ok: bool) {
 	if event.touchID == sdl.MOUSE_TOUCHID { return }
 
 	finger := Finger{event.touchID, event.fingerID}
 	slot, available := find_finger(input.fingers[:], finger)
-
-	phase: harbor.Pointer_Phase
 
 	#partial switch event.type {
 	case .FINGER_DOWN:
@@ -94,18 +119,18 @@ handle_finger :: proc(input: ^Input, event: sdl.TouchFingerEvent) {
 		phase = .Up
 	case .FINGER_CANCELED:
 		phase = .Cancel
+	case:
+		return
 	}
 
 	if slot < 0 { return }
 
-	// Each active SDL device/finger pair has a stable game ID. Mouse uses zero.
-	pos := [2]f64{f64(event.x), f64(event.y)} * input.viewport.size
-
-	send_pointer(input, phase, i32(slot + 1), pos)
-
 	if phase == .Up || phase == .Cancel {
 		input.fingers[slot] = {}
 	}
+
+	// Each active SDL device/finger pair has a stable game ID. Mouse uses zero.
+	return i32(slot + 1), phase, true
 }
 
 find_finger :: proc(fingers: []Finger, finger: Finger) -> (slot, available: int) {
@@ -124,31 +149,34 @@ find_finger :: proc(fingers: []Finger, finger: Finger) -> (slot, available: int)
 }
 
 handle_key :: proc(app: ^harbor.App, event: sdl.KeyboardEvent) {
-	if event.down && (event.mod & (sdl.KMOD_ALT | sdl.KMOD_CTRL | sdl.KMOD_GUI)) != {} { return }
+	key, ok := map_key(event)
 
-	key: harbor.Key
+	if ok { harbor.app_key(app, key, event.down, event.repeat) }
+}
+
+map_key :: proc(event: sdl.KeyboardEvent) -> (harbor.Key, bool) {
+	if event.down && (event.mod & (sdl.KMOD_ALT | sdl.KMOD_CTRL | sdl.KMOD_GUI)) != {} { return {}, false }
 
 	#partial switch event.scancode {
 	case .LEFT:
-		key = .Left
+		return .Left, true
 	case .RIGHT:
-		key = .Right
+		return .Right, true
 	case .A:
-		key = .A
+		return .A, true
 	case .D:
-		key = .D
+		return .D, true
 	case .SPACE:
-		key = .Space
+		return .Space, true
 	case .ESCAPE:
-		key = .Escape
+		return .Escape, true
 	case .P:
-		key = .P
+		return .P, true
 	case .RETURN:
-		key = .Enter
+		return .Enter, true
 	case .I:
-		key = .I
+		return .I, true
 	case:
-		return
+		return {}, false
 	}
-	harbor.app_key(app, key, event.down, event.repeat)
 }

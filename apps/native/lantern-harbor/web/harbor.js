@@ -155,6 +155,10 @@
     },
     css_scale: () => cssScale,
     prefers_touch: () => navigator.maxTouchPoints > 0,
+    announce(text, length) {
+      status.classList.add('visually-hidden');
+      status.textContent = memory.loadString(text, length);
+    },
     upload_mesh(vertices, vertexCount, indices, indexCount) {
       const buffer = memory.memory.buffer;
 
@@ -327,7 +331,6 @@
     await odin.runWasm('./lantern-harbor.wasm', null, { harbor }, memory);
 
     connectInput();
-    status.hidden = true;
     canvas.focus({ preventScroll: true });
   }
 

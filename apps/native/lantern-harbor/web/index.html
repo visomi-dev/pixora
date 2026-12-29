@@ -61,6 +61,15 @@
         inset: 1rem;
         pointer-events: none;
       }
+
+      #status.visually-hidden {
+        inset: 0 auto auto 0;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
     </style>
 
     <script src="./odin.js" defer></script>

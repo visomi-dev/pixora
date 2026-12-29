@@ -1,0 +1,43 @@
+{
+  "name": "@pixora/native-lantern-harbor-e2e",
+  "private": true,
+  "nx": {
+    "name": "native-lantern-harbor-e2e",
+    "projectType": "application",
+    "sourceRoot": "apps/native/lantern-harbor-e2e/src",
+    "tags": [
+      "type:e2e"
+    ],
+    "implicitDependencies": [
+      "native-lantern-harbor"
+    ],
+    "targets": {
+      "e2e": {
+        "dependsOn": [
+          "native-lantern-harbor:odin-build"
+        ],
+        "inputs": [
+          "default",
+          {
+            "externalDependencies": [
+              "@playwright/test"
+            ]
+          },
+          {
+            "env": "CI"
+          },
+          {
+            "env": "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"
+          },
+          {
+            "env": "PLAYWRIGHT_WEBKIT_EXECUTABLE_PATH"
+          },
+          {
+            "dependentTasksOutputFiles": "**/*"
+          },
+          "{workspaceRoot}/tools/development/playwright-webkit.mjs"
+        ]
+      }
+    }
+  }
+}

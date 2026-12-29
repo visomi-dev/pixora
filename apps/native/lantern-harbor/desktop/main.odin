@@ -9,19 +9,6 @@ import px "pixora:src"
 
 import harbor "../src"
 
-Fit :: struct {
-	size: [2]f64,
-	offset: [2]f64,
-	scale: f64,
-}
-
-fit :: proc(width, height: i32) -> Fit {
-	size := [2]f64{f64(width), f64(height)}
-	scale := min(size.x / harbor.WIDTH, size.y / harbor.HEIGHT)
-
-	return {size, (size - [2]f64{harbor.WIDTH, harbor.HEIGHT} * scale) / 2, scale}
-}
-
 main :: proc() {
 	if !run() { os.exit(1) }
 }

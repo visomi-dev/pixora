@@ -10,7 +10,7 @@ Build from the workspace root with Odin `dev-2026-12a` on your path.
 NX_DAEMON=false pnpm nx run-many -t odin-check odin-lint odin-test odin-build odin-build-linux
 ```
 
-This runs compiler checks, formatting and lint, and headless AddressSanitizer tests for the Odin projects, plus the two app builds. Put `odinfmt` from OLS `dev-2026-12` on your path for `odin-lint`. Both builds also depend on the app's `odin-check` target, which checks native simulation, WebAssembly, and the Linux and Windows desktop packages. The required CI Odin job checks formatting, lints and tests, and builds WebAssembly for selected projects.
+This runs compiler checks, formatting and lint, and headless AddressSanitizer tests for the Odin projects, plus the two app builds. The app's `odin-test` target exercises the simulation and the Linux input mappings, including touch IDs, resize fitting, and keyboard shortcuts. Put `odinfmt` from OLS `dev-2026-12` on your path for `odin-lint`. Both app builds depend on `odin-check`, which checks native simulation, WebAssembly, and the Linux and Windows desktop packages. The required CI Odin job runs formatting, lint, tests, and the WebAssembly build for selected projects, plus the Linux smoke test when Nx selects this app.
 
 The app store holds the current screen and best score. Scene builders receive their scopes, assets, and state as parameters. The play scene keeps positions in plain values and reads them during frame assembly. The HUD, buttons, and tweens use signals.
 
@@ -25,6 +25,19 @@ python3 -m http.server --bind 127.0.0.1 --directory dist/apps/native/lantern-har
 
 Open [the local patrol](http://127.0.0.1:8000/). The output can also be served from a subfolder.
 
+The Playwright target builds WebAssembly and serves it at `/lantern-harbor/` using Python's static file server. The CI matrix runs Chromium and WebKit. It covers loading, keyboard navigation and accessible button bounds and focus, first wave and pause, game over and retry, touch controls in both orientations, and a three-wave victory with each input method.
+
+```sh
+NX_DAEMON=false pnpm nx run native-lantern-harbor-e2e:e2e
+```
+
+To run a local Chromium check using the system browser and software WebGL, set the executable path and pass the Playwright options through Nx.
+
+```sh
+PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium NX_DAEMON=false \
+  pnpm nx run native-lantern-harbor-e2e:e2e -- --project=chromium --workers=1 --trace off
+```
+
 ## Linux
 
 The x86-64 build requires the SDL 3 development library (`libsdl3-dev`, verified with 3.2.10) and a graphics driver that supports 4× MSAA with OpenGL ES 3.0 or desktop OpenGL 3.3.
@@ -35,6 +48,12 @@ NX_DAEMON=false pnpm nx run native-lantern-harbor:odin-build-linux
 ```
 
 The executable embeds its fonts and background. It opens a resizable window and pauses the patrol when the window loses focus, is hidden, or is minimized.
+
+Run the Linux smoke test with `xvfb-run`, `xauth`, `xwininfo` from `x11-utils`, ImageMagick, and Mesa's software OpenGL driver available. The target builds the executable, launches it under Xvfb with dummy audio, checks the rendered window pixels, and requires exit status zero after SIGTERM.
+
+```sh
+NX_DAEMON=false pnpm nx run native-lantern-harbor:odin-smoke-linux
+```
 
 ## Controls
 

@@ -406,6 +406,8 @@ importers:
         specifier: 3.0.0
         version: 3.0.0(@opentelemetry/api@1.10.0)
 
+  apps/native/lantern-harbor-e2e: {}
+
   apps/web/docs:
     dependencies:
       '@pixora/shared-protocol':
