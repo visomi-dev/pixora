@@ -65,7 +65,10 @@ foreign browser {
 	upload_mesh :: proc "c" (vertices: [^]px.Vertex, vertex_count: int, indices: [^]u32, index_count: int) ---
 
 	@(private)
-	use_texture :: proc "c" (texture: ^px.Texture, info: ^Web_Texture) ---
+	use_texture :: proc "c" (texture: ^px.Texture, info: ^Web_Texture, managed: bool) -> bool ---
+
+	@(private)
+	delete_texture :: proc "c" (texture: ^px.Texture) ---
 
 	@(private)
 	use_blend :: proc "c" (blend: px.Blend_Mode) ---
@@ -113,6 +116,7 @@ run :: proc(app: ^px.App($Payload), seconds: f64) -> bool {
 
 	if .Redraw in flags { px.request_render(app) }
 
+	app.ui.external_tab = true
 	drain_input(app)
 
 	result := px.app_run(app, {seconds * 1000, .Hidden in flags}, &surface.pixels, submit_frame)
@@ -121,6 +125,7 @@ run :: proc(app: ^px.App($Payload), seconds: f64) -> bool {
 	placement := app.viewport.placement
 
 	sync_viewport(placement.offset.x, placement.offset.y, placement.scale)
+	sync_controls(&app.ui, placement, .Hidden in flags)
 
 	if result.scene_error != "" { set_status(result.scene_error, visible = true) }
 
@@ -181,14 +186,16 @@ draw_frame :: proc(frame: ^px.Frame) {
 @(private)
 submit_texture :: proc(tex: ^px.Texture) {
 	if tex == nil {
-		use_texture(nil, nil)
+		use_texture(nil, nil, false)
 
 		return
 	}
 
 	info := Web_Texture{raw_data(tex.pixels), i32(tex.width), i32(tex.height), i32(tex.format) + 1, tex.revision}
 
-	use_texture(tex, &info)
+	if use_texture(tex, &info, !px.disposed(tex.lifetime)) {
+		px.on_destroy(tex.lifetime, tex, forget_texture)
+	}
 }
 
 @(private)
@@ -209,4 +216,9 @@ submit_layer :: proc(layer: ^px.Frame_Layer) {
 			if f32(value) > 0 && f32(value) <= max(f32) / 4 { apply_filter(3, f32(value), nil) }
 		}
 	}
+}
+
+@(private)
+forget_texture :: proc(texture: ^px.Texture) {
+	delete_texture(texture)
 }

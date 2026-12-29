@@ -15,6 +15,8 @@ Web_Input_Kind :: enum {
 	Reset,
 	Motion,
 	Permission,
+	Wheel,
+	Control,
 }
 
 foreign browser {
@@ -56,6 +58,7 @@ dispatch_input :: proc(app: ^px.App($Payload), words: [9]f64) {
 			px.Key_Event {
 				key = px.Key_Code(words[2]),
 				down = words[1] != 0,
+				repeat = words[4] != 0,
 				modifiers = transmute(bit_set[px.Key_Modifier])u8(words[3]),
 			},
 		)
@@ -78,6 +81,20 @@ dispatch_input :: proc(app: ^px.App($Payload), words: [9]f64) {
 		}
 	case .Permission:
 		px.app_queue_input(app, px.Motion_Permission(words[1]))
+	case .Wheel:
+		placement := px.viewport_placement({words[7], words[8]}, app.viewport.design)
+		sample := px.Wheel_Event {
+			position = {words[3], words[4]},
+			delta = {words[5], words[6]},
+			pages = words[1] != 0,
+			control = words[2] != 0,
+		}
+
+		if event, ok := px.wheel_in_placement(placement, sample); ok { px.app_queue_input(app, event) }
+	case .Control:
+		id := (u64(words[3]) << 32) | u64(words[2])
+
+		px.app_queue_input(app, px.Ui_Event{px.Ui_Event_Kind(words[1]), id})
 	}
 }
 

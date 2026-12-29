@@ -27,6 +27,8 @@ const keyCodes = new Map(
   ].flatMap(([start, codes]) => codes.split(' ').map((code, index) => [code, start + index])),
 );
 const scrollKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Space']);
+const regionKeys = new Set(['Space', 'PageUp', 'PageDown', 'Home', 'End']);
+const repeatScrollKeys = new Set(['ArrowUp', 'ArrowDown', ...regionKeys]);
 const buttonKeys = new Set(['Enter', 'NumpadEnter', ' ', 'Space', 'Spacebar', 'Tab']);
 const pointerDevices = new Map([
   ['mouse', 1],
@@ -35,7 +37,7 @@ const pointerDevices = new Map([
 ]);
 
 /** Captures native events into a reusable numeric buffer consumed by the WASM host. */
-export function createInput(canvas, buttons, { signal, shareButtonKeys, surface }) {
+export function createInput(canvas, buttons, { signal, shareButtonKeys, surface, controls, previewWheel }) {
   const view = canvas.ownerDocument.defaultView;
   const document = canvas.ownerDocument;
   const listeners = { signal };
@@ -83,11 +85,33 @@ export function createInput(canvas, buttons, { signal, shareButtonKeys, surface 
   }
 
   function isButton(target) {
-    return shareButtonKeys && buttons.includes(target) && !target.hidden && !target.disabled;
+    return (
+      Boolean(controls?.entry(target) && !target.disabled) ||
+      (shareButtonKeys && buttons.includes(target) && !target.hidden && !target.disabled)
+    );
   }
 
   function acceptsKeys(event) {
     return !document.hidden && !canvas.isContentEditable && !event.isComposing;
+  }
+
+  function usesNativeKeys(event, down) {
+    if (!isButton(event.target)) {
+      return false;
+    }
+
+    const control = controls?.entry(event.target);
+    const activation = buttonKeys.has(event.code) || buttonKeys.has(event.key);
+
+    if (control?.region ? event.code !== 'Tab' : !activation) {
+      return false;
+    }
+
+    if (down && event.repeat && (event.code !== 'Tab' || control)) {
+      event.preventDefault();
+    }
+
+    return down || Boolean(control);
   }
 
   function keyEvent(event) {
@@ -96,38 +120,33 @@ export function createInput(canvas, buttons, { signal, shareButtonKeys, surface 
     }
 
     const code = keyCodes.get(event.code);
-    const button = isButton(event.target);
     const down = event.type === 'keydown';
 
-    if (code === undefined || (event.target !== canvas && !button)) {
+    if (code === undefined || (event.target !== canvas && !isButton(event.target))) {
       return;
     }
 
-    if (button && down && (buttonKeys.has(event.code) || buttonKeys.has(event.key))) {
-      if (event.repeat && event.code !== 'Tab') {
-        event.preventDefault();
-      }
-
+    if (usesNativeKeys(event, down)) {
       return;
     }
 
-    const flags =
-      Number(event.altKey) |
-      (Number(event.ctrlKey) << 1) |
-      (Number(event.metaKey) << 2) |
-      (Number(event.shiftKey) << 3);
+    const flags = keyModifiers(event);
+    const region = controls?.entry(event.target)?.region;
+    const scrollKey = flags === 0 && scrollKeys.has(event.code);
+    const regionKey = region && regionKeys.has(event.code);
 
-    if (down && flags === 0 && scrollKeys.has(event.code)) {
+    if (down && (scrollKey || regionKey)) {
       event.preventDefault();
     }
 
-    if (event.repeat) {
+    if (event.repeat && !repeatScrollKeys.has(event.code)) {
       return;
     }
 
     const start = queue(1, Number(down), code);
 
     samples[start + 3] = flags;
+    samples[start + 4] = Number(Boolean(event.repeat));
   }
 
   function capture(event) {
@@ -200,7 +219,7 @@ export function createInput(canvas, buttons, { signal, shareButtonKeys, surface 
   view.addEventListener(
     'focusout',
     (event) => {
-      if (event.target !== canvas && !buttons.includes(event.target)) {
+      if (event.target !== canvas && !buttons.includes(event.target) && !controls?.entry(event.target)) {
         return;
       }
 
@@ -211,9 +230,48 @@ export function createInput(canvas, buttons, { signal, shareButtonKeys, surface 
     listeners,
   );
 
+  function queueControl(phase, id) {
+    const start = queue(7, phase, Number(id & 0xffffffffn));
+
+    samples[start + 3] = Number(id >> 32n);
+  }
+
+  function wheelEvent(event) {
+    surface.sample?.();
+    const pages = event.deltaMode === 2;
+    const start = queue(6, Number(pages), Number(event.ctrlKey));
+    const units = event.deltaMode === 1 ? 16 : 1;
+    const x = event.clientX - surface.left;
+    const y = event.clientY - surface.top;
+    const delta = event.deltaY * units;
+
+    if (wheelIsVertical(event) && previewWheel?.(x, y, delta, pages)) {
+      event.preventDefault();
+    }
+
+    samples[start + 3] = x;
+    samples[start + 4] = y;
+    samples[start + 5] = event.deltaX * units;
+    samples[start + 6] = delta;
+    samples[start + 7] = surface.width;
+    samples[start + 8] = surface.height;
+  }
+
+  canvas.addEventListener('wheel', wheelEvent, { signal, passive: false });
+
   const motion = createMotion(view, queue, samples, signal);
 
-  return { consume, reset, ...motion };
+  return { consume, reset, queueControl, ...motion };
+}
+
+function wheelIsVertical(event) {
+  return !event.ctrlKey && Math.abs(event.deltaY) > Math.abs(event.deltaX) && Number.isFinite(event.deltaY);
+}
+
+function keyModifiers(event) {
+  return (
+    Number(event.altKey) | (Number(event.ctrlKey) << 1) | (Number(event.metaKey) << 2) | (Number(event.shiftKey) << 3)
+  );
 }
 
 function createMotion(view, queue, samples, signal) {

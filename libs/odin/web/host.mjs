@@ -1,6 +1,8 @@
 import { createEffects, linkProgram, setBlend } from './webgl-effects.mjs';
 import { createInput } from './input.mjs';
 import { createSurface } from './surface.mjs';
+import { createControls } from './accessibility.mjs';
+import { createTextures } from './textures.mjs';
 
 /** Mounts a WebAssembly app and owns its canvas renderer, input listeners, and safe-area probe. */
 export async function runWeb({ canvas, wasm, status, actions, shareButtonKeys = false, exports = {} }) {
@@ -22,11 +24,23 @@ export async function runWeb({ canvas, wasm, status, actions, shareButtonKeys = 
   const memory = new odin.WasmMemoryInterface();
   const surface = createSurface(canvas, abort.signal);
   const shaders = {};
+  const textures = createTextures(gl);
+  const controlBounds = new Float32Array(4);
+  const fetching = new Map();
   let invalidated = true;
   const backingObserver = new MutationObserver(() => {
     invalidated = true;
   });
   let input;
+  const controls = createControls(canvas, abort.signal, (phase, id) => input?.queueControl(phase, id));
+  let controlLeft;
+  let controlTop;
+  let controlScale;
+  let controlVersion;
+  let wheelUi;
+  let layoutLeft;
+  let layoutTop;
+  let layoutScale;
   let cursor;
   let renderer;
   let floats;
@@ -71,7 +85,6 @@ export async function runWeb({ canvas, wasm, status, actions, shareButtonKeys = 
       mode: gl.getUniformLocation(program, 'mode'),
       premultiply: gl.getUniformLocation(program, 'premultiply'),
       blend: 1,
-      textures: new Map(),
       effects: undefined,
       x: 0,
       y: 0,
@@ -149,6 +162,42 @@ export async function runWeb({ canvas, wasm, status, actions, shareButtonKeys = 
       overlayY = top;
       overlayScale = scale;
     },
+    controls_begin(version, x, y, scale, ui) {
+      wheelUi = ui;
+      layoutLeft = surface.left + x;
+      layoutTop = surface.top + y;
+      layoutScale = scale;
+
+      if (
+        version === controlVersion &&
+        layoutLeft === controlLeft &&
+        layoutTop === controlTop &&
+        scale === controlScale
+      ) {
+        return false;
+      }
+
+      controlVersion = version;
+      controlLeft = layoutLeft;
+      controlTop = layoutTop;
+      controlScale = scale;
+      controls.begin();
+
+      return true;
+    },
+    control_put(id, name, length, bounds, flags) {
+      refreshMemory();
+      const i = bounds / 4;
+
+      controlBounds[0] = layoutLeft + floats[i] * layoutScale;
+      controlBounds[1] = layoutTop + floats[i + 1] * layoutScale;
+      controlBounds[2] = floats[i + 2] * layoutScale;
+      controlBounds[3] = floats[i + 3] * layoutScale;
+      controls.put(id, memory.loadString(name, length), flags, controlBounds);
+    },
+    controls_end() {
+      controls.end();
+    },
     begin_draw(pointer) {
       if (!renderer || gl.isContextLost()) {
         return false;
@@ -203,54 +252,42 @@ export async function runWeb({ canvas, wasm, status, actions, shareButtonKeys = 
       uploadBuffer(gl.ARRAY_BUFFER, vertices, vertexCount * 8);
       uploadBuffer(gl.ELEMENT_ARRAY_BUFFER, indices, indexCount);
     },
-    use_texture(key, info) {
-      if (key === 0) {
-        gl.uniform1i(renderer.mode, 0);
+    fetch_begin(key, path, length) {
+      const request = { controller: new AbortController(), size: -1 };
 
-        return;
-      }
+      fetching.set(key, request);
+      fetch(memory.loadString(path, length), { signal: request.controller.signal })
+        .then((response) => {
+          if (!response.ok) {
+            throw new Error('Asset read failed.');
+          }
 
+          return response.arrayBuffer();
+        })
+        .then((buffer) => {
+          request.bytes = new Uint8Array(buffer);
+          request.size = request.bytes.length <= 0x7fffffff ? request.bytes.length : -2;
+        })
+        .catch(() => {
+          request.size = -2;
+        });
+    },
+    fetch_size: (key) => fetching.get(key)?.size ?? -2,
+    fetch_take(key, destination) {
+      refreshMemory();
+      bytes.set(fetching.get(key).bytes, destination);
+    },
+    fetch_cancel(key) {
+      fetching.get(key)?.controller.abort();
+      fetching.delete(key);
+    },
+    delete_texture: textures.release,
+    use_texture(key, info, managed) {
       const start = info / 4;
-      const mode = words[start + 3];
-      const revision = words[start + 4];
 
-      gl.uniform1i(renderer.mode, mode);
-      let entry = renderer.textures.get(key);
+      gl.uniform1i(renderer.mode, key === 0 ? 0 : words[start + 3]);
 
-      if (entry) {
-        gl.bindTexture(gl.TEXTURE_2D, entry.handle);
-      } else {
-        entry = { handle: gl.createTexture(), revision: -1 };
-        renderer.textures.set(key, entry);
-        gl.bindTexture(gl.TEXTURE_2D, entry.handle);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      }
-
-      if (entry.revision === revision) {
-        return;
-      }
-
-      const rgba = mode === 1;
-      const pixels = words[start];
-      const w = words[start + 1];
-      const h = words[start + 2];
-
-      gl.texImage2D(
-        gl.TEXTURE_2D,
-        0,
-        rgba ? gl.RGBA8 : gl.R8,
-        w,
-        h,
-        0,
-        rgba ? gl.RGBA : gl.RED,
-        gl.UNSIGNED_BYTE,
-        bytes,
-        pixels,
-      );
-      entry.revision = revision;
+      return key !== 0 && textures.use(key, words, start, bytes, managed);
     },
     button_bounds(index, bounds) {
       const button = buttons[index];
@@ -332,11 +369,21 @@ export async function runWeb({ canvas, wasm, status, actions, shareButtonKeys = 
     return renderer.effects;
   }
 
+  function previewWheel(x, y, delta, pages) {
+    if (!wheelUi || document.hidden || canvas.hidden || gl.isContextLost()) {
+      return false;
+    }
+
+    const api = memory.exports;
+
+    return api.pixora_preview_wheel(wheelUi, x, y, delta, pages, api.default_context_ptr());
+  }
+
   function connectInput() {
     const api = memory.exports;
     const context = api.default_context_ptr();
 
-    input = createInput(canvas, buttons, { signal: abort.signal, shareButtonKeys, surface });
+    input = createInput(canvas, buttons, { signal: abort.signal, shareButtonKeys, surface, controls, previewWheel });
     for (const [index, button] of buttons.entries()) {
       button.addEventListener('click', () => api[exports.activate]?.(index, context), listeners);
     }
@@ -362,6 +409,7 @@ export async function runWeb({ canvas, wasm, status, actions, shareButtonKeys = 
     canvas.addEventListener(
       'webglcontextrestored',
       () => {
+        textures.restore();
         renderer = createRenderer();
         invalidated = true;
       },
@@ -376,10 +424,12 @@ export async function runWeb({ canvas, wasm, status, actions, shareButtonKeys = 
     const api = memory.exports;
 
     api?.[exports.destroy]?.(api.default_context_ptr());
-    renderer?.effects?.destroy();
-    for (const { handle } of renderer?.textures.values() ?? []) {
-      gl.deleteTexture(handle);
+    for (const request of fetching.values()) {
+      request.controller.abort();
     }
+    fetching.clear();
+    textures.destroy();
+    renderer?.effects?.destroy();
 
     if (!renderer) {
       return;

@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { createInput } from './input.mjs';
 
-function setup({ sensors = {}, shareButtonKeys = false } = {}) {
+function setup({ sensors = {}, shareButtonKeys = false, region = false, previewWheel } = {}) {
   const view = Object.assign(new EventTarget(), sensors);
   const canvas = Object.assign(new EventTarget(), {
     ownerDocument: { defaultView: view },
@@ -11,7 +11,15 @@ function setup({ sensors = {}, shareButtonKeys = false } = {}) {
   });
   const button = {};
   const abort = new AbortController();
-  const input = createInput(canvas, [button], { signal: abort.signal, shareButtonKeys, surface: {} });
+  const controls = region ? { entry: (target) => (target === button ? { region: true } : undefined) } : undefined;
+  const surface = { left: 10, top: 20, width: 200, height: 100 };
+  const input = createInput(canvas, [button], {
+    signal: abort.signal,
+    shareButtonKeys,
+    surface,
+    controls,
+    previewWheel,
+  });
 
   return { view, canvas, button, input, abort };
 }
@@ -105,3 +113,38 @@ test('sensor events publish a copy and stop with the sampling session', () => {
   assert.equal(read(input), undefined);
   abort.abort();
 });
+
+test('forwards scroll repeats and reserves repeated Tab for native controls', () => {
+  const { view, button, input, abort } = setup({ region: true });
+
+  read(input);
+  assert.equal(key(view, button, 'keydown', { code: 'ArrowDown', repeat: true }), true);
+  assert.equal(key(view, button, 'keydown', { code: 'PageDown', repeat: true }), true);
+  assert.equal(key(view, button, 'keydown', { code: 'Tab', repeat: true }), true);
+  assert.deepEqual(read(input).slice(0, 5), [1, 1, 81, 0, 1]);
+  assert.deepEqual(read(input).slice(0, 5), [1, 1, 78, 0, 1]);
+  assert.equal(read(input), undefined);
+  abort.abort();
+});
+
+test('cancels eligible wheel defaults and still queues normalized deltas', () => {
+  const { canvas, input, abort } = setup({
+    previewWheel: (x, y, delta, pages) => x === 20 && y === 30 && delta === 32 && !pages,
+  });
+
+  read(input);
+  assert.equal(wheel(canvas, { clientX: 30, clientY: 50, deltaMode: 1, deltaY: 2 }), true);
+  assert.equal(wheel(canvas, { clientX: 30, clientY: 50, deltaMode: 1, deltaY: 2, ctrlKey: true }), false);
+  assert.equal(wheel(canvas, { clientX: 30, clientY: 50, deltaMode: 1, deltaY: 2, deltaX: 3 }), false);
+  assert.equal(wheel(canvas, { clientX: 40, clientY: 50, deltaMode: 1, deltaY: 2 }), false);
+  assert.deepEqual(read(input), [6, 0, 0, 20, 30, 0, 32, 200, 100]);
+  abort.abort();
+});
+
+function wheel(canvas, options) {
+  const event = Object.assign(new Event('wheel', { cancelable: true }), { deltaX: 0, ctrlKey: false }, options);
+
+  canvas.dispatchEvent(event);
+
+  return event.defaultPrevented;
+}
