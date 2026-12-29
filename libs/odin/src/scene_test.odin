@@ -430,3 +430,41 @@ scene_reports_invalid_requests_and_leaves_the_base_in_place_on_pop :: proc(t: ^t
 	testing.expect_value(t, pop.status, Scene_Status.Succeeded)
 	testing.expect(t, slice.equal(scene_stack(&app.scenes), []string{"play"}))
 }
+
+@(test)
+app_reports_unreceipted_scene_transition_failures :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
+	app: App(Empty_Payload)
+	probe := App_Probe {
+		app = &app,
+	}
+
+	app_create(&app)
+	defer app_destroy(&app)
+
+	scene_register(
+		&app.scenes,
+		"broken",
+		&probe,
+		proc(_: ^App_Probe, _scene: ^Scene, _payload: Empty_Payload) -> string {
+			return "test setup failure"
+		},
+	)
+	scene_go_to(&app.scenes, "broken", {})
+	result := app_run(&app, {}, &probe, app_probe_submit)
+
+	testing.expect_value(t, result.scene_error, "test setup failure")
+	scene_go_to(&app.scenes, "unknown", {})
+	result = app_run(&app, {}, &probe, app_probe_submit)
+	testing.expect_value(t, result.scene_error, "Scene is not registered")
+	result = app_run(&app, {}, &probe, app_probe_submit)
+	testing.expect_value(t, result.scene_error, "")
+
+	receipt: Scene_Result
+
+	scene_go_to(&app.scenes, "broken", {}, &receipt)
+	result = app_run(&app, {}, &probe, app_probe_submit)
+	testing.expect_value(t, receipt, Scene_Result{.Setup_Failed, "test setup failure"})
+	testing.expect_value(t, result.scene_error, "")
+}

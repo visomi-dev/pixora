@@ -5,7 +5,7 @@ import { createControls } from './accessibility.mjs';
 import { createTextures } from './textures.mjs';
 
 /** Mounts a WebAssembly app and owns its canvas renderer, input listeners, and safe-area probe. */
-export async function runWeb({ canvas, wasm, status, exports = {}, createAudio }) {
+export async function runWeb({ canvas, wasm, status, exports = {}, createAudio, onExit }) {
   // Keep the last frame available as a canvas source while the app is idle.
   const gl = canvas.getContext('webgl2', {
     antialias: true,
@@ -48,6 +48,7 @@ export async function runWeb({ canvas, wasm, status, exports = {}, createAudio }
   let bytes;
   let inputWords;
   let wasHidden = false;
+  let animationFrame;
 
   function createRenderer() {
     const program = linkProgram(gl, shaders.meshVertex, shaders.meshFragment);
@@ -407,13 +408,29 @@ export async function runWeb({ canvas, wasm, status, exports = {}, createAudio }
     );
   }
 
-  function destroy() {
+  function finish(...failure) {
+    if (abort.signal.aborted) {
+      return;
+    }
+
     abort.abort();
+    window.cancelAnimationFrame(animationFrame);
     backingObserver.disconnect();
     surface.destroy();
     const api = memory.exports;
 
-    api?.[exports.destroy]?.(api.default_context_ptr());
+    try {
+      try {
+        api?.[exports.destroy]?.(api.default_context_ptr());
+      } finally {
+        api?._end?.();
+      }
+    } catch (error) {
+      if (failure.length === 0) {
+        failure.push(error);
+      }
+    }
+
     audio?.destroy();
     for (const request of fetching.values()) {
       request.controller.abort();
@@ -422,28 +439,73 @@ export async function runWeb({ canvas, wasm, status, exports = {}, createAudio }
     textures.destroy();
     renderer?.effects?.destroy();
 
-    if (!renderer) {
-      return;
+    if (renderer) {
+      gl.deleteVertexArray(renderer.vao);
+      gl.deleteBuffer(renderer.vertices);
+      gl.deleteBuffer(renderer.indices);
+      gl.deleteProgram(renderer.program);
+      renderer = undefined;
     }
 
-    gl.deleteVertexArray(renderer.vao);
-    gl.deleteBuffer(renderer.vertices);
-    gl.deleteBuffer(renderer.indices);
-    gl.deleteProgram(renderer.program);
-    renderer = undefined;
+    onExit?.(...failure);
+  }
+
+  function animate(api) {
+    const context = api.default_context_ptr();
+    let previous;
+
+    function step(time) {
+      const seconds = (time - (previous ?? time)) / 1000;
+
+      previous = time;
+      let running;
+
+      try {
+        running = api.step?.(seconds, context);
+      } catch (error) {
+        finish(error);
+
+        return;
+      }
+
+      if (!running) {
+        finish();
+
+        return;
+      }
+
+      if (!abort.signal.aborted) {
+        animationFrame = window.requestAnimationFrame(step);
+      }
+    }
+
+    animationFrame = window.requestAnimationFrame(step);
   }
 
   try {
     backingObserver.observe(canvas, { attributeFilter: ['width', 'height'] });
 
-    await odin.runWasm(wasm, null, { pixora }, memory);
+    // Own the animation callback so stopping or trapping always releases the host.
+    const imports = odin.setupDefaultImports(memory, null, memory.memory);
+    const response = await fetch(wasm);
+    const binary = await response.arrayBuffer();
+    const { instance } = await WebAssembly.instantiate(binary, { ...imports, pixora });
+    const api = instance.exports;
 
+    memory.setExports(api);
+
+    if (api.memory) {
+      memory.setMemory(api.memory);
+    }
+
+    api._start?.();
     connectInput();
     canvas.focus({ preventScroll: true });
+    animate(api);
 
-    return { destroy, requestMotionPermission: input.requestMotionPermission };
+    return { destroy: () => finish(), requestMotionPermission: input.requestMotionPermission };
   } catch (error) {
-    destroy();
+    finish(error);
 
     throw error;
   }

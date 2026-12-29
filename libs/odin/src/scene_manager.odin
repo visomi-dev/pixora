@@ -194,9 +194,29 @@ scene_manager_advance :: proc(manager: ^Scene_Manager($Payload), report: ^string
 
 	result := scene_attempt(manager, request, report)
 
-	if result.status != .Pending && !manager.closed { scene_finish(manager, request.receipt, result) }
+	if result.status != .Pending && !manager.closed {
+		if request.receipt == nil { store_scene_error(report, scene_failure(result)) }
+
+		scene_finish(manager, request.receipt, result)
+	}
 
 	return result.status == .Succeeded
+}
+
+@(private)
+scene_failure :: proc(result: Scene_Result) -> string {
+	if result.error != "" { return result.error }
+
+	#partial switch result.status {
+	case .Unregistered:
+		return "Scene is not registered"
+	case .Missing_Base:
+		return "Cannot push a scene without a base scene"
+	case .Attach_Failed:
+		return "Could not attach the scene"
+	}
+
+	return ""
 }
 
 @(private)
