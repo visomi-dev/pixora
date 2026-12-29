@@ -68,6 +68,13 @@ on_cleanup :: proc(data: ^$D, callback: proc(data: ^D), loc := #caller_location)
 
 @(private)
 run_effect_cleanups :: proc(node: ^Node) {
+	if node.cleanups == nil { return }
+
+	guard: Scope_Borrow
+
+	scope_borrow(&guard, {node.owner.key})
+	defer scope_return(&guard)
+
 	for node.cleanups != nil {
 		entry := node.cleanups
 
@@ -90,19 +97,28 @@ run_effect :: proc(node: ^Node) {
 	node.running = true
 	run_effect_cleanups(node)
 
-	if !node.dead && !node.owner.disposing {
-		previous_tracking := state.tracking
-		previous_depth := state.tracking_depth
-		previous_effect := state.running_effect
+	if node.dead || node.owner.disposing {
+		node.running = false
 
-		begin_tracking(node)
-		state.running_effect = node
-		node.callback.run(node.callback.data)
-		state.running_effect = previous_effect
-		state.tracking = previous_tracking
-		state.tracking_depth = previous_depth
-		finish_tracking(node)
+		return
 	}
+
+	guard: Scope_Borrow
+
+	scope_borrow(&guard, {node.owner.key})
+	defer scope_return(&guard)
+
+	previous_tracking := state.tracking
+	previous_depth := state.tracking_depth
+	previous_effect := state.running_effect
+
+	begin_tracking(node)
+	state.running_effect = node
+	node.callback.run(node.callback.data)
+	state.running_effect = previous_effect
+	state.tracking = previous_tracking
+	state.tracking_depth = previous_depth
+	finish_tracking(node)
 
 	node.running = false
 

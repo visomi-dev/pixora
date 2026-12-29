@@ -50,6 +50,11 @@ Object :: struct {
 	mask: Mask,
 	first_mask_user, previous_mask_user, next_mask_user: ^Object,
 	visible: bool,
+	interaction: Interaction,
+	hit_circle: Maybe(Hit_Circle),
+	pointer_target: ^Pointer_Target,
+	input_blocked: bool,
+	input_since: u64,
 	graphics: Graphics,
 	sprite: Sprite,
 	text: Text,
@@ -100,7 +105,7 @@ object_add :: proc(parent: ^Object, kind: Object_Kind = .Container) -> ^Object {
 	return object_create({}, kind, parent)
 }
 
-// Disposes the node, its children and its registered drawing effects.
+// Disposes the node, its children and its drawing effects after any notification borrowing it completes.
 destroy :: proc(obj: ^Object) {
 	dispose(obj.scope)
 }

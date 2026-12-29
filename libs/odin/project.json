@@ -11,6 +11,7 @@
         "cwd": "libs/odin",
         "commands": [
           "sh ../../tools/odin-lint/strict-odin.sh --native-stb check src -no-entry-point -vet -strict-style -vet-tabs",
+          "sh ../../tools/odin-lint/strict-odin.sh check test_support -no-entry-point -vet -strict-style -vet-tabs",
           "sh ../../tools/odin-lint/strict-odin.sh check src -target:js_wasm32 -no-entry-point -vet -strict-style -vet-tabs",
           "sh ../../tools/odin-lint/strict-odin.sh --native-stb check desktop -collection:pixora=. -target:linux_amd64 -no-entry-point -vet -strict-style -vet-tabs",
           "sh ../../tools/odin-lint/strict-odin.sh --native-stb check desktop -collection:pixora=. -target:windows_amd64 -no-entry-point -vet -strict-style -vet-tabs",

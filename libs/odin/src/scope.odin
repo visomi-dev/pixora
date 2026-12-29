@@ -15,7 +15,9 @@ Registration :: struct {
 @(private)
 Scope_State :: struct {
 	key: Key,
-	disposing: bool,
+	disposing, disposal_queued: bool,
+	previous_disposal, next_disposal: ^Scope_State,
+	before_dispose: Callback,
 	parent, first_child, last_child, previous_sibling, next_sibling: ^Scope_State,
 	last_cleanup: ^Registration_State,
 	values: ^Node,
@@ -75,15 +77,40 @@ unregister :: proc(registration: Registration) {
 }
 
 // Disposes descendants then invokes cleanups in reverse registration order.
+// Disposal of a scope borrowed by a notification completes when the borrow ends.
 dispose :: proc(scope: Scope) {
 	owner, _ := lookup_slot(scope.key).(^Scope_State)
 
-	if owner == nil || owner.disposing {
+	if owner == nil || owner.disposing { return }
+
+	if scope_is_borrowed(owner) {
+		scope_queue_disposal(owner)
+
 		return
 	}
 
+	scope_dispose(owner)
+}
+
+@(private)
+scope_before_dispose :: proc(scope: Scope, data: ^$D, callback: proc(data: ^D), loc := #caller_location) {
+	owner := require_scope(scope, loc)
+
+	assert(owner.before_dispose.run == nil)
+	owner.before_dispose = make_callback(data, callback)
+}
+
+@(private)
+scope_dispose :: proc(owner: ^Scope_State) {
+	guard: Scope_Borrow
+
+	scope_borrow(&guard, {owner.key})
+	defer scope_return(&guard)
+
+	if owner.before_dispose.run != nil { invoke_cleanup(owner.before_dispose) }
+
+	scope_unqueue_disposal(owner)
 	owner.disposing = true
-	detach_child(owner)
 
 	// Drop graph edges before any disposal callback can write to the graph.
 	for owner.values != nil {
@@ -93,7 +120,7 @@ dispose :: proc(scope: Scope) {
 		retire_node(node)
 	}
 	for owner.first_child != nil {
-		dispose(Scope{owner.first_child.key})
+		scope_dispose(owner.first_child)
 	}
 	for owner.last_cleanup != nil {
 		entry := owner.last_cleanup
@@ -103,6 +130,7 @@ dispose :: proc(scope: Scope) {
 		invoke_cleanup(callback)
 	}
 
+	detach_child(owner)
 	release_slot(owner.key)
 	free(owner, state.allocator)
 	collect_retired()

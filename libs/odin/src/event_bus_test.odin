@@ -5,6 +5,8 @@ package pixora
 import "core:slice"
 import "core:testing"
 
+import "../test_support"
+
 @(private)
 Test_Event :: enum {
 	Ping,
@@ -41,6 +43,8 @@ mutate_subscriptions :: proc(probe: ^Bus_Probe, _payload: int) -> string {
 
 @(test)
 bus_delivers_in_order_and_removes_once_before_recursion :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	probe := Bus_Probe {
 		scope = scope_create(),
 	}
@@ -60,6 +64,8 @@ bus_delivers_in_order_and_removes_once_before_recursion :: proc(t: ^testing.T) {
 
 @(test)
 bus_skips_removed_and_new_subscriptions_and_reports_handler_errors :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	probe := Bus_Probe {
 		scope = scope_create(),
 	}
@@ -82,6 +88,8 @@ bus_skips_removed_and_new_subscriptions_and_reports_handler_errors :: proc(t: ^t
 
 @(test)
 bus_subscriptions_follow_explicit_scope_and_owner_disposal :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	probe := Bus_Probe {
 		scope = scope_create(),
 	}

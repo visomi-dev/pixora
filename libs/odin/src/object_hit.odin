@@ -1,15 +1,37 @@
 package pixora
 
-// Returns the topmost visible retained object whose geometry contains a world point, or nil.
-// Ancestor masks and visibility apply even when starting the query below the scene root.
-object_hit_test :: proc(root: ^Object, point: Vec2) -> ^Object {
-	for parent := root.parent; parent != nil; parent = parent.parent {
-		if !object_drawable(parent) { return nil }
+// Geometry queries include passive objects. Interaction queries follow the nearest Static ancestor.
+Hit_Mode :: enum {
+	Geometry,
+	Interaction,
+}
 
-		if parent.mask != nil && !hit_mask(parent.mask, object_world_transform(parent), point) { return nil }
+// Returns the topmost visible retained hit, respecting transforms, masks and the selected hit mode.
+object_hit_test :: proc(root: ^Object, point: Vec2, mode: Hit_Mode = .Geometry) -> ^Object {
+	return object_hit_test_at(root, {point, mode, max(u64)})
+}
+
+@(private)
+object_hit_test_at :: proc(root: ^Object, query: Hit_Query) -> ^Object {
+	for parent := root.parent; parent != nil; parent = parent.parent {
+		if !object_drawable(parent) || hit_blocked(parent, query.mode, query.sequence) { return nil }
+
+		if parent.mask != nil && !hit_mask(parent.mask, object_world_transform(parent), query.point) { return nil }
 	}
 
-	return hit_object(root, object_world_transform(root.parent), point)
+	return hit_object(root, object_world_transform(root.parent), query, nil)
+}
+
+@(private)
+Hit_Query :: struct {
+	point: Vec2,
+	mode: Hit_Mode,
+	sequence: u64,
+}
+
+@(private)
+hit_blocked :: proc(obj: ^Object, mode: Hit_Mode, sequence: u64) -> bool {
+	return mode == .Interaction && (obj.input_blocked || obj.input_since > sequence || obj.interaction == .None)
 }
 
 @(private)
@@ -25,27 +47,48 @@ object_drawable :: proc(obj: ^Object) -> bool {
 }
 
 @(private)
-hit_object :: proc(obj: ^Object, parent: Affine, point: Vec2) -> ^Object {
-	if !object_drawable(obj) { return nil }
+hit_object :: proc(obj: ^Object, parent: Affine, query: Hit_Query, interactive: ^Object) -> ^Object {
+	if !object_drawable(obj) || hit_blocked(obj, query.mode, query.sequence) { return nil }
 
 	affine := affine_compose(parent, object_transform(obj))
 	inverse, ok := affine_inverse(affine)
 
-	if !ok || !hit_mask(obj.mask, affine, point) { return nil }
+	if !ok || !hit_mask(obj.mask, affine, query.point) { return nil }
+
+	return hit_local(obj, affine, affine_point(inverse, query.point), query, interactive)
+}
+
+@(private)
+hit_local :: proc(obj: ^Object, affine: Affine, local: Vec2, query: Hit_Query, interactive: ^Object) -> ^Object {
+	circle, has_circle := obj.hit_circle.?
+	use_circle := query.mode == .Interaction && has_circle
+
+	if use_circle && !hit_circle(circle, local) { return nil }
+
+	target := obj if query.mode == .Geometry || obj.interaction == .Static else interactive
 
 	for child := obj.last_child; child != nil; child = child.previous {
-		if hit := hit_object(child, affine, point); hit != nil { return hit }
+		if hit := hit_object(child, affine, query, target if query.mode == .Interaction else nil); hit != nil {
+			return hit
+		}
 	}
 
-	local := affine_point(inverse, point)
+	if target == nil || use_circle { return target }
 
 	if obj.kind == .Graphics {
-		if graphics_contains(&obj.graphics, local) { return obj }
+		if graphics_contains(&obj.graphics, local) { return target }
 	} else if rect_contains(object_content_rect(obj), local) {
-		return obj
+		return target
 	}
 
 	return nil
+}
+
+@(private)
+hit_circle :: proc(circle: Hit_Circle, point: Vec2) -> bool {
+	offset := point - circle.center
+
+	return circle.radius > 0 && offset.x * offset.x + offset.y * offset.y <= circle.radius * circle.radius
 }
 
 @(private)

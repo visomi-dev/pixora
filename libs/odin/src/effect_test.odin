@@ -4,8 +4,12 @@ package pixora
 
 import "core:testing"
 
+import "../test_support"
+
 @(test)
 cleans_up_before_rerunning_and_unsubscribes_when_its_scope_is_disposed :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	Fixture :: struct {
 		source: Signal(int),
 		derived: Computed(int),
@@ -13,7 +17,7 @@ cleans_up_before_rerunning_and_unsubscribes_when_its_scope_is_disposed :: proc(t
 		calls: [4]int,
 		count: int,
 	}
-	source_scope := heap_test_scope()
+	source_scope := scope_create()
 	defer dispose(source_scope)
 	scope := scope_create()
 	data := Fixture {
@@ -39,6 +43,8 @@ cleans_up_before_rerunning_and_unsubscribes_when_its_scope_is_disposed :: proc(t
 
 @(test)
 can_be_disposed_early_and_unregisters_from_its_owner :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	Fixture :: struct {
 		source: Signal(int),
 		runs, cleanups: int,
@@ -64,12 +70,14 @@ can_be_disposed_early_and_unregisters_from_its_owner :: proc(t: ^testing.T) {
 
 @(test)
 releases_an_effect_when_its_first_run_disposes_its_scope :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	Fixture :: struct {
 		source: Signal(int),
 		scope: Scope,
 		runs, cleanups: int,
 	}
-	source_scope := heap_test_scope()
+	source_scope := scope_create()
 	defer dispose(source_scope)
 	data := Fixture {
 		source = signal(source_scope, 0),
@@ -91,6 +99,8 @@ releases_an_effect_when_its_first_run_disposes_its_scope :: proc(t: ^testing.T) 
 
 @(test)
 runs_effect_cleanups_in_scope_registration_order :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	Fixture :: struct {
 		items: [4]int,
 		count: int,
@@ -116,12 +126,14 @@ runs_effect_cleanups_in_scope_registration_order :: proc(t: ^testing.T) {
 
 @(test)
 stopping_during_a_rerun_waits_for_the_callback_to_return :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	Fixture :: struct {
 		source: Signal(bool),
 		handle: Effect,
 		runs, cleanups, cleanups_during_stop: int,
 	}
-	scope := heap_test_scope()
+	scope := scope_create()
 	defer dispose(scope)
 	data := Fixture {
 		source = signal(scope, false),
@@ -145,13 +157,17 @@ stopping_during_a_rerun_waits_for_the_callback_to_return :: proc(t: ^testing.T) 
 
 @(test)
 stopping_from_cleanup_skips_the_rerun :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	Fixture :: struct {
+		test: ^testing.T,
 		scope: Scope,
 		source: Signal(bool),
 		runs, cleanups: int,
 	}
-	scope := heap_test_scope()
+	scope := scope_create()
 	data := Fixture {
+		test = t,
 		scope = scope,
 		source = signal(scope, false),
 	}
@@ -162,6 +178,7 @@ stopping_from_cleanup_skips_the_rerun :: proc(t: ^testing.T) {
 		on_cleanup(f, proc(cleaned: ^Fixture) {
 			cleaned.cleanups += 1
 			dispose(cleaned.scope)
+			testing.expect(cleaned.test, !disposed(cleaned.scope))
 		})
 	})
 	set(data.source, true)
@@ -172,11 +189,13 @@ stopping_from_cleanup_skips_the_rerun :: proc(t: ^testing.T) {
 
 @(test)
 disposing_a_scope_removes_its_effects_from_an_open_batch :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	Fixture :: struct {
 		source: Signal(int),
 		runs: int,
 	}
-	owner := heap_test_scope()
+	owner := scope_create()
 	defer dispose(owner)
 	effect_scope := create_child(owner)
 	data := Fixture {
@@ -199,6 +218,8 @@ disposing_a_scope_removes_its_effects_from_an_open_batch :: proc(t: ^testing.T) 
 when !testing.INLINE {
 	@(test)
 	effect_requires_a_live_scope :: proc(t: ^testing.T) {
+		context.allocator = test_support.heap_allocator(t)
+
 		scope := scope_create()
 
 		dispose(scope)

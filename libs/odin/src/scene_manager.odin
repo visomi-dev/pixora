@@ -1,5 +1,7 @@
 package pixora
 
+import "base:runtime"
+
 // Result of registering a scene or finishing a queued change.
 Scene_Status :: enum {
 	Pending,
@@ -23,13 +25,14 @@ Scene_Result :: struct {
 Scene_Manager :: struct($Payload: typeid) {
 	owner: Scope,
 	root: ^Object,
+	input: ^Input,
 	definitions: map[string]Scene_Definition(Payload),
 	queue: [dynamic]Scene_Request(Payload),
 	head: int,
 	candidate: ^Scene_Entry,
 	entries: [dynamic]^Scene_Entry,
 	keys: [dynamic]string,
-	closed: bool,
+	closed, reap_pending: bool,
 }
 
 @(private)
@@ -58,7 +61,9 @@ Scene_Request :: struct($Payload: typeid) {
 Scene_Entry :: struct {
 	scene: Scene,
 	key: string,
-	modal: bool,
+	modal, detached, released: bool,
+	reap: ^bool,
+	allocator: runtime.Allocator,
 }
 
 // Registers a setup callback. Keep its data and key alive for the app's lifetime.
@@ -121,10 +126,11 @@ scene_settle :: proc(receipt: ^Scene_Result, status: Scene_Status, error := "") 
 }
 
 @(private)
-scene_manager_init :: proc(manager: ^Scene_Manager($Payload), owner: Scope, root: ^Object) {
+scene_manager_init :: proc(manager: ^Scene_Manager($Payload), owner: Scope, root: ^Object, input: ^Input) {
 	manager^ = {
 		owner = owner,
 		root = root,
+		input = input,
 	}
 	manager.queue.allocator = context.allocator
 	manager.entries.allocator = context.allocator
@@ -144,10 +150,27 @@ scene_begin :: proc(manager: ^Scene_Manager($Payload), request: Scene_Request(Pa
 
 	manager.candidate = entry
 	entry.key, entry.modal = request.key, request.modal
-	scene_init(&entry.scene, manager.owner)
-	failure := definition.setup(definition.data, &entry.scene, request.payload)
+	entry.reap = &manager.reap_pending
+	entry.allocator = manager.entries.allocator
+	scene_init(entry, manager.root.scope)
+	failure := scene_setup(entry, definition, request.payload)
 
-	return {.Succeeded, ""} if failure == "" else {.Setup_Failed, failure}
+	if failure != "" { return {.Setup_Failed, failure} }
+
+	if disposed(entry.scene.scope) { return {.Setup_Failed, "Scene disposed during setup"} }
+
+	return {.Succeeded, ""}
+}
+
+@(private)
+scene_setup :: proc(entry: ^Scene_Entry, definition: Scene_Definition($Payload), payload: Payload) -> string {
+	scene := &entry.scene
+	guard: Scope_Borrow
+
+	scope_borrow(&guard, scene.scope, scene.root_scope)
+	defer scope_return(&guard)
+
+	return definition.setup(definition.data, scene, payload)
 }
 
 @(private)
@@ -195,6 +218,8 @@ scene_attempt :: proc(
 
 	if prepared.error != "" { return {.Prepare_Failed, prepared.error} }
 
+	if disposed(entry.scene.scope) { return {.Prepare_Failed, "Scene disposed during preparation"} }
+
 	if prepared.pending || manager.closed { return {} }
 
 	if !scene_attach(manager, entry) { return {.Attach_Failed, ""} }
@@ -210,7 +235,7 @@ scene_attach :: proc(manager: ^Scene_Manager($Payload), entry: ^Scene_Entry) -> 
 
 	if disposed(scene.root_scope) || scene.root.parent != nil { return false }
 
-	// Keep the scene scope independent so preparation can cancel before its display is destroyed.
+	// Keep the display under the scene scope so preparation can cancel before the display is destroyed.
 	link_object(scene.root, manager.root, nil)
 
 	return true
@@ -230,7 +255,8 @@ scene_commit :: proc(
 	append(&manager.entries, entry)
 	manager.candidate = nil
 	scene_publish(manager, report)
-	store_scene_error(report, scene_notify(&entry.scene, .Enter))
+
+	if !manager.closed { store_scene_error(report, scene_notify(&entry.scene, .Enter)) }
 }
 
 @(private)
@@ -238,10 +264,14 @@ scene_publish :: proc(manager: ^Scene_Manager($Payload), report: ^string) {
 	clear(&manager.keys)
 	for entry in manager.entries { append(&manager.keys, entry.key) }
 
+	scene_route_input(manager, report)
+
 	blocked := false
 
 	for i := len(manager.entries) - 1; i >= 0; i -= 1 {
 		entry := manager.entries[i]
+
+		if disposed(entry.scene.scope) { continue }
 
 		if peek(entry.scene.paused) != blocked {
 			set(entry.scene.paused, blocked)
@@ -250,6 +280,48 @@ scene_publish :: proc(manager: ^Scene_Manager($Payload), report: ^string) {
 
 		blocked = blocked || entry.modal
 	}
+}
+
+@(private)
+scene_route_input :: proc(manager: ^Scene_Manager($Payload), report: ^string) {
+	input := manager.input
+	modal := false
+
+	for entry in manager.entries { modal = modal || entry.modal }
+
+	root := manager.root
+
+	if modal { root = manager.entries[len(manager.entries) - 1].scene.root }
+
+	route := pointer_ref(manager.root)
+
+	if modal {
+		top := &manager.entries[len(manager.entries) - 1].scene
+
+		route = {top.root, top.root_scope}
+	}
+
+	if route != input.pointer.root {
+		input.pointer.root = route
+		input.pointer.since = input.sequence + 1
+	}
+
+	_ = batch()
+
+	input_activate(&input.view, !modal, input, report)
+	for entry in manager.entries {
+		scene := &entry.scene
+		active := !disposed(scene.scope) && (!modal || scene.root == root)
+
+		input_activate(&scene.input, active, input, report)
+
+		if !disposed(scene.root_scope) {
+			scene.root.input_blocked = !active
+			scene.root.input_since = scene.input.since
+		}
+	}
+
+	pointer_prune_route(&input.pointer, report)
 }
 
 @(private)
@@ -273,8 +345,15 @@ scene_finish :: proc(manager: ^Scene_Manager($Payload), receipt: ^Scene_Result, 
 scene_remove_top :: proc(manager: ^Scene_Manager($Payload), report: ^string) {
 	entry := pop(&manager.entries)
 
-	store_scene_error(report, scene_release(&entry.scene, true))
-	free(entry, manager.entries.allocator)
+	scene := &entry.scene
+
+	if !disposed(scene.root_scope) { scene.root.input_blocked = true }
+
+	input_activate(&scene.input, false, manager.input, report)
+	pointer_prune_route(&manager.input.pointer, report)
+	dispose(scene.preparation)
+	store_scene_error(report, scene_notify(scene, .Exit))
+	scene_detach(entry)
 }
 
 @(private)
@@ -284,8 +363,38 @@ scene_drop_candidate :: proc(manager: ^Scene_Manager($Payload)) {
 	if entry == nil { return }
 
 	manager.candidate = nil
-	scene_release(&entry.scene, false)
-	free(entry, manager.entries.allocator)
+	scene_detach(entry)
+}
+
+@(private)
+scene_reap :: proc(manager: ^Scene_Manager($Payload), report: ^string) {
+	if manager.closed || !manager.reap_pending { return }
+
+	manager.reap_pending = false
+	count := len(manager.entries)
+
+	for i := count - 1; i >= 0; i -= 1 {
+		entry := manager.entries[i]
+
+		if !entry.released { continue }
+
+		ordered_remove(&manager.entries, i)
+		scene_detach(entry)
+	}
+
+	if len(manager.entries) != count { scene_publish(manager, report) }
+}
+
+@(private)
+scene_detach :: proc(entry: ^Scene_Entry) {
+	// Stack removal can run inside a callback that still borrows the scene.
+	entry.detached = true
+
+	if entry.released {
+		free(entry, entry.allocator)
+	} else {
+		dispose(entry.scene.scope)
+	}
 }
 
 @(private)
@@ -311,12 +420,17 @@ scene_manager_update :: proc(manager: ^Scene_Manager($Payload), ms: f64, dirty: 
 
 		scene := &entry.scene
 
-		if !peek(scene.paused) { scene_update(scene, manager, ms, dirty, report) }
+		if !disposed(scene.scope) && !peek(scene.paused) { scene_update(scene, manager, ms, dirty, report) }
 	}
 }
 
 @(private)
 scene_update :: proc(scene: ^Scene, manager: ^Scene_Manager($Payload), ms: f64, dirty: ^bool, report: ^string) {
+	guard: Scope_Borrow
+
+	scope_borrow(&guard, scene.scope, scene.root_scope)
+	defer scope_return(&guard)
+
 	if scene.tweens.first != nil {
 		dirty^ = true
 		tweens_advance(&scene.tweens, f32(ms))

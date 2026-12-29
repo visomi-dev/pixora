@@ -1,9 +1,10 @@
 package pixora
 
-// An independent synchronous bus. Keep it at a stable address until its owner disposes it.
+// An independent synchronous bus. Keep its storage alive through delivery and owner disposal.
 Event_Bus :: struct($Key, $Payload: typeid) {
 	entries: [dynamic]^Event_Entry(Key, Payload),
 	owner: Registration,
+	scope: Scope,
 	serial: u64,
 	emitting: int,
 	closed: bool,
@@ -19,6 +20,7 @@ Event_Entry :: struct($Key, $Payload: typeid) {
 	id: Event_Subscription,
 	once, removed: bool,
 	cleanup: Registration,
+	owner: Scope,
 	data: rawptr,
 	handler: proc(data: rawptr, payload: Payload) -> string,
 }
@@ -27,6 +29,7 @@ Event_Entry :: struct($Key, $Payload: typeid) {
 event_bus_init :: proc(bus: ^Event_Bus($Key, $Payload), owner: Scope) {
 	assert(bus.emitting == 0 && bus.owner == {})
 	bus.closed = false
+	bus.scope = owner
 	bus.entries.allocator = context.allocator
 	bus.owner = on_destroy(owner, bus, event_bus_destroy)
 }
@@ -81,7 +84,7 @@ event_add :: proc(
 	entry := new(Event_Entry(Key, Payload), allocator)
 
 	bus.serial += 1
-	entry^ = {bus, key, Event_Subscription(bus.serial), once, false, {}, handler.data, handler.run}
+	entry^ = {bus, key, Event_Subscription(bus.serial), once, false, {}, owner, handler.data, handler.run}
 	append(&bus.entries, entry)
 	entry.cleanup = on_destroy(owner, entry, event_detach)
 
@@ -106,9 +109,17 @@ event_clear :: proc(bus: ^Event_Bus($Key, $Payload)) {
 	event_compact(bus)
 }
 
-// Delivers in subscription order and returns the first handler error after delivery completes.
+// Delivers in subscription order and returns the first handler error. The bus owner stays alive through the emission
+// and each listener can use its live scope through its callback. Explicit removal still takes effect immediately.
 event_emit :: proc(bus: ^Event_Bus($Key, $Payload), key: Key, payload: Payload) -> (error: string) {
 	count := len(bus.entries)
+
+	if count == 0 { return }
+
+	guard: Scope_Borrow
+
+	scope_borrow(&guard, bus.scope)
+	defer scope_return(&guard)
 
 	bus.emitting += 1
 	defer event_end_emit(bus)
@@ -119,6 +130,11 @@ event_emit :: proc(bus: ^Event_Bus($Key, $Payload), key: Key, payload: Payload) 
 		if entry.removed || entry.key != key { continue }
 
 		if entry.once { event_mark_removed(entry) }
+
+		listener: Scope_Borrow
+
+		scope_borrow(&listener, entry.owner)
+		defer scope_return(&listener)
 
 		failure := entry.handler(entry.data, payload)
 

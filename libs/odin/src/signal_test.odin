@@ -5,8 +5,12 @@ package pixora
 import "core:mem"
 import "core:testing"
 
+import "../test_support"
+
 @(test)
 recomputes_a_diamond_once_without_observing_intermediate_values :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	Fixture :: struct {
 		source: Signal(int),
 		left, right, total: Computed(int),
@@ -43,6 +47,8 @@ recomputes_a_diamond_once_without_observing_intermediate_values :: proc(t: ^test
 
 @(test)
 batches_writes_and_leaves_untracked_reads_out_of_the_dependencies :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	Fixture :: struct {
 		x, y, offset: Signal(int),
 		offset_value: Computed(int),
@@ -88,6 +94,8 @@ batches_writes_and_leaves_untracked_reads_out_of_the_dependencies :: proc(t: ^te
 
 @(test)
 reverted_batch_skips_readers_that_did_not_see_the_intermediate_value :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	Fixture :: struct {
 		source: Signal(int),
 		derived: Computed(int),
@@ -120,6 +128,8 @@ reverted_batch_skips_readers_that_did_not_see_the_intermediate_value :: proc(t: 
 
 @(test)
 updates_dynamic_dependencies_and_skips_equal_signal_writes :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	Fixture :: struct {
 		use_left: Signal(bool),
 		left, right: Signal(int),
@@ -161,6 +171,8 @@ updates_dynamic_dependencies_and_skips_equal_signal_writes :: proc(t: ^testing.T
 
 @(test)
 unchanged_computed_does_not_rerun_its_readers :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	Fixture :: struct {
 		source: Signal(int),
 		parity: Computed(int),
@@ -190,6 +202,8 @@ unchanged_computed_does_not_rerun_its_readers :: proc(t: ^testing.T) {
 
 @(test)
 allows_an_effect_to_write_to_its_own_dependency_until_it_settles :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	Fixture :: struct {
 		source: Signal(int),
 		runs: int,
@@ -214,11 +228,13 @@ allows_an_effect_to_write_to_its_own_dependency_until_it_settles :: proc(t: ^tes
 
 @(test)
 allows_a_computed_to_dispose_its_own_scope_mid_run :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	Fixture :: struct {
 		scope: Scope,
 		source: Signal(int),
 	}
-	scope := heap_test_scope()
+	scope := scope_create()
 	data := Fixture {
 		scope = scope,
 		source = signal(scope, 5),
@@ -237,6 +253,8 @@ allows_a_computed_to_dispose_its_own_scope_mid_run :: proc(t: ^testing.T) {
 
 @(test)
 reclaims_cross_scope_edges_values_and_shared_tables :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	Fixture :: struct {
 		active: Signal(bool),
 		source: Signal(int),
@@ -252,10 +270,15 @@ reclaims_cross_scope_edges_values_and_shared_tables :: proc(t: ^testing.T) {
 
 	caller_allocator := context.allocator
 
+	graph_scope :: proc(tracker: ^mem.Tracking_Allocator) -> Scope {
+		context.allocator = mem.tracking_allocator(tracker)
+
+		return scope_create()
+	}
+
 	for _ in 0 ..< 4 {
-		tracker: mem.Tracking_Allocator
-		owner := heap_test_scope(&tracker)
-		defer mem.tracking_allocator_destroy(&tracker)
+		tracker := test_support.heap_tracker(t)
+		owner := graph_scope(tracker)
 		data := Fixture {
 			active = signal(owner, false),
 			caller_allocator = caller_allocator,
@@ -294,6 +317,8 @@ reclaims_cross_scope_edges_values_and_shared_tables :: proc(t: ^testing.T) {
 when !testing.INLINE {
 	@(test)
 	get_rejects_a_stale_signal_after_its_slot_is_reused :: proc(t: ^testing.T) {
+		context.allocator = test_support.heap_allocator(t)
+
 		scope := scope_create()
 		old := signal(scope, 1)
 
@@ -312,6 +337,8 @@ when !testing.INLINE {
 
 	@(test)
 	peek_rejects_a_stale_computed :: proc(t: ^testing.T) {
+		context.allocator = test_support.heap_allocator(t)
+
 		scope := scope_create()
 		source := signal(scope, 0)
 		value := computed(scope, &source, proc(s: ^Signal(int)) -> int { return get(s^) })
@@ -323,6 +350,8 @@ when !testing.INLINE {
 
 	@(test)
 	set_reports_the_stale_handle_at_the_caller_location :: proc(t: ^testing.T) {
+		context.allocator = test_support.heap_allocator(t)
+
 		check :: proc(test: ^testing.T, value: Signal(int), loc := #caller_location) {
 			testing.expect_assert(test, loc)
 			set(value, 2, loc)

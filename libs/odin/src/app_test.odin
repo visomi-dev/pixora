@@ -4,6 +4,8 @@ package pixora
 
 import "core:testing"
 
+import "../test_support"
+
 @(private)
 Empty_Payload :: struct {}
 
@@ -32,6 +34,8 @@ app_probe_submit :: proc(probe: ^App_Probe, render: App_Render) -> bool {
 
 @(test)
 app_idles_without_building_or_submitting_and_coalesces_requests :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	app: App(Empty_Payload)
 	probe := App_Probe {
 		app = &app,
@@ -65,6 +69,8 @@ app_idles_without_building_or_submitting_and_coalesces_requests :: proc(t: ^test
 
 @(test)
 app_retries_submission_and_keeps_redraws_requested_during_submission :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	app: App(Empty_Payload)
 	probe := App_Probe {
 		app = &app,
@@ -88,6 +94,8 @@ app_retries_submission_and_keeps_redraws_requested_during_submission :: proc(t: 
 
 @(test)
 app_redraws_bound_scene_changes_and_every_visible_tick_in_always_mode :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	modes := [?]bool{false, true}
 
 	for always in modes {
@@ -119,6 +127,8 @@ app_redraws_bound_scene_changes_and_every_visible_tick_in_always_mode :: proc(t:
 
 @(test)
 viewport_fit_publishes_only_at_frame_start_and_clips :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	app: App(Empty_Payload)
 	probe := App_Probe {
 		app = &app,
@@ -154,6 +164,8 @@ viewport_fit_publishes_only_at_frame_start_and_clips :: proc(t: ^testing.T) {
 
 @(test)
 viewport_resize_handles_collapsed_mount_late_insets_and_density :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	app: App(Empty_Payload)
 	probe := App_Probe {
 		app = &app,
@@ -183,6 +195,8 @@ viewport_resize_handles_collapsed_mount_late_insets_and_density :: proc(t: ^test
 
 @(test)
 app_redraws_graphics_effects_and_scene_tweens_then_goes_idle :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	app: App(Empty_Payload)
 	probe := App_Probe {
 		app = &app,
@@ -222,6 +236,8 @@ app_redraws_graphics_effects_and_scene_tweens_then_goes_idle :: proc(t: ^testing
 
 @(test)
 drawing_order_parent_and_mask_changes_wake_idle_apps :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	app, other: App(Empty_Payload)
 	probe := App_Probe {
 		app = &app,
@@ -269,6 +285,8 @@ drawing_order_parent_and_mask_changes_wake_idle_apps :: proc(t: ^testing.T) {
 
 @(test)
 placement_uses_actual_backing_dimensions_in_resize_and_fit :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	fluid := viewport_placement({400, 240}, {})
 	fitted := viewport_placement({500.5, 300}, {200, 150})
 

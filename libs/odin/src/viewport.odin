@@ -133,3 +133,23 @@ viewport_safe_area :: proc(placement: Viewport_Placement, safe: Maybe(Rect), log
 viewport_clamp :: proc(value, low, high: Vec2) -> Vec2 {
 	return {clamp(value.x, low.x, high.x), clamp(value.y, low.y, high.y)}
 }
+
+// Maps surface coordinates using the newest host measurement, including points in the letterbox.
+viewport_pointer :: proc(view: ^Viewport, event: Pointer_Event) -> (Pointer_Event, bool) {
+	placement := viewport_placement(view.desired.size, view.design)
+
+	return pointer_in_placement(placement, event)
+}
+
+// Converts a surface sample into logical coordinates and records whether it lies in the visible placement.
+pointer_in_placement :: proc(placement: Viewport_Placement, sample: Pointer_Event) -> (Pointer_Event, bool) {
+	if placement.scale <= 0 || min(placement.size.x, placement.size.y) <= 0 { return sample, false }
+
+	event := sample
+	relative := event.position - placement.offset
+
+	event.position = relative / placement.scale
+	event.inside = relative.x >= 0 && relative.y >= 0 && relative.x < placement.size.x && relative.y < placement.size.y
+
+	return event, true
+}

@@ -5,6 +5,8 @@ package pixora
 import "core:slice"
 import "core:testing"
 
+import "../test_support"
+
 @(private)
 Test_Payload :: struct {
 	id: string,
@@ -145,6 +147,8 @@ probe_start :: proc(t: ^testing.T, app: ^App(Test_Payload), probe: ^Scene_Probe)
 
 @(test)
 scene_commits_one_request_per_frame_and_preserves_payload_and_fifo :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	app: App(Test_Payload)
 	probe: Scene_Probe
 	first, second: Scene_Result
@@ -200,6 +204,8 @@ scene_commits_one_request_per_frame_and_preserves_payload_and_fifo :: proc(t: ^t
 
 @(test)
 scene_modal_order_pauses_resumes_and_exits_top_to_bottom :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	app: App(Test_Payload)
 	probe: Scene_Probe
 
@@ -274,6 +280,8 @@ scene_modal_order_pauses_resumes_and_exits_top_to_bottom :: proc(t: ^testing.T) 
 
 @(test)
 scene_pending_and_failed_preparation_keep_the_old_stack_running :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	app: App(Test_Payload)
 	probe: Scene_Probe
 	change: Scene_Result
@@ -319,6 +327,8 @@ scene_pending_and_failed_preparation_keep_the_old_stack_running :: proc(t: ^test
 
 @(test)
 scene_destroy_cancels_preparation_and_pending_requests :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	app: App(Test_Payload)
 	probe: Scene_Probe
 	active, queued: Scene_Result
@@ -348,6 +358,8 @@ scene_destroy_cancels_preparation_and_pending_requests :: proc(t: ^testing.T) {
 
 @(test)
 scene_can_destroy_app_during_setup_without_preparing_or_drawing :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	app: App(Test_Payload)
 	probe: Scene_Probe
 	change: Scene_Result
@@ -366,6 +378,8 @@ scene_can_destroy_app_during_setup_without_preparing_or_drawing :: proc(t: ^test
 
 @(test)
 scene_waits_for_success_before_running_later_preparation_and_entering :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	app: App(Test_Payload)
 	probe: Scene_Probe
 	change: Scene_Result
@@ -392,6 +406,8 @@ scene_waits_for_success_before_running_later_preparation_and_entering :: proc(t:
 
 @(test)
 scene_reports_invalid_requests_and_leaves_the_base_in_place_on_pop :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	app: App(Test_Payload)
 	probe: Scene_Probe
 	push, missing, failed, base, pop: Scene_Result

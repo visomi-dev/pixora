@@ -128,14 +128,15 @@ load_path :: proc(walk: ^Walk, expr: ^ast.Expr, depth: int) -> (string, bool) {
 
 check_boundary :: proc(walk: ^Walk, request: string, pos: tokenizer.Pos, is_import: bool) {
 	source := walk.file.tree.fullpath
+	dest := resolve_request(walk, request)
+	real_dest := "" if dest == "" else workspace_path(dest)
+
+	if test_support_import(walk.file, pos, dest, real_dest, is_import) { return }
 
 	collection, _, raw_path := strings.partition(request, ":")
 	vendor_path := filepath.clean(raw_path) or_else raw_path
 
 	if is_import && platform_import_denied(walk.file, pos, collection, vendor_path) { return }
-
-	dest := resolve_request(walk, request)
-	real_dest := "" if dest == "" else workspace_path(dest)
 
 	if strings.has_prefix(source, "libs/odin/") {
 		check_library_boundary(walk.file, pos, collection, dest, real_dest)
@@ -148,6 +149,18 @@ check_boundary :: proc(walk: ^Walk, request: string, pos: tokenizer.Pos, is_impo
 	if is_import && app_src_file(source) && (desktop_package(dest) || desktop_package(real_dest)) {
 		report(walk.file, pos, .Boundaries, "An app's src package cannot import a desktop package.")
 	}
+}
+
+test_support_import :: proc(file: ^Source_File, pos: tokenizer.Pos, dest, real_dest: string, is_import: bool) -> bool {
+	root := "libs/odin/test_support"
+
+	if !is_import || !(package_path(dest, root) || package_path(real_dest, root)) { return false }
+
+	if !strings.has_suffix(file.tree.fullpath, "_test.odin") {
+		report(file, pos, .Boundaries, "Import Odin test support only from test files.")
+	}
+
+	return true
 }
 
 check_library_boundary :: proc(file: ^Source_File, pos: tokenizer.Pos, collection, dest, real_dest: string) {

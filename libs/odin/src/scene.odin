@@ -19,6 +19,7 @@ Scene :: struct {
 	root: ^Object,
 	scope, preparation: Scope,
 	paused: Signal(bool),
+	input: Input_View,
 	tweens: Tweens,
 	root_scope: Scope,
 	notices: [dynamic]Scene_Listener,
@@ -62,12 +63,17 @@ scene_on_update :: proc(scene: ^Scene, data: ^$D, run: proc(data: ^D, ms: f64) -
 }
 
 @(private)
-scene_init :: proc(scene: ^Scene, owner: Scope) {
+scene_init :: proc(entry: ^Scene_Entry, owner: Scope) {
+	scene := &entry.scene
+
 	scene.scope = create_child(owner)
+	scope_before_dispose(scene.scope, scene, scene_close)
+	on_destroy(scene.scope, entry, scene_disposed)
 	scene.root = object_create(scene.scope)
 	scene.root_scope = scene.root.scope
 	scene.preparation = create_child(scene.scope)
 	scene.paused = signal(scene.scope, false)
+	input_view_init(&scene.input, scene.scope)
 	scene.notices.allocator = context.allocator
 	scene.preparers.allocator = context.allocator
 	scene.updates.allocator = context.allocator
@@ -76,6 +82,11 @@ scene_init :: proc(scene: ^Scene, owner: Scope) {
 
 @(private)
 scene_prepare :: proc(scene: ^Scene, closing: ^bool) -> Scene_Preparation {
+	guard: Scope_Borrow
+
+	scope_borrow(&guard, scene.scope, scene.root_scope)
+	defer scope_return(&guard)
+
 	for scene.preparing < len(scene.preparers) && !closing^ {
 		step := scene.preparers[scene.preparing]
 		result := step.run(step.data)
@@ -90,6 +101,13 @@ scene_prepare :: proc(scene: ^Scene, closing: ^bool) -> Scene_Preparation {
 
 @(private)
 scene_notify :: proc(scene: ^Scene, notice: Scene_Notice) -> (error: string) {
+	if disposed(scene.scope) { return }
+
+	guard: Scope_Borrow
+
+	scope_borrow(&guard, scene.scope, scene.root_scope)
+	defer scope_return(&guard)
+
 	for listener in scene.notices {
 		if listener.notice == notice {
 			failure := listener.run(listener.data)
@@ -102,18 +120,25 @@ scene_notify :: proc(scene: ^Scene, notice: Scene_Notice) -> (error: string) {
 }
 
 @(private)
-scene_release :: proc(scene: ^Scene, entered: bool) -> (error: string) {
+scene_close :: proc(scene: ^Scene) {
 	dispose(scene.preparation)
+	dispose(scene.root_scope)
+}
 
-	if entered { error = scene_notify(scene, .Exit) }
+@(private)
+scene_disposed :: proc(entry: ^Scene_Entry) {
+	scene := &entry.scene
 
-	if !disposed(scene.root_scope) { dispose(scene.root_scope) }
-
-	dispose(scene.scope)
 	tweens_destroy(&scene.tweens)
 	delete(scene.notices)
 	delete(scene.preparers)
 	delete(scene.updates)
 
-	return
+	entry.released = true
+
+	if entry.detached {
+		free(entry, entry.allocator)
+	} else {
+		entry.reap^ = true
+	}
 }

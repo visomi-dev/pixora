@@ -283,6 +283,30 @@ checks_boundaries :: proc(t: ^testing.T) {
 }
 
 @(test)
+checks_test_support_imports :: proc(t: ^testing.T) {
+	expect_rule(
+		t,
+		{
+			rule = .Boundaries,
+			pass = "package example\nimport \"../test_support\"\n",
+			pass_path = "libs/odin/src/sample_test.odin",
+			fail = "package example\nimport \"../test_support\"\n",
+			fail_path = "libs/odin/src/sample.odin",
+		},
+	)
+	expect_rule(
+		t,
+		{
+			rule = .Boundaries,
+			pass = "package example\nimport \"pixora:test_support\"\n",
+			pass_path = "apps/native/game/src/sample_test.odin",
+			fail = "package example\nimport \"pixora:test_support\"\n",
+			fail_path = "apps/native/game/src/sample.odin",
+		},
+	)
+}
+
+@(test)
 checks_platform_package_boundaries :: proc(t: ^testing.T) {
 	expect_rule(
 		t,

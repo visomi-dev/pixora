@@ -2,26 +2,9 @@
 
 package pixora
 
-import "base:runtime"
-import "core:mem"
 import "core:testing"
 
-// Use for the first root so ASan sees individual frees. The test runner's
-// rollback allocator keeps freed memory accessible. An optional tracker
-// counts live allocations while still forwarding frees to the heap.
-@(private)
-heap_test_scope :: proc(tracker: ^mem.Tracking_Allocator = nil) -> Scope {
-	allocator := runtime.heap_allocator()
-
-	if tracker != nil {
-		mem.tracking_allocator_init(tracker, allocator)
-		allocator = mem.tracking_allocator(tracker)
-	}
-
-	context.allocator = allocator
-
-	return scope_create()
-}
+import "../test_support"
 
 @(private)
 record_cleanup :: proc(count: ^int) {
@@ -30,6 +13,8 @@ record_cleanup :: proc(count: ^int) {
 
 @(test)
 disposes_children_first_then_cleanups_in_reverse_registration_order :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	Calls :: struct {
 		parent: Scope,
 		order: [5]string,
@@ -41,7 +26,7 @@ disposes_children_first_then_cleanups_in_reverse_registration_order :: proc(t: ^
 		calls.count += 1
 	}
 
-	parent := heap_test_scope()
+	parent := scope_create()
 	child := create_child(parent)
 	sibling := create_child(parent)
 	grandchild := create_child(child)
@@ -80,6 +65,8 @@ disposes_children_first_then_cleanups_in_reverse_registration_order :: proc(t: ^
 
 @(test)
 detaches_a_disposed_child_from_its_parent :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	parent := scope_create()
 	child := create_child(parent)
 	calls: int
@@ -100,6 +87,8 @@ detaches_a_disposed_child_from_its_parent :: proc(t: ^testing.T) {
 
 @(test)
 unregisters_individual_cleanup_registrations_without_running_them :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	scope := scope_create()
 	calls: int
 	reg := on_destroy(scope, &calls, record_cleanup)
@@ -115,6 +104,8 @@ unregisters_individual_cleanup_registrations_without_running_them :: proc(t: ^te
 
 @(test)
 unregisters_a_pending_cleanup_from_another_cleanup :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	scope := scope_create()
 	calls: int
 	reg := on_destroy(scope, &calls, record_cleanup)
@@ -126,6 +117,8 @@ unregisters_a_pending_cleanup_from_another_cleanup :: proc(t: ^testing.T) {
 
 @(test)
 runs_late_cleanup_immediately_on_a_disposed_scope :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
 	scope := scope_create()
 
 	dispose(scope)
@@ -141,6 +134,8 @@ runs_late_cleanup_immediately_on_a_disposed_scope :: proc(t: ^testing.T) {
 when !testing.INLINE {
 	@(test)
 	rejects_creating_a_child_of_a_disposed_scope :: proc(t: ^testing.T) {
+		context.allocator = test_support.heap_allocator(t)
+
 		scope := scope_create()
 
 		dispose(scope)
@@ -150,6 +145,8 @@ when !testing.INLINE {
 
 	@(test)
 	rejects_creating_a_signal_in_a_disposed_scope :: proc(t: ^testing.T) {
+		context.allocator = test_support.heap_allocator(t)
+
 		scope := scope_create()
 
 		dispose(scope)
@@ -159,6 +156,8 @@ when !testing.INLINE {
 
 	@(test)
 	rejects_creating_a_computed_in_a_disposed_scope :: proc(t: ^testing.T) {
+		context.allocator = test_support.heap_allocator(t)
+
 		scope := scope_create()
 
 		dispose(scope)

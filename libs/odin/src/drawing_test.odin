@@ -5,9 +5,13 @@ package pixora
 import "core:mem"
 import "core:testing"
 
+import "../test_support"
+
 @(test)
 tree_inherits_transform_alpha_and_visibility_in_draw_order :: proc(t: ^testing.T) {
-	scope := heap_test_scope()
+	context.allocator = test_support.heap_allocator(t)
+
+	scope := scope_create()
 	defer dispose(scope)
 	root := object_create(scope)
 
@@ -69,9 +73,10 @@ bounds :: proc(vertices: []Vertex) -> [2]Vec2 {
 
 @(test)
 frame_draw_places_shared_meshes_in_order_and_reuses_warm_storage :: proc(t: ^testing.T) {
-	tracker: mem.Tracking_Allocator
-	scope := heap_test_scope(&tracker)
-	defer mem.tracking_allocator_destroy(&tracker)
+	tracker := test_support.heap_tracker(t)
+
+	context.allocator = mem.tracking_allocator(tracker)
+	scope := scope_create()
 	root := object_create(scope)
 	layer := object_add(root, .Frame_Draw)
 	mesh: Graphics
@@ -133,7 +138,9 @@ frame_draw_places_shared_meshes_in_order_and_reuses_warm_storage :: proc(t: ^tes
 
 @(test)
 fill_and_centered_stroke_geometry :: proc(t: ^testing.T) {
-	scope := heap_test_scope()
+	context.allocator = test_support.heap_allocator(t)
+
+	scope := scope_create()
 	defer dispose(scope)
 	root := object_create(scope)
 	filled := object_add(root, .Graphics)
@@ -170,7 +177,9 @@ fill_and_centered_stroke_geometry :: proc(t: ^testing.T) {
 
 @(test)
 vertical_gradient_draws_a_textureless_strip_at_each_stop :: proc(t: ^testing.T) {
-	scope := heap_test_scope()
+	context.allocator = test_support.heap_allocator(t)
+
+	scope := scope_create()
 	defer dispose(scope)
 	art := object_create(scope, .Graphics)
 
@@ -204,9 +213,10 @@ vertical_gradient_draws_a_textureless_strip_at_each_stop :: proc(t: ^testing.T) 
 
 @(test)
 tracks_draw_dependencies_and_reuses_warm_frame_storage :: proc(t: ^testing.T) {
-	tracker: mem.Tracking_Allocator
-	scope := heap_test_scope(&tracker)
-	defer mem.tracking_allocator_destroy(&tracker)
+	tracker := test_support.heap_tracker(t)
+
+	context.allocator = mem.tracking_allocator(tracker)
+	scope := scope_create()
 	Data :: struct {
 		width: Signal(f32),
 		runs: int,
@@ -253,7 +263,9 @@ tracks_draw_dependencies_and_reuses_warm_frame_storage :: proc(t: ^testing.T) {
 
 @(test)
 text_measures_utf8_lines_and_rasterizes_fallback_at_device_scale :: proc(t: ^testing.T) {
-	scope := heap_test_scope()
+	context.allocator = test_support.heap_allocator(t)
+
+	scope := scope_create()
 	defer dispose(scope)
 	display, body: Font
 
@@ -298,9 +310,10 @@ text_measures_utf8_lines_and_rasterizes_fallback_at_device_scale :: proc(t: ^tes
 
 @(test)
 tween_samples_after_delay_sequences_and_cancels_with_owner :: proc(t: ^testing.T) {
-	tracker: mem.Tracking_Allocator
-	scope := heap_test_scope(&tracker)
-	defer mem.tracking_allocator_destroy(&tracker)
+	tracker := test_support.heap_tracker(t)
+
+	context.allocator = mem.tracking_allocator(tracker)
+	scope := scope_create()
 	owner := create_child(scope)
 	value := signal(scope, f32(0))
 	list: Tweens

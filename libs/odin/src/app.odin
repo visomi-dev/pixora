@@ -50,21 +50,24 @@ App_Frame_Result :: struct {
 
 // Owns one frame loop and its resources. Keep this caller-owned struct at a stable address.
 App :: struct($Payload: typeid) {
-	scope: Scope,
+	scope, root_scope: Scope,
 	root: ^Object,
 	viewport: Viewport,
 	scenes: Scene_Manager(Payload),
 	ticker: Ticker,
+	input: Input,
+	pointer_cursor: bool,
 	background: Color,
 	frame: Frame,
 	always_render, dirty, hidden, running, closed: bool,
+	close_error: string,
 	tick_data: rawptr,
 	tick_callback: proc(data: rawptr, tick: App_Tick),
 }
 
 // Initializes an app and stages its first draw. Returns false for a live app or an invalid fit size.
 app_create :: proc(app: ^App($Payload), options: App_Options = {}) -> bool {
-	if !disposed(app.scope) || !viewport_valid(options.viewport) { return false }
+	if app.root != nil || !viewport_valid(options.viewport) { return false }
 
 	app^ = {
 		scope = scope_create(),
@@ -72,7 +75,10 @@ app_create :: proc(app: ^App($Payload), options: App_Options = {}) -> bool {
 		always_render = options.always_render,
 		dirty = true,
 	}
+	scope_before_dispose(app.scope, app, app_close)
+	on_destroy(app.scope, app, app_release)
 	app.root = object_create(app.scope)
+	app.root_scope = app.root.scope
 	app.root.redraw_pending = &app.dirty
 
 	if options.viewport.mode == .Fit {
@@ -80,7 +86,17 @@ app_create :: proc(app: ^App($Payload), options: App_Options = {}) -> bool {
 	}
 
 	frame_init(&app.frame)
-	scene_manager_init(&app.scenes, app.scope, app.root)
+	app.input.pending.allocator = context.allocator
+	app.input.frame.allocator = context.allocator
+	app.input.pointer = {
+		root = pointer_ref(app.root),
+	}
+	app.input.pointer.tracks.allocator = context.allocator
+	app.input.motion.owner = app.scope
+	app.input.motion.permission = signal(app.scope, Motion_Permission.Unavailable)
+	input_view_init(&app.input.view, app.scope)
+	app.input.view.active = true
+	scene_manager_init(&app.scenes, app.scope, app.root, &app.input)
 	viewport_init(&app.viewport, app.scope, options.viewport, options.initial)
 
 	return true
@@ -107,22 +123,23 @@ app_run :: proc(
 ) -> (
 	result: App_Frame_Result,
 ) {
-	if app.running || app.closed || disposed(app.scope) { return }
+	if app.running || !app_open(app) { return }
 
+	guard: Scope_Borrow
+
+	scope_borrow(&guard, app.scope, app.root_scope)
 	app.running = true
-	defer app_end_frame(app, &result.scene_error)
+	defer app_end_frame(app, &guard, &result.scene_error)
 
-	if viewport_apply(&app.viewport) { app.dirty = true }
+	if !app_begin_frame(app, &result.scene_error) { return }
 
-	if app.closed { return }
-
-	if scene_manager_advance(&app.scenes, &result.scene_error) { app.dirty = true }
-
+	was_hidden := app.hidden
 	visible := app_visibility(app, tick.hidden)
 
+	app_input_flush(app, {tick.elapsed_ms, !visible}, !was_hidden && !visible, &result.scene_error)
 	app_update(app, {ticker_delta(app.ticker, tick.elapsed_ms), !visible}, &result.scene_error)
 
-	if app.closed || !visible || !(app.always_render || app.dirty) { return }
+	if !app_open(app) || !visible || !(app.always_render || app.dirty) { return }
 
 	placement := app.viewport.placement
 	ratio := app.viewport.pixel_ratio
@@ -144,12 +161,35 @@ app_run :: proc(
 }
 
 @(private)
+app_open :: proc(app: ^App($Payload)) -> bool {
+	return !app.closed && !disposed(app.root_scope)
+}
+
+@(private)
+app_begin_frame :: proc(app: ^App($Payload), report: ^string) -> bool {
+	if viewport_apply(&app.viewport) { app.dirty = true }
+
+	scene_reap(&app.scenes, report)
+
+	if !app_open(app) { return false }
+
+	if scene_manager_advance(&app.scenes, report) { app.dirty = true }
+
+	scene_reap(&app.scenes, report)
+
+	return app_open(app)
+}
+
+@(private)
 app_update :: proc(app: ^App($Payload), tick: App_Tick, report: ^string) {
-	if app.closed || app.ticker.paused { return }
+	scene_reap(&app.scenes, report)
+
+	if !app_open(app) || app.ticker.paused { return }
 
 	if app.tick_callback != nil { app.tick_callback(app.tick_data, tick) }
 
 	scene_manager_update(&app.scenes, tick.elapsed_ms, &app.dirty, report)
+	scene_reap(&app.scenes, report)
 }
 
 @(private)
@@ -164,32 +204,46 @@ app_visibility :: proc(app: ^App($Payload), hidden: bool) -> bool {
 	return !app.hidden
 }
 
-// Stops the app, releases its resources and closes pending scene changes. Safe to call twice.
-app_destroy :: proc(app: ^App($Payload)) -> (scene_error: string) {
-	if app.closed || disposed(app.scope) { return }
+// Stops the app and closes pending scene changes. Releases resources after any active frame or notification.
+app_destroy :: proc(app: ^App($Payload)) -> string {
+	if app.closed || disposed(app.scope) { return "" }
 
 	app.closed = true
 	app.scenes.closed = true
 
-	if !app.running { app_release(app, &scene_error) }
+	dispose(app.scope)
 
-	return
+	return app.close_error
 }
 
 @(private)
-app_end_frame :: proc(app: ^App($Payload), report: ^string) {
+app_end_frame :: proc(app: ^App($Payload), guard: ^Scope_Borrow, report: ^string) {
+	scope_return(guard)
 	app.running = false
 
-	if app.closed { app_release(app, report) }
+	if !app_open(app) { dispose(app.scope) }
+
+	store_scene_error(report, app.close_error)
 }
 
 @(private)
-app_release :: proc(app: ^App($Payload), report: ^string) {
-	scene_manager_destroy(&app.scenes, report)
-	dispose(app.scope)
+app_close :: proc(app: ^App($Payload)) {
+	app.closed = true
+	app.scenes.closed = true
+	pointer_reset(&app.input.pointer, &app.close_error)
+	input_activate(&app.input.view, false, &app.input, &app.close_error)
+	scene_manager_destroy(&app.scenes, &app.close_error)
+}
+
+@(private)
+app_release :: proc(app: ^App($Payload)) {
 	frame_destroy(&app.frame)
+	delete(app.input.pointer.tracks)
+	delete(app.input.pending)
+	delete(app.input.frame)
 	app^ = {
 		closed = true,
+		close_error = app.close_error,
 		scenes = {closed = true},
 	}
 }

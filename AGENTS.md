@@ -48,6 +48,7 @@
 ## Odin
 
 - Use the pinned Odin compiler and `tools/odin-lint/strict-odin.sh` for checks, tests and builds. Keep strict compiler vetting enabled.
+- Use `libs/odin/test_support` for Odin tests that create scopes, objects, apps or scenes so AddressSanitizer sees individual heap frees and the tests still report leaks.
 - Pixora's Odin API follows the TypeScript API using Odin procedures and explicit scopes. Keep reactive state in stores made of structs of signals. Pass each scene its dependencies explicitly. Use signals for discrete changes and tweens, and use flat values for state that moves every frame.
 - Use snake_case for files, packages, procedures, variables, parameters and fields, Ada_Case for types and enum members, and SCREAMING_SNAKE_CASE for constants. Use domain-specific file and folder names.
 - Limit lines to 120 columns with a tab width of 2. Exempt URLs and string literals as in ESLint. Limit files to 500 lines excluding blanks and comments. Limit procedures to 5 parameters, 3 levels of control nesting and complexity 15, counting Odin branches and error shortcuts.

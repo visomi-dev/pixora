@@ -6,9 +6,13 @@ import "core:math"
 import "core:mem"
 import "core:testing"
 
+import "../test_support"
+
 @(test)
 affine_sprite_crop_anchor_and_inherited_tint :: proc(t: ^testing.T) {
-	scope := heap_test_scope()
+	context.allocator = test_support.heap_allocator(t)
+
+	scope := scope_create()
 	defer dispose(scope)
 	root := object_create(scope)
 
@@ -60,7 +64,9 @@ affine_sprite_crop_anchor_and_inherited_tint :: proc(t: ^testing.T) {
 
 @(test)
 reorder_and_reparent_preserve_world_and_transfer_scope :: proc(t: ^testing.T) {
-	scope := heap_test_scope()
+	context.allocator = test_support.heap_allocator(t)
+
+	scope := scope_create()
 	defer dispose(scope)
 	root := object_create(scope)
 	old, destination := object_add(root), object_add(root)
@@ -95,7 +101,9 @@ reorder_and_reparent_preserve_world_and_transfer_scope :: proc(t: ^testing.T) {
 
 @(test)
 mask_bounds_and_hits_follow_ancestors_and_graphics_lifetime :: proc(t: ^testing.T) {
-	scope := heap_test_scope()
+	context.allocator = test_support.heap_allocator(t)
+
+	scope := scope_create()
 	defer dispose(scope)
 	root := object_create(scope)
 	parent := object_add(root)
@@ -128,9 +136,10 @@ mask_bounds_and_hits_follow_ancestors_and_graphics_lifetime :: proc(t: ^testing.
 
 @(test)
 nested_masks_filters_and_blends_emit_balanced_commands_without_warm_allocations :: proc(t: ^testing.T) {
-	tracker: mem.Tracking_Allocator
-	scope := heap_test_scope(&tracker)
-	defer mem.tracking_allocator_destroy(&tracker)
+	tracker := test_support.heap_tracker(t)
+
+	context.allocator = mem.tracking_allocator(tracker)
+	scope := scope_create()
 	defer dispose(scope)
 	root := object_create(scope)
 	container := object_add(root)
@@ -177,7 +186,9 @@ nested_masks_filters_and_blends_emit_balanced_commands_without_warm_allocations 
 
 @(test)
 paths_draw_and_hit_ellipses_arcs_and_bezier_segments :: proc(t: ^testing.T) {
-	scope := heap_test_scope()
+	context.allocator = test_support.heap_allocator(t)
+
+	scope := scope_create()
 	defer dispose(scope)
 	shape := object_create(scope, .Graphics)
 	g := &shape.graphics
@@ -210,7 +221,9 @@ paths_draw_and_hit_ellipses_arcs_and_bezier_segments :: proc(t: ^testing.T) {
 
 @(test)
 text_wrap_preserves_words_and_aligns_inside_the_measured_width :: proc(t: ^testing.T) {
-	scope := heap_test_scope()
+	context.allocator = test_support.heap_allocator(t)
+
+	scope := scope_create()
 	defer dispose(scope)
 	font: Font
 
