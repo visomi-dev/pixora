@@ -201,10 +201,10 @@ find_finger :: proc(fingers: []Finger, finger: Finger) -> (slot, available: int)
 
 @(private)
 window_wheel :: proc(placement: px.Viewport_Placement, event: sdl.MouseWheelEvent) -> (px.Wheel_Event, bool) {
-	sign: f64 = 1 if event.direction == .FLIPPED else -1
+	// SDL has applied the user's scroll direction. Convert its axes to UI wheel deltas.
 	sample := px.Wheel_Event {
 		position = {f64(event.mouse_x), f64(event.mouse_y)},
-		delta = [2]f64{f64(event.x), f64(event.y)} * (40 * sign),
+		delta = [2]f64{f64(event.x), f64(event.y)} * -40,
 		control = sdl.GetModState() & sdl.KMOD_CTRL != {},
 	}
 

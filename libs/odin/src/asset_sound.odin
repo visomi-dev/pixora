@@ -169,7 +169,28 @@ wav_format :: proc(wav: ^Wav, chunk: []byte) -> bool {
 	wav.stride = u16(wav_uint(chunk[12:14]))
 	wav.bits = u16(wav_uint(chunk[14:16]))
 
+	if wav.format == 0xfffe {
+		if !wav_extensible_pcm(chunk, wav.bits) { return false }
+
+		wav.format = 1
+	}
+
 	return true
+}
+
+@(private)
+wav_extensible_pcm :: proc(chunk: []byte, bits: u16) -> bool {
+	if len(chunk) < 40 { return false }
+
+	extension := int(wav_uint(chunk[16:18]))
+	PCM_GUID :: "\x01\x00\x00\x00\x00\x00\x10\x00\x80\x00\x00\xaa\x00\x38\x9b\x71"
+
+	return(
+		extension >= 22 &&
+		extension <= len(chunk) - 18 &&
+		wav_uint(chunk[18:20]) == u32(bits) &&
+		string(chunk[24:40]) == PCM_GUID \
+	)
 }
 
 @(private)
