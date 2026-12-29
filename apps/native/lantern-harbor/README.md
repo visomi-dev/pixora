@@ -6,6 +6,8 @@ Build from the workspace root with Odin `dev-2026-12a` on your path.
 
 ## Browser
 
+The browser build needs `wasm-ld` from your system's `lld` package.
+
 ```sh
 NX_DAEMON=false pnpm nx run native-lantern-harbor:odin-build
 python3 -m http.server --bind 127.0.0.1 --directory dist/apps/native/lantern-harbor
