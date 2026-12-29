@@ -20,6 +20,7 @@ Screen :: enum {
 	Gestures,
 	Gamepad,
 	Assets,
+	Sound,
 }
 
 @(private)
@@ -33,14 +34,17 @@ titles := [Screen]string {
 	.Gestures = "Gestures",
 	.Gamepad = "Virtual gamepad",
 	.Assets = "Assets",
+	.Sound = "Sound",
 }
 
 Workbench :: struct {
 	app: px.App(Screen),
 	font: px.Font,
 	assets: px.Asset_Registry,
-	definitions: [1]px.Asset_Definition,
+	definitions: [3]px.Asset_Definition,
 	frames: [2]px.Sheet_Frame,
+	mixer: px.Sound_Mixer,
+	sound_status: string,
 }
 
 Screen_View :: struct {
@@ -58,6 +62,7 @@ Screen_View :: struct {
 	lease: px.Asset_Lease,
 	sprites: [2]^px.Object,
 	asset_button: px.Button,
+	sound: Sound_View,
 }
 
 Link :: struct {
@@ -66,7 +71,7 @@ Link :: struct {
 	screen: Screen,
 }
 
-init :: proc(workbench: ^Workbench) -> bool {
+init :: proc(workbench: ^Workbench, output: px.Sound_Output) -> bool {
 	if !px.font_init(&workbench.font, #load("../../../../libs/odin/examples/assets/inter-400.ttf", []byte)) {
 		return false
 	}
@@ -84,6 +89,11 @@ init :: proc(workbench: ^Workbench) -> bool {
 		return false
 	}
 
+	px.sound_mixer_init(&workbench.mixer, workbench.app.scope, output)
+	px.app_on_tick(&workbench.app, &workbench.mixer, proc(mixer: ^px.Sound_Mixer, _: px.App_Tick) {
+		px.sound_update(mixer)
+	})
+	px.scene_register(&workbench.app.scenes, "sound-pause", workbench, setup_sound_pause)
 	px.scene_register(&workbench.app.scenes, "screen", workbench, setup_screen)
 	px.scene_go_to(&workbench.app.scenes, "screen", .Menu)
 
@@ -124,6 +134,8 @@ setup_screen :: proc(workbench: ^Workbench, scene: ^px.Scene, screen: Screen) ->
 		build_gamepad(view, scene)
 	case .Assets:
 		build_assets(view)
+	case .Sound:
+		build_sound(view, scene)
 	}
 
 	return ""
@@ -133,7 +145,7 @@ build_menu :: proc(view: ^Screen_View) {
 	root, _ := px.layout_root(
 		&view.workbench.app.layout,
 		view.root,
-		px.Rect{{32, 88}, {576, 368}},
+		px.Rect{{32, 88}, {576, 392}},
 		{direction = .Column, gap = 8},
 	)
 

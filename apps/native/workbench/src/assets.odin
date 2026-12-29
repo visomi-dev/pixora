@@ -11,6 +11,9 @@ register_assets :: proc(workbench: ^Workbench) -> bool {
 		frames = workbench.frames[:],
 	}
 
+	workbench.definitions[1] = px.sound_asset("loop", #load("../assets/loop.wav", []byte))
+	workbench.definitions[2] = px.sound_asset("effect", #load("../assets/effect.ogg", []byte))
+
 	return px.asset_registry_init(&workbench.assets, workbench.app.scope, {assets = workbench.definitions[:]}) == .Ready
 }
 

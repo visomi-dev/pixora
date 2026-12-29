@@ -25,6 +25,14 @@
         height: 100vh;
       }
 
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+
       footer {
         padding: 2rem;
       }
@@ -33,6 +41,7 @@
     <script src="./odin.js" defer></script>
 
     <script type="module">
+      import { createAudio } from './pixora-web/audio.mjs';
       import { runWeb } from './pixora-web/host.mjs';
 
       const status = document.querySelector('#status');
@@ -41,6 +50,7 @@
         canvas: document.querySelector('canvas'),
         status,
         wasm: './workbench.wasm',
+        createAudio,
         exports: { destroy: 'close' },
       }).catch(() => {
         status.textContent = 'Could not start Workbench.';
