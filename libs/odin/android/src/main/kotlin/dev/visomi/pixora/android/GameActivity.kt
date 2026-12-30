@@ -3,11 +3,14 @@ package dev.visomi.pixora.android
 import android.annotation.SuppressLint
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.view.KeyEvent
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.annotation.RequiresApi
 import org.libsdl.app.SDLActivity
+
+private const val SDL_SHUTDOWN_TIMEOUT_MS = 4_000L
 
 class GameActivity : SDLActivity() {
     private var systemBack: AutoCloseable? = null
@@ -24,6 +27,12 @@ class GameActivity : SDLActivity() {
         }
     }
 
+    override fun main() {
+        if (!destroying) {
+            super.main()
+        }
+    }
+
     override fun finish() {
         if (!destroying && !isChangingConfigurations) {
             super.finish()
@@ -37,25 +46,22 @@ class GameActivity : SDLActivity() {
             stopNativeThread()
         }
         super.onDestroy()
+        Log.i("PixoraActivity", "Pixora activity destroyed")
     }
 
     private fun stopNativeThread() {
         val thread = mSDLThread ?: return
 
-        // SDLActivity releases process-wide JNI state after its timed join.
+        // SDL queues this outside the regular event loop, including during native startup.
         SDLActivity.nativeSendQuit()
-        var interrupted = false
-        while (thread.isAlive) {
-            try {
-                thread.join()
-            } catch (_: InterruptedException) {
-                interrupted = true
-            }
-        }
-        mSDLThread = null
-        if (interrupted) {
+        try {
+            thread.join(SDL_SHUTDOWN_TIMEOUT_MS)
+        } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
         }
+        // SDL can safely release shared JNI state only after the thread exits.
+        check(!thread.isAlive) { "Pixora SDL thread did not stop before activity destruction" }
+        mSDLThread = null
     }
 
     // Android 10 through 12 use this callback. Android 13 and later use SystemBack.
