@@ -27,6 +27,22 @@ INSET_LINE = re.compile(
     r"InsetsSource id=\w+ type=(\w+) frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"
     r".*? visible=true .*? sideHint=(LEFT|TOP|RIGHT|BOTTOM)\b"
 )
+LAYER_SNAPSHOT = re.compile(
+    r"^  Layer \[[^\]\n]+\] (?:\(Secure\) )?([^\n]+)\n +(visible|invisible) reason=([^\n]*)",
+    re.MULTILINE,
+)
+LATCHED_FRAME = re.compile(r"\bbuffer=\d+ frame=(\d{1,20})\b")
+LAYER_HIDDEN_REASONS = {
+    "layer not reachable from root", "layer only reachable via relative parent", "hidden by parent or layer flag",
+    "hidden by relative parent", "eLayerSkipScreenshot", "invalidTransform", "alpha = 0 and no blur", "nothing to draw",
+}
+
+
+class RenderFailure(RuntimeError):
+    def __init__(self, message, path, design):
+        super().__init__(message)
+        self.path = path
+        self.design = design
 
 
 def adb(*args, check=True):
@@ -144,7 +160,10 @@ def rendered(path, design, samples):
                 return viewport
         return None
 
-    return wait_until(path.stem, capture)
+    try:
+        return wait_until(path.stem, capture)
+    except (RuntimeError, OSError) as error:
+        raise RenderFailure(str(error), path, design) from error
 
 
 def tap(viewport, x, y):
@@ -161,13 +180,83 @@ def lifecycle_message(pid, message):
     return message in logs.splitlines()
 
 
-def report_failure(app, name, original_pid):
+def surface_layer_facts(app, snapshots):
+    # Android 16 --frontend prints LayerSnapshot records, including invisible layers.
+    component = re.compile(rf"(?:^|[ \[]){re.escape(app)}/{re.escape(ACTIVITY)}(?=$|[ #\]])")
+    for title, visibility, reason in LAYER_SNAPSHOT.findall(snapshots):
+        if not component.search(title):
+            continue
+        if title.startswith("SurfaceView["):
+            kind = "surface-buffer" if "(BLAST)" in title else "surface"
+        elif title.startswith("Background for SurfaceView"):
+            kind = "surface-background"
+        else:
+            kind = "window"
+        if frame := LATCHED_FRAME.search(reason):
+            yield f"{kind} {visibility} latched_frame={frame[1]}"
+        elif reason in LAYER_HIDDEN_REASONS:
+            yield f"{kind} {visibility} reason={reason}"
+        else:
+            yield f"{kind} {visibility} latched_frame=unreported"
+
+
+def report_layers(app, name, phase):
+    try:
+        snapshots = adb("shell", "dumpsys", "-t", "5", "SurfaceFlinger", "--frontend").decode(errors="replace")
+        # Publish only allowlisted facts for this app, with no layer names, buffer IDs or raw dump.
+        layers = list(surface_layer_facts(app, snapshots))
+        for layer in layers[:8]:
+            print(f"{name} SurfaceFlinger {phase}: {layer}", flush=True)
+        if not layers:
+            print(f"{name} SurfaceFlinger {phase}: no matching layer snapshots", flush=True)
+    except (RuntimeError, OSError):
+        print(f"{name} SurfaceFlinger {phase}: diagnostics unavailable", flush=True)
+
+
+def capture_probe(path, phase):
+    png = adb("exec-out", "screencap", "-p")
+    if not png:
+        raise RuntimeError("No screenshot data")
+    path.with_name(f"{path.stem}-{phase}.png").write_bytes(png)
+
+
+def probe_render_failure(app, name, failure):
+    report_layers(app, name, "failure")
+    try:
+        with Image.open(failure.path) as screenshot:
+            windows = adb("shell", "dumpsys", "window", "displays").decode(errors="replace")
+            viewport = fitted_viewport(screenshot.size, failure.design, safe_insets(windows, *screenshot.size))
+        # Both apps leave this corner of the design area free of controls.
+        tap(viewport, 12, 24)
+        time.sleep(0.5)
+        capture_probe(failure.path, "after-tap")
+        report_layers(app, name, "after-tap")
+    except (RuntimeError, OSError):
+        print(f"{name}: tap diagnostics unavailable", flush=True)
+
+    try:
+        key("KEYCODE_HOME")
+        wait_until("diagnostic HOME transition", lambda: not resumed(app), timeout=5)
+        time.sleep(2)
+        launch(app)
+        wait_until("diagnostic relaunch", lambda: resumed(app), timeout=5)
+        time.sleep(0.5)
+        capture_probe(failure.path, "after-relaunch")
+        report_layers(app, name, "after-relaunch")
+    except (RuntimeError, OSError):
+        print(f"{name}: relaunch diagnostics unavailable", flush=True)
+
+
+def report_failure(app, name, original_pid, render_failure):
     try:
         pid = app_pid(app)
         activities = adb("shell", "dumpsys", "activity", "activities")
         present = activity_present(app, activities)
         foreground = resumed(app, activities)
         print(f"{name}: process alive={bool(pid)}, activity present={present}, resumed={foreground}", flush=True)
+
+        if render_failure is not None:
+            probe_render_failure(app, name, render_failure)
 
         # Only publish lifecycle and graphics diagnostics from the synthetic test process.
         log_pid = pid or original_pid
@@ -178,7 +267,7 @@ def report_failure(app, name, original_pid):
             )
             prefixes = (
                 "Pixora ", "nativePause()", "nativeResume()", "onPause()", "onResume()", "onStop()", "onDestroy()",
-                "onWindowFocusChanged(): ", "surfaceCreated()", "surfaceDestroyed()", "surfaceChanged()",
+                "onWindowFocusChanged(): ", "nativeFocusChanged()", "surfaceCreated()", "surfaceDestroyed()", "surfaceChanged()",
                 "Window size: ", "call to OpenGL ES API with no current context",
             )
             lines = [line for line in logs.decode(errors="replace").splitlines() if line.startswith(prefixes)]
@@ -221,7 +310,9 @@ def smoke_harbor(screenshots, pid):
     viewport = rendered(screenshots / "lantern-harbor-menu.png", design, HARBOR_MENU)
     tap(viewport, 210, 499)
     rendered(screenshots / "lantern-harbor-touch.png", design, HARBOR_PLAY)
-    background_and_resume(HARBOR, pid, screenshots / "lantern-harbor-resumed.png", design, HARBOR_PLAY)
+    background_and_resume(HARBOR, pid, screenshots / "lantern-harbor-resumed.png", design, HARBOR_PAUSE)
+    key("KEYCODE_BACK")
+    rendered(screenshots / "lantern-harbor-unpaused.png", design, HARBOR_PLAY)
     key("KEYCODE_BACK")
     viewport = rendered(screenshots / "lantern-harbor-paused.png", design, HARBOR_PAUSE)
     tap(viewport, 210, 467)
@@ -248,6 +339,7 @@ def main(package, screenshots):
         (HARBOR, "lantern-harbor", smoke_harbor), (WORKBENCH, "workbench", smoke_workbench),
     ):
         pid = b""
+        render_failure = None
         previous_failures = len(failures)
         try:
             adb("logcat", "-b", "main", "-b", "crash", "-c")
@@ -257,12 +349,14 @@ def main(package, screenshots):
             smoke(screenshots, pid)
         except (RuntimeError, OSError) as error:
             failures.append(f"{name}: {error}")
+            if isinstance(error, RenderFailure):
+                render_failure = error
         finally:
             crashes = adb("logcat", "-b", "crash", "-d", "-v", "raw")
             if app.encode() in crashes:
                 failures.append(f"{name}: Android reported a crash")
             if len(failures) != previous_failures:
-                report_failure(app, name, pid)
+                report_failure(app, name, pid, render_failure)
             adb("shell", "am", "force-stop", app, check=False)
     if failures:
         sys.exit("\n".join(failures))
