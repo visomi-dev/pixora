@@ -45,7 +45,13 @@ Tween :: struct {
 
 // Cancels all owned interpolations and releases the traversal snapshot.
 tweens_destroy :: proc(list: ^Tweens) {
-	for list.first != nil { dispose(list.first.scope) }
+	for list.first != nil {
+		item := list.first
+		owner := item.scope
+
+		tween_unlink(item)
+		dispose(owner)
+	}
 	delete(list.snapshot)
 	list^ = {}
 }
@@ -94,8 +100,12 @@ tween :: proc(list: ^Tweens, owner: Scope, target: Signal(f32), steps: []Tween_S
 }
 
 @(private)
-tween_release :: proc(item: ^Tween) {
+tween_unlink :: proc(item: ^Tween) {
 	list := item.owner
+
+	if list == nil { return }
+
+	item.owner = nil
 
 	if item.previous == nil {
 		list.first = item.next
@@ -109,6 +119,11 @@ tween_release :: proc(item: ^Tween) {
 		item.next.previous = item.previous
 	}
 
+}
+
+@(private)
+tween_release :: proc(item: ^Tween) {
+	tween_unlink(item)
 	delete(item.steps, item.allocator)
 	free(item, item.allocator)
 }
@@ -121,7 +136,9 @@ tweens_advance :: proc(list: ^Tweens, ms: f32, paused := false) {
 	for item := list.first; item != nil; item = item.next {
 		append(&list.snapshot, Tween_Visit{item, item.scope})
 	}
-	for visit in list.snapshot {
+	for i := 0; i < len(list.snapshot); i += 1 {
+		visit := list.snapshot[i]
+
 		if !disposed(visit.scope) { tween_advance(visit.item, max(ms, 0)) }
 	}
 }

@@ -37,6 +37,7 @@ Scene_Manager :: struct($Payload: typeid) {
 
 @(private)
 Scene_Definition :: struct($Payload: typeid) {
+	key: string,
 	data: rawptr,
 	setup: proc(data: rawptr, scene: ^Scene, payload: Payload) -> string,
 }
@@ -61,7 +62,7 @@ Scene_Request :: struct($Payload: typeid) {
 Scene_Entry :: struct {
 	scene: Scene,
 	key: string,
-	modal, detached, released: bool,
+	modal, entered, detached, released: bool,
 	reap: ^bool,
 	allocator: runtime.Allocator,
 }
@@ -77,7 +78,7 @@ scene_register :: proc(
 
 	if key in manager.definitions { return .Duplicate }
 
-	manager.definitions[key] = {data, transmute(proc(data: rawptr, scene: ^Scene, payload: Payload) -> string)setup}
+	manager.definitions[key] = {key, data, transmute(proc(data: rawptr, scene: ^Scene, payload: Payload) -> string)setup}
 
 	return .Succeeded
 }
@@ -149,7 +150,7 @@ scene_begin :: proc(manager: ^Scene_Manager($Payload), request: Scene_Request(Pa
 	entry := new(Scene_Entry, manager.entries.allocator)
 
 	manager.candidate = entry
-	entry.key, entry.modal = request.key, request.modal
+	entry.key, entry.modal = definition.key, request.modal
 	entry.reap = &manager.reap_pending
 	entry.allocator = manager.entries.allocator
 	scene_init(entry, manager.root.scope)
@@ -269,14 +270,19 @@ scene_commit :: proc(
 	report: ^string,
 ) {
 	if request.change == .Replace {
-		for len(manager.entries) > 0 { scene_remove_top(manager, report) }
+		for len(manager.entries) > 0 && !manager.closed { scene_remove_top(manager, report) }
 	}
+
+	if manager.closed { return }
 
 	append(&manager.entries, entry)
 	manager.candidate = nil
 	scene_publish(manager, report)
 
-	if !manager.closed { store_scene_error(report, scene_notify(&entry.scene, .Enter)) }
+	if manager.closed || disposed(entry.scene.scope) { return }
+
+	entry.entered = true
+	store_scene_error(report, scene_notify(&entry.scene, .Enter))
 }
 
 @(private)
@@ -372,7 +378,9 @@ scene_remove_top :: proc(manager: ^Scene_Manager($Payload), report: ^string) {
 	input_activate(&scene.input, false, manager.input, report)
 	pointer_prune_route(&manager.input.pointer, report)
 	dispose(scene.preparation)
-	store_scene_error(report, scene_notify(scene, .Exit))
+
+	if entry.entered { store_scene_error(report, scene_notify(scene, .Exit)) }
+
 	scene_detach(entry)
 }
 

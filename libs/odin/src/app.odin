@@ -128,17 +128,29 @@ app_run :: proc(
 	tick: App_Tick,
 	data: ^$D,
 	submit: proc(data: ^D, render: App_Render) -> bool,
-) -> (
-	result: App_Frame_Result,
-) {
-	if app.running || !app_open(app) { return }
+) -> App_Frame_Result {
+	if app.running || !app_open(app) { return {} }
 
 	guard: Scope_Borrow
 
 	scope_borrow(&guard, app.scope, app.root_scope)
 	app.running = true
-	defer app_end_frame(app, &guard, &result.scene_error)
+	result := app_run_frame(app, tick, data, submit)
 
+	app_end_frame(app, &guard, &result.scene_error)
+
+	return result
+}
+
+@(private)
+app_run_frame :: proc(
+	app: ^App($Payload),
+	tick: App_Tick,
+	data: ^$D,
+	submit: proc(data: ^D, render: App_Render) -> bool,
+) -> (
+	result: App_Frame_Result,
+) {
 	if !app_begin_frame(app, &result.scene_error) { return }
 
 	was_hidden := app.hidden
