@@ -68,6 +68,35 @@ app_idles_without_building_or_submitting_and_coalesces_requests :: proc(t: ^test
 }
 
 @(test)
+static_scene_submits_once_after_hidden_tick :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
+	app: App(Empty_Payload)
+	probe := App_Probe {
+		app = &app,
+	}
+
+	testing.expect(t, app_create(&app, {initial = {size = {640, 480}}, background = 0x112233}))
+	defer app_destroy(&app)
+
+	shape := object_add(app.root, .Graphics)
+
+	rect(&shape.graphics, 20, 20, 80, 80)
+	fill(&shape.graphics, 0xffffff)
+	app_run(&app, {16, false}, &probe, app_probe_submit)
+	app_run(&app, {16, false}, &probe, app_probe_submit)
+	testing.expect_value(t, probe.submissions, 1)
+
+	app_run(&app, {0, true}, &probe, app_probe_submit)
+	testing.expect_value(t, probe.submissions, 1)
+	app_run(&app, {0, false}, &probe, app_probe_submit)
+	testing.expect_value(t, probe.submissions, 2)
+	testing.expect_value(t, probe.last.background, Color(0x112233))
+	app_run(&app, {16, false}, &probe, app_probe_submit)
+	testing.expect_value(t, probe.submissions, 2)
+}
+
+@(test)
 app_retries_submission_and_keeps_redraws_requested_during_submission :: proc(t: ^testing.T) {
 	context.allocator = test_support.heap_allocator(t)
 

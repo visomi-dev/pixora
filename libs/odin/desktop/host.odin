@@ -28,6 +28,7 @@ Android_Lifecycle :: struct {
 	reset_input, rebuild_renderer, context_lost, swap_failed: bool,
 	hidden: Maybe(bool),
 	gl_error: u32,
+	probed_frames: i32,
 }
 
 @(private)
@@ -307,6 +308,9 @@ pump_events :: proc(host: ^Host($D, $Payload)) -> bool {
 	for !px.disposed(host.app.scope) && sdl.PollEvent(&event) {
 		if host.frame_error != "" || event.type == .QUIT || event.type == .WINDOW_CLOSE_REQUESTED { return false }
 
+		// A window redraw can arrive in the same batch as input from before suspension.
+		if needs_redraw(event.type) { px.request_render(host.app) }
+
 		when ODIN_PLATFORM_SUBTARGET == .Android {
 			suspended := host.android.suspended || host.android.resumed
 
@@ -316,8 +320,6 @@ pump_events :: proc(host: ^Host($D, $Payload)) -> bool {
 
 			if android_back_exits(host, &event) { return false }
 		}
-
-		if needs_redraw(event.type) { px.request_render(host.app) }
 
 		window_input_event(host, &event)
 	}
@@ -334,6 +336,7 @@ needs_redraw :: proc(event: sdl.EventType) -> bool {
 	#partial switch event {
 	case .WINDOW_EXPOSED,
 	     .WINDOW_RESTORED,
+	     .WINDOW_FOCUS_GAINED,
 	     .WINDOW_PIXEL_SIZE_CHANGED,
 	     .WINDOW_SHOWN,
 	     .WINDOW_DISPLAY_SCALE_CHANGED,
@@ -415,6 +418,10 @@ pace_frame :: proc(start: u64) {
 @(private)
 present_frame :: proc(host: ^Host($D, $Payload), render: px.App_Render) -> bool {
 	viewport := window_pixel_viewport(&host.input, render.placement, host.pixels)
+
+	when ODIN_PLATFORM_SUBTARGET == .Android {
+		if host.android.probed_frames < 3 { sdl.Log("Pixora frame=%d submit", host.android.probed_frames + 1) }
+	}
 
 	renderer_draw(&host.renderer, render, viewport)
 

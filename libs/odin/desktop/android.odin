@@ -41,6 +41,7 @@ android_sync :: proc(host: ^Host($D, $Payload)) {
 	if state.suspended {
 		state.suspended = false
 		state.reset_input = true
+		state.surface = nil
 		clear(&host.input.fingers)
 		android_note_hidden(state, true)
 		sdl.Log("Pixora suspended")
@@ -93,6 +94,7 @@ android_prepare_frame :: proc(host: ^Host($D, $Payload)) -> bool {
 
 	if surface_changed {
 		state.surface = surface
+		state.probed_frames = 0
 		sdl.Log("Pixora EGL surface changed")
 	}
 
@@ -189,7 +191,19 @@ android_swap :: proc(host: ^Host($D, $Payload)) -> bool {
 
 	state.gl_error = error
 	state.context_lost = error == gl.CONTEXT_LOST
+	probe := state.probed_frames < 3
+
+	if probe {
+		state.probed_frames += 1
+
+		if !state.context_lost {
+			state.context_lost = android_probe_frame(state.probed_frames, host.pixels) == gl.CONTEXT_LOST
+		}
+	}
+
 	swapped := !state.context_lost && sdl.GL_SwapWindow(host.window)
+
+	if probe { sdl.Log("Pixora frame=%d swap=%d", state.probed_frames, i32(swapped)) }
 
 	if !swapped && !state.swap_failed { sdl.Log("Pixora swap failed") }
 
@@ -198,6 +212,76 @@ android_swap :: proc(host: ^Host($D, $Payload)) -> bool {
 	state.swap_failed = !swapped
 
 	return swapped
+}
+
+// Temporary emulator diagnostics. Read one centre pixel and fixed GL state for three submissions per surface.
+@(private)
+android_probe_frame :: proc(frame: i32, pixels: [2]i32) -> u32 {
+	viewport: [4]i32
+	mask: [4]bool
+	draw_fbo, read_fbo, samples: i32
+	rgba: [4]u8
+
+	gl.GetIntegerv(gl.VIEWPORT, &viewport[0])
+	gl.GetIntegerv(gl.DRAW_FRAMEBUFFER_BINDING, &draw_fbo)
+	gl.GetIntegerv(gl.READ_FRAMEBUFFER_BINDING, &read_fbo)
+	gl.GetIntegerv(gl.SAMPLES, &samples)
+	gl.GetBooleanv(gl.COLOR_WRITEMASK, &mask[0])
+	scissor := gl.IsEnabled(gl.SCISSOR_TEST)
+	drawable := android_probe_drawable(frame, pixels)
+
+	if read_fbo != 0 { gl.BindFramebuffer(gl.READ_FRAMEBUFFER, 0) }
+
+	gl.ReadPixels(drawable.x / 2, drawable.y / 2, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, &rgba)
+
+	if read_fbo != 0 { gl.BindFramebuffer(gl.READ_FRAMEBUFFER, u32(read_fbo)) }
+
+	error := gl.GetError()
+
+	sdl.Log(
+		"Pixora frame=%d viewport=%d,%d %dx%d center=%02x%02x%02x%02x read_error=0x%04x " +
+		"fbo=%d/%d samples=%d color_mask=%d%d%d%d scissor=%d",
+		frame,
+		viewport.x,
+		viewport.y,
+		viewport.z,
+		viewport.w,
+		rgba.r,
+		rgba.g,
+		rgba.b,
+		rgba.a,
+		error,
+		draw_fbo,
+		read_fbo,
+		samples,
+		i32(mask.r),
+		i32(mask.g),
+		i32(mask.b),
+		i32(mask.a),
+		i32(scissor),
+	)
+
+	return error
+}
+
+@(private)
+android_probe_drawable :: proc(frame: i32, fallback: [2]i32) -> [2]i32 {
+	display := egl.GetCurrentDisplay()
+	surface := egl.GetCurrentSurface(egl.DRAW)
+	size: [2]i32
+
+	_ = egl.QuerySurface(display, surface, egl.WIDTH, &size.x)
+	_ = egl.QuerySurface(display, surface, egl.HEIGHT, &size.y)
+
+	if frame == 1 {
+		context_config, surface_config: i32
+
+		_ = egl.QueryContext(display, egl.GetCurrentContext(), egl.CONFIG_ID, &context_config)
+		_ = egl.QuerySurface(display, surface, egl.CONFIG_ID, &surface_config)
+		sdl.Log("Pixora EGL config context=%d surface=%d drawable=%dx%d", context_config, surface_config, size.x, size.y)
+	}
+
+	return size if min(size.x, size.y) > 0 else fallback
 }
 
 @(private)
