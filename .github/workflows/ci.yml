@@ -99,6 +99,8 @@ jobs:
     outputs:
       windows-projects: ${{ steps.selection.outputs.windows-projects }}
       has-windows: ${{ steps.selection.outputs.has-windows }}
+      android-projects: ${{ steps.selection.outputs.android-projects }}
+      has-android: ${{ steps.selection.outputs.has-android }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -128,6 +130,15 @@ jobs:
           windows_projects=$(pnpm nx show projects "${selection[@]}" -t odin-build-windows --json)
           echo "windows-projects=$(jq -r 'join(",")' <<< "$windows_projects")" >> "$GITHUB_OUTPUT"
           echo "has-windows=$(jq 'length > 0' <<< "$windows_projects")" >> "$GITHUB_OUTPUT"
+          android_affected=$(pnpm nx show projects "${selection[@]}" -t odin-build-android --json)
+          has_android=$(jq 'length > 0' <<< "$android_affected")
+          android_projects='[]'
+          if [ "$has_android" = true ]; then
+            # The shared packaging and emulator smoke test exercise both APKs together.
+            android_projects=$(pnpm nx show projects -t odin-build-android --json)
+          fi
+          echo "android-projects=$(jq -r 'join(",")' <<< "$android_projects")" >> "$GITHUB_OUTPUT"
+          echo "has-android=$has_android" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/setup-odin
         if: steps.selection.outputs.has-odin == 'true'
       - name: Install pinned Odin formatter
@@ -213,6 +224,89 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
+  android:
+    needs: odin
+    if: needs.odin.outputs.has-android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-odin
+      - name: Verify runner tools and prepare SDL
+        run: |
+          : "${JAVA_HOME_17_X64:?JDK 17 is unavailable on this runner}"
+          : "${ANDROID_HOME:?Android SDK is unavailable on this runner}"
+          : "${ANDROID_NDK_HOME:?Android NDK is unavailable on this runner}"
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          if ! test -x "$JAVA_HOME/bin/java"; then
+            echo 'JDK 17 is unavailable on this runner' >&2
+            exit 1
+          fi
+          if ! command -v gradle >/dev/null || ! gradle --version | grep -qx 'Gradle 9.9.3'; then
+            echo 'Gradle 9.9.3 is unavailable on this runner' >&2
+            exit 1
+          fi
+          if ! test -f "$ANDROID_HOME/platforms/android-37.0/android.jar" ||
+             ! test -x "$ANDROID_HOME/build-tools/37.0.0/zipalign"; then
+            echo 'Android SDK 37.0 and Build Tools 37.0.0 are required' >&2
+            exit 1
+          fi
+          if ! grep -Eq '^Pkg.Revision *= *27[.]3[.]13750724$' "$ANDROID_NDK_HOME/source.properties"; then
+            echo 'Android NDK 27.3.13750724 is required' >&2
+            exit 1
+          fi
+          sdl="$RUNNER_TEMP/pixora-sdl"
+          sh libs/odin/android/prepare-sdl.sh "$sdl"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+          echo "GRADLE_USER_HOME=$RUNNER_TEMP/pixora-gradle" >> "$GITHUB_ENV"
+          echo "PIXORA_ANDROID_SDL=$sdl" >> "$GITHUB_ENV"
+      - name: Build, lint and stage debug APKs
+        env:
+          PROJECTS: ${{ needs.odin.outputs.android-projects }}
+        run: |
+          pnpm nx run-many -t odin-build-android --projects="$PROJECTS"
+          gradle --no-daemon --console=plain --project-dir libs/odin/android \
+            --project-cache-dir "$RUNNER_TEMP/pixora-gradle-project" \
+            ktlintCheck lintHarborDebug lintWorkbenchDebug assembleHarborDebug assembleWorkbenchDebug
+          output=dist/pixora-odin-android
+          mkdir -p "$output"
+          apks=dist/odin/android-gradle/outputs/apk
+          cp "$apks/harbor/debug/"*.apk "$output/lantern-harbor-debug.apk"
+          cp "$apks/workbench/debug/"*.apk "$output/workbench-debug.apk"
+          cp "$PIXORA_ANDROID_SDL/SDL3-LICENSE.txt" "$output/"
+          sh libs/odin/android/verify-apks.sh "$output"
+      - name: Smoke test the Android packages
+        run: |
+          if ! test -c /dev/kvm; then
+            echo 'KVM is unavailable on this runner' >&2
+            exit 1
+          fi
+          sudo chmod a+rw /dev/kvm
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends python3-pil
+          sh libs/odin/android/run-emulator.sh dist/pixora-odin-android dist/odin-android-screenshots
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pixora-odin-android
+          path: dist/pixora-odin-android/
+          retention-days: 30
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pixora-odin-android-screenshots
+          path: dist/odin-android-screenshots/
+          retention-days: 30
+          if-no-files-found: ignore
+
   e2e:
     name: E2E (${{ matrix.project }})
     needs: verify
@@ -281,7 +375,7 @@ jobs:
 
   required:
     if: always()
-    needs: [verify, odin, windows, e2e, container]
+    needs: [verify, odin, windows, android, e2e, container]
     runs-on: ubuntu-latest
     steps:
       - name: Require every selected verification job
@@ -290,6 +384,8 @@ jobs:
           ODIN_RESULT: ${{ needs.odin.result }}
           WINDOWS_RESULT: ${{ needs.windows.result }}
           HAS_WINDOWS: ${{ needs.odin.outputs.has-windows }}
+          ANDROID_RESULT: ${{ needs.android.result }}
+          HAS_ANDROID: ${{ needs.odin.outputs.has-android }}
           E2E_RESULT: ${{ needs.e2e.result }}
           CONTAINER_RESULT: ${{ needs.container.result }}
           HAS_E2E: ${{ needs.verify.outputs.has-e2e }}
@@ -302,6 +398,12 @@ jobs:
           else
             test "$HAS_WINDOWS" = false
             test "$WINDOWS_RESULT" = skipped
+          fi
+          if [ "$HAS_ANDROID" = true ]; then
+            test "$ANDROID_RESULT" = success
+          else
+            test "$HAS_ANDROID" = false
+            test "$ANDROID_RESULT" = skipped
           fi
           if [ "$HAS_E2E" = true ]; then
             test "$E2E_RESULT" = success

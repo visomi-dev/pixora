@@ -1,0 +1,53 @@
+package dev.visomi.pixora.android
+
+import android.annotation.TargetApi
+import android.os.Build
+import android.os.Bundle
+import android.view.KeyEvent
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
+import org.libsdl.app.SDLActivity
+
+class GameActivity : SDLActivity() {
+    private var systemBack: AutoCloseable? = null
+
+    override fun getMainFunction(): String = "pixora_main"
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !SDLActivity.mBrokenLibraries) {
+            systemBack = SystemBack(this)
+        }
+    }
+
+    override fun onDestroy() {
+        systemBack?.close()
+        super.onDestroy()
+    }
+
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun onBackPressed() {
+        sendBack()
+    }
+
+    private fun sendBack() {
+        if (!SDLActivity.mBrokenLibraries && !isFinishing) {
+            SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_BACK)
+            SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_BACK)
+        }
+    }
+
+    @TargetApi(Build.VERSION_CODES.TIRAMISU)
+    private class SystemBack(activity: GameActivity) : AutoCloseable {
+        private val dispatcher = activity.onBackInvokedDispatcher
+        private val callback = OnBackInvokedCallback { activity.sendBack() }
+
+        init {
+            dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
+        }
+
+        override fun close() {
+            dispatcher.unregisterOnBackInvokedCallback(callback)
+        }
+    }
+}

@@ -30,3 +30,10 @@ pnpm nx run native-workbench-e2e:e2e
 ## Windows
 
 On Windows x64 with the pinned Odin SDK and MSVC, run `pnpm nx run native-workbench:odin-build-windows` from Git Bash to package the app in `dist/apps/native/workbench-windows/`. The CI artifact `pixora-odin-windows` contains the app when selected and the smoke test uses software OpenGL and dummy audio, so hardware GPUs, speakers, and real display scaling need manual verification.
+
+## Android
+
+Download `workbench-debug.apk` from the CI artifact `pixora-odin-android`. It supports Android 10 and newer
+and opens in landscape. System Back dismisses the sound dialog or returns from a demo to the menu. From the menu,
+Back closes the activity like closing the desktop window. The x86_64 emulator exercises the Sound demo and
+background and resume. Verify 60 fps, real speakers and vendor GPU drivers on a phone.

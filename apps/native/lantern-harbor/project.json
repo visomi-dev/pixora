@@ -62,6 +62,16 @@
       },
       "inputs": ["default", "^default"]
     },
+    "odin-build-android": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "outputs": ["{workspaceRoot}/dist/apps/native/lantern-harbor-android"],
+      "options": {
+        "cwd": "apps/native/lantern-harbor",
+        "command": "sh ../../../libs/odin/app.sh build-android lantern-harbor"
+      },
+      "inputs": ["default", "^default"]
+    },
     "odin-smoke-linux": {
       "executor": "nx:run-commands",
       "cache": false,
