@@ -105,6 +105,7 @@ maps_supported_scancodes :: proc(t: ^testing.T) {
 		{.P, .P},
 		{.RETURN, .Enter},
 		{.I, .I},
+		{.SELECT, .Select},
 	}
 
 	for expected in keys {

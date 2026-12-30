@@ -170,3 +170,30 @@ test('Space, Enter and Tab releases reach the game after moving to a native butt
     });
   }
 });
+
+test('focused canvas queues navigation keys without scrolling the page', () => {
+  const { view, canvas, input, abort } = setup();
+
+  read(input);
+  for (const [code, usage] of [
+    ['PageUp', 75],
+    ['PageDown', 78],
+    ['Home', 74],
+    ['End', 77],
+  ]) {
+    assert.equal(key(view, canvas, 'keydown', { code, repeat: true }), true, code);
+    assert.deepEqual(read(input).slice(0, 5), [1, 1, usage, 0, 1]);
+    assert.equal(key(view, canvas, 'keyup', { code }), false);
+    assert.deepEqual(read(input).slice(0, 3), [1, 0, usage]);
+  }
+  abort.abort();
+});
+
+test('Select queues the USB keyboard Select usage', () => {
+  const { view, canvas, input, abort } = setup();
+
+  read(input);
+  key(view, canvas, 'keydown', { code: 'Select' });
+  assert.deepEqual(read(input).slice(0, 3), [1, 1, 119]);
+  abort.abort();
+});

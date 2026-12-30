@@ -18,7 +18,8 @@ const keyCodes = new Map(
       83,
       'NumLock NumpadDivide NumpadMultiply NumpadSubtract NumpadAdd NumpadEnter Numpad1 Numpad2 Numpad3 Numpad4 Numpad5 Numpad6 Numpad7 Numpad8 Numpad9 Numpad0 NumpadDecimal IntlBackslash ContextMenu Power NumpadEqual',
     ],
-    [104, 'F13 F14 F15 F16 F17 F18 F19 F20 F21 F22 F23 F24 Open Help Select'],
+    [104, 'F13 F14 F15 F16 F17 F18 F19 F20 F21 F22 F23 F24 Open Help'],
+    [119, 'Select'],
     [121, 'Again Undo Cut Copy Paste Find AudioVolumeMute AudioVolumeUp AudioVolumeDown'],
     [133, 'NumpadComma'],
     [135, 'IntlRo KanaMode IntlYen Convert NonConvert'],
@@ -26,8 +27,8 @@ const keyCodes = new Map(
     [224, 'ControlLeft ShiftLeft AltLeft MetaLeft ControlRight ShiftRight AltRight MetaRight'],
   ].flatMap(([start, codes]) => codes.split(' ').map((code, index) => [code, start + index])),
 );
-const scrollKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Space']);
 const regionKeys = new Set(['Space', 'PageUp', 'PageDown', 'Home', 'End']);
+const scrollKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', ...regionKeys]);
 const repeatScrollKeys = new Set(['ArrowUp', 'ArrowDown', ...regionKeys]);
 const buttonKeys = new Set(['Enter', 'NumpadEnter', ' ', 'Space', 'Spacebar', 'Tab']);
 const pointerDevices = new Map([
