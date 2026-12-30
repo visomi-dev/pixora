@@ -1,9 +1,10 @@
 name: Set up Odin
-description: Install the pinned Linux x86-64 Odin compiler
+description: Install the pinned x86-64 Odin compiler on Linux and Windows
 runs:
   using: composite
   steps:
-    - shell: bash
+    - if: runner.os == 'Linux'
+      shell: bash
       run: |
         odin_dir=$(mktemp -d "$RUNNER_TEMP/odin.XXXXXX")
         archive="$odin_dir/odin.tar.gz"
@@ -15,3 +16,16 @@ runs:
         odin_bin=$(find "$odin_dir" -name odin -xtype f -executable -print -quit)
         test -n "$odin_bin"
         dirname "$odin_bin" >> "$GITHUB_PATH"
+
+    - if: runner.os == 'Windows' && runner.arch == 'X64'
+      shell: bash
+      run: |
+        odin_dir=$(mktemp -d "$RUNNER_TEMP/odin.XXXXXX")
+        archive="$odin_dir/odin.zip"
+        curl --fail --show-error --silent --location --retry 3 \
+          --output "$archive" \
+          https://github.com/odin-lang/Odin/releases/download/dev-2026-12a/odin-windows-amd64-dev-2026-12a-christmas.zip
+        printf '%s  %s\n' d5553b2200d810cdaf8b0a5bb9926a9b69d5626e7d857640327395a8045400d3 "$archive" | sha256sum --check
+        MSYS2_ARG_CONV_EXCL='*' 7z x "$(cygpath -w "$archive")" "-o$(cygpath -w "$odin_dir")"
+        test -f "$odin_dir/dist/odin.exe"
+        cygpath -w "$odin_dir/dist" >> "$GITHUB_PATH"

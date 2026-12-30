@@ -96,6 +96,9 @@ jobs:
   odin:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      windows-projects: ${{ steps.selection.outputs.windows-projects }}
+      has-windows: ${{ steps.selection.outputs.has-windows }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -122,6 +125,9 @@ jobs:
           echo "has-odin=$has_odin" >> "$GITHUB_OUTPUT"
           echo "has-platform=$has_platform" >> "$GITHUB_OUTPUT"
           echo "has-linux-app=$has_linux_app" >> "$GITHUB_OUTPUT"
+          windows_projects=$(pnpm nx show projects "${selection[@]}" -t odin-build-windows --json)
+          echo "windows-projects=$(jq -r 'join(",")' <<< "$windows_projects")" >> "$GITHUB_OUTPUT"
+          echo "has-windows=$(jq 'length > 0' <<< "$windows_projects")" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/setup-odin
         if: steps.selection.outputs.has-odin == 'true'
       - name: Install pinned Odin formatter
@@ -157,6 +163,55 @@ jobs:
       - name: Smoke test the selected Odin apps on Linux
         if: steps.selection.outputs.has-linux-app == 'true'
         run: pnpm nx "$NX_TASK_COMMAND" -t odin-smoke-linux
+
+  windows:
+    needs: odin
+    if: needs.odin.outputs.has-windows == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-odin
+      - name: Build and stage the selected Windows apps
+        env:
+          PROJECTS: ${{ needs.odin.outputs.windows-projects }}
+        run: |
+          pnpm nx run-many -t odin-build-windows --projects="$PROJECTS"
+          IFS=, read -ra projects <<< "$PROJECTS"
+          for project in "${projects[@]}"; do
+            app=${project#native-}
+            destination="dist/pixora-odin-windows/$app"
+            mkdir -p "$destination"
+            cp "dist/apps/native/$app-windows/"{"$app.exe",SDL3.dll,SDL3-LICENSE.txt} "$destination/"
+          done
+      - name: Smoke test the Windows packages
+        shell: pwsh
+        run: ./libs/odin/smoke-windows.ps1 dist/pixora-odin-windows dist/odin-windows-screenshots
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pixora-odin-windows
+          path: dist/pixora-odin-windows/
+          retention-days: 30
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pixora-odin-windows-screenshots
+          path: dist/odin-windows-screenshots/
+          retention-days: 30
+          if-no-files-found: ignore
 
   e2e:
     name: E2E (${{ matrix.project }})
@@ -226,13 +281,15 @@ jobs:
 
   required:
     if: always()
-    needs: [verify, odin, e2e, container]
+    needs: [verify, odin, windows, e2e, container]
     runs-on: ubuntu-latest
     steps:
       - name: Require every selected verification job
         env:
           VERIFY_RESULT: ${{ needs.verify.result }}
           ODIN_RESULT: ${{ needs.odin.result }}
+          WINDOWS_RESULT: ${{ needs.windows.result }}
+          HAS_WINDOWS: ${{ needs.odin.outputs.has-windows }}
           E2E_RESULT: ${{ needs.e2e.result }}
           CONTAINER_RESULT: ${{ needs.container.result }}
           HAS_E2E: ${{ needs.verify.outputs.has-e2e }}
@@ -240,6 +297,12 @@ jobs:
         run: |
           test "$VERIFY_RESULT" = success
           test "$ODIN_RESULT" = success
+          if [ "$HAS_WINDOWS" = true ]; then
+            test "$WINDOWS_RESULT" = success
+          else
+            test "$HAS_WINDOWS" = false
+            test "$WINDOWS_RESULT" = skipped
+          fi
           if [ "$HAS_E2E" = true ]; then
             test "$E2E_RESULT" = success
           else

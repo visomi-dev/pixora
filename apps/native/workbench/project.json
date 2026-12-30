@@ -36,6 +36,16 @@
       },
       "inputs": ["default", "^default"]
     },
+    "odin-build-windows": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "outputs": ["{workspaceRoot}/dist/apps/native/workbench-windows"],
+      "options": {
+        "cwd": "apps/native/workbench",
+        "command": "sh ../../../libs/odin/app.sh build-windows workbench"
+      },
+      "inputs": ["default", "^default"]
+    },
     "odin-smoke-linux": {
       "executor": "nx:run-commands",
       "cache": false,
