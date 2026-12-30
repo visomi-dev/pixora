@@ -4,6 +4,9 @@
   "sourceRoot": "apps/native/workbench/src",
   "projectType": "application",
   "implicitDependencies": ["odin", "odin-lint"],
+  "namedInputs": {
+    "default": ["odinProject"]
+  },
   "targets": {
     "odin-check": {
       "executor": "nx:run-commands",
@@ -52,7 +55,7 @@
       "dependsOn": ["odin-build-linux"],
       "options": {
         "cwd": "apps/native/workbench",
-        "command": "xvfb-run -a -e /dev/stderr sh ../../../libs/odin/smoke-linux.sh ../../../dist/apps/native/workbench-linux/workbench \"Pixora Workbench\" 203044"
+        "command": "xvfb-run -a -e /dev/stderr sh ../../../libs/odin/smoke-linux.sh ../../../dist/apps/native/workbench-linux/workbench \"Pixora Workbench\" +40+105 203044"
       },
       "inputs": ["default", "^default"]
     },

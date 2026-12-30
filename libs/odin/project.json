@@ -3,6 +3,9 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/odin/src",
   "projectType": "library",
+  "namedInputs": {
+    "default": ["odinProject"]
+  },
   "targets": {
     "odin-check": {
       "executor": "nx:run-commands",
