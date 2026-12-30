@@ -26,6 +26,7 @@ Android_Lifecycle :: struct {
 	surface: rawptr,
 	backgrounded, suspended, resumed: bool,
 	reset_input, rebuild_renderer, context_lost, swap_failed: bool,
+	surface_seen: bool,
 	hidden: Maybe(bool),
 	gl_error: u32,
 	probed_frames: i32,
@@ -52,6 +53,8 @@ Host :: struct($D, $Payload: typeid) {
 
 // Drives an initialized app until the window quits or the game closes it. The caller owns the app.
 run :: proc(app: ^px.App($Payload), options: Options, data: ^$D, game: Game(D) = {}) -> bool {
+	note_android_main_phase("host-validation")
+
 	if options.size.x <= 0 || options.size.y <= 0 || px.disposed(app.scope) {
 		return fail("The app needs a positive window size and an open scope")
 	}
@@ -63,6 +66,8 @@ run :: proc(app: ^px.App($Payload), options: Options, data: ^$D, game: Game(D) =
 	_ = sdl.SetHint(sdl.HINT_MOUSE_TOUCH_EVENTS, "0")
 	_ = sdl.SetHint(sdl.HINT_PEN_MOUSE_EVENTS, "0")
 	_ = sdl.SetHint(sdl.HINT_PEN_TOUCH_EVENTS, "0")
+
+	note_android_main_phase("window-or-context-init")
 
 	window, gl_context, es := open_gl_window(options)
 
@@ -78,6 +83,8 @@ run :: proc(app: ^px.App($Payload), options: Options, data: ^$D, game: Game(D) =
 	}
 	defer { _ = sdl.GL_DestroyContext(host.gl_context) }
 
+	note_android_main_phase("window-show")
+
 	if !show_window(window, options.size) { return false }
 
 	host.vsync = sdl.GL_SetSwapInterval(1)
@@ -85,6 +92,8 @@ run :: proc(app: ^px.App($Payload), options: Options, data: ^$D, game: Game(D) =
 	if !host.vsync { fmt.eprintf("Vsync is unavailable: %s\n", sdl.GetError()) }
 
 	touch := ODIN_PLATFORM_SUBTARGET == .Android || has_touchscreen()
+
+	note_android_main_phase("game-start")
 
 	if game.start != nil && !game.start(data, touch) { return fail("Could not start the game") }
 
@@ -99,13 +108,22 @@ run :: proc(app: ^px.App($Payload), options: Options, data: ^$D, game: Game(D) =
 	px.app_queue_input(app, sensors_open(&host.sensors))
 	defer sensors_close(&host.sensors)
 
+	note_android_main_phase("renderer-init")
+
 	if !renderer_init(&host.renderer, sdl.gl_set_proc_address, es) {
 		return fail("Could not initialize the OpenGL renderer")
 	}
 
+	note_android_main_phase("event-loop-setup")
+
 	if error := desktop_loop(&host); error != "" { return fail(error) }
 
 	return true
+}
+
+@(private)
+note_android_main_phase :: proc(reason: cstring) {
+	when ODIN_PLATFORM_SUBTARGET == .Android { android_main_reason = reason }
 }
 
 @(private)
@@ -234,7 +252,12 @@ desktop_loop :: proc(host: ^Host($D, $Payload)) -> string {
 
 		defer sdl.RemoveEventWatch(android_lifecycle, &host.android)
 
-		return pump_frames(host)
+		android_main_reason = "app-closed"
+		frame_error := pump_frames(host)
+
+		if frame_error != "" { android_main_reason = "host-loop-error" }
+
+		return frame_error
 	}
 
 	when ODIN_OS == .Windows {
@@ -306,7 +329,7 @@ pump_events :: proc(host: ^Host($D, $Payload)) -> bool {
 	event: sdl.Event
 
 	for !px.disposed(host.app.scope) && sdl.PollEvent(&event) {
-		if host.frame_error != "" || event.type == .QUIT || event.type == .WINDOW_CLOSE_REQUESTED { return false }
+		if host.frame_error != "" || window_exit_requested(event.type) { return false }
 
 		// A window redraw can arrive in the same batch as input from before suspension.
 		if needs_redraw(event.type) { px.request_render(host.app) }
@@ -318,7 +341,11 @@ pump_events :: proc(host: ^Host($D, $Payload)) -> bool {
 
 			if suspended || host.android.backgrounded || host.android.reset_input { continue }
 
-			if android_back_exits(host, &event) { return false }
+			if android_back_exits(host, &event) {
+				android_main_reason = "back-from-menu"
+
+				return false
+			}
 		}
 
 		window_input_event(host, &event)
@@ -329,6 +356,17 @@ pump_events :: proc(host: ^Host($D, $Payload)) -> bool {
 	}
 
 	return host.frame_error == ""
+}
+
+@(private)
+window_exit_requested :: proc(event: sdl.EventType) -> bool {
+	if event != .QUIT && event != .WINDOW_CLOSE_REQUESTED { return false }
+
+	when ODIN_PLATFORM_SUBTARGET == .Android {
+		android_main_reason = "sdl-quit" if event == .QUIT else "window-close-requested"
+	}
+
+	return true
 }
 
 @(private)

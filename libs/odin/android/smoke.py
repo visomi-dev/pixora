@@ -2,6 +2,7 @@
 
 import io
 import math
+import os
 import re
 import subprocess
 import sys
@@ -9,6 +10,8 @@ import time
 from pathlib import Path
 
 from PIL import Image
+
+import resume_diagnostics
 
 ACTIVITY = "dev.visomi.pixora.android.GameActivity"
 HARBOR = "dev.visomi.pixora.harbor"
@@ -27,15 +30,6 @@ INSET_LINE = re.compile(
     r"InsetsSource id=\w+ type=(\w+) frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"
     r".*? visible=true .*? sideHint=(LEFT|TOP|RIGHT|BOTTOM)\b"
 )
-LAYER_SNAPSHOT = re.compile(
-    r"^  Layer \[[^\]\n]+\] (?:\(Secure\) )?([^\n]+)\n +(visible|invisible) reason=([^\n]*)",
-    re.MULTILINE,
-)
-LATCHED_FRAME = re.compile(r"\bbuffer=\d+ frame=(\d{1,20})\b")
-LAYER_HIDDEN_REASONS = {
-    "layer not reachable from root", "layer only reachable via relative parent", "hidden by parent or layer flag",
-    "hidden by relative parent", "eLayerSkipScreenshot", "invalidTransform", "alpha = 0 and no blur", "nothing to draw",
-}
 
 
 class RenderFailure(RuntimeError):
@@ -45,10 +39,10 @@ class RenderFailure(RuntimeError):
         self.design = design
 
 
-def adb(*args, check=True):
+def adb(*args, check=True, timeout=45):
     try:
         result = subprocess.run(
-            ["adb", *args], capture_output=True, timeout=45, check=False,
+            ["adb", *args], capture_output=True, timeout=timeout, check=False,
         )
     except subprocess.TimeoutExpired:
         raise RuntimeError(f"ADB {args[0]} timed out") from None
@@ -62,7 +56,10 @@ def app_pid(app):
 
 
 def launch(app):
-    result = adb("shell", "am", "start", "-W", "-n", f"{app}/{ACTIVITY}")
+    extras = ("--ez", "pixora_diagnostics", "true")
+    if os.environ.get("PIXORA_RECREATE_CONTEXT") == "1":
+        extras += ("--ez", "pixora_recreate_context", "true")
+    result = adb("shell", "am", "start", "-W", "-n", f"{app}/{ACTIVITY}", *extras)
     if b"Error:" in result:
         raise RuntimeError("Could not launch the Android activity")
 
@@ -180,74 +177,38 @@ def lifecycle_message(pid, message):
     return message in logs.splitlines()
 
 
-def surface_layer_facts(app, snapshots):
-    # Android 16 --frontend prints LayerSnapshot records, including invisible layers.
-    component = re.compile(rf"(?:^|[ \[]){re.escape(app)}/{re.escape(ACTIVITY)}(?=$|[ #\]])")
-    for title, visibility, reason in LAYER_SNAPSHOT.findall(snapshots):
-        if not component.search(title):
-            continue
-        if title.startswith("SurfaceView["):
-            kind = "surface-buffer" if "(BLAST)" in title else "surface"
-        elif title.startswith("Background for SurfaceView"):
-            kind = "surface-background"
-        else:
-            kind = "window"
-        if frame := LATCHED_FRAME.search(reason):
-            yield f"{kind} {visibility} latched_frame={frame[1]}"
-        elif reason in LAYER_HIDDEN_REASONS:
-            yield f"{kind} {visibility} reason={reason}"
-        else:
-            yield f"{kind} {visibility} latched_frame=unreported"
-
-
-def report_layers(app, name, phase):
-    try:
-        snapshots = adb("shell", "dumpsys", "-t", "5", "SurfaceFlinger", "--frontend").decode(errors="replace")
-        # Publish only allowlisted facts for this app, with no layer names, buffer IDs or raw dump.
-        layers = list(surface_layer_facts(app, snapshots))
-        for layer in layers[:8]:
-            print(f"{name} SurfaceFlinger {phase}: {layer}", flush=True)
-        if not layers:
-            print(f"{name} SurfaceFlinger {phase}: no matching layer snapshots", flush=True)
-    except (RuntimeError, OSError):
-        print(f"{name} SurfaceFlinger {phase}: diagnostics unavailable", flush=True)
-
-
-def capture_probe(path, phase):
-    png = adb("exec-out", "screencap", "-p")
-    if not png:
-        raise RuntimeError("No screenshot data")
-    path.with_name(f"{path.stem}-{phase}.png").write_bytes(png)
-
-
-def probe_render_failure(app, name, failure):
-    report_layers(app, name, "failure")
-    try:
-        with Image.open(failure.path) as screenshot:
-            windows = adb("shell", "dumpsys", "window", "displays").decode(errors="replace")
-            viewport = fitted_viewport(screenshot.size, failure.design, safe_insets(windows, *screenshot.size))
-        # Both apps leave this corner of the design area free of controls.
-        tap(viewport, 12, 24)
-        time.sleep(0.5)
-        capture_probe(failure.path, "after-tap")
-        report_layers(app, name, "after-tap")
-    except (RuntimeError, OSError):
-        print(f"{name}: tap diagnostics unavailable", flush=True)
+def probe_render_failure(app, name, failure, foreground):
+    path = failure.path
+    resume_diagnostics.capture(adb, app, path.with_name(f"{path.stem}-failure"))
+    if foreground:
+        try:
+            with Image.open(path) as screenshot:
+                windows = adb("shell", "dumpsys", "window", "displays").decode(errors="replace")
+                viewport = fitted_viewport(screenshot.size, failure.design, safe_insets(windows, *screenshot.size))
+            # Both apps leave this corner of the design area free of controls.
+            tap(viewport, 12, 24)
+            time.sleep(0.5)
+            png = adb("exec-out", "screencap", "-p", timeout=12)
+            resume_diagnostics.save_png(png, path.with_name(f"{path.stem}-after-tap.png"))
+        except (RuntimeError, OSError, ValueError):
+            print(f"{name}: tap diagnostics unavailable", flush=True)
 
     try:
+        if not foreground:
+            launch(app)
+            wait_until("diagnostic initial launch", lambda: resumed(app), timeout=5)
         key("KEYCODE_HOME")
         wait_until("diagnostic HOME transition", lambda: not resumed(app), timeout=5)
         time.sleep(2)
         launch(app)
         wait_until("diagnostic relaunch", lambda: resumed(app), timeout=5)
         time.sleep(0.5)
-        capture_probe(failure.path, "after-relaunch")
-        report_layers(app, name, "after-relaunch")
     except (RuntimeError, OSError):
         print(f"{name}: relaunch diagnostics unavailable", flush=True)
+    resume_diagnostics.capture(adb, app, path.with_name(f"{path.stem}-after-relaunch"))
 
 
-def report_failure(app, name, original_pid, render_failure):
+def report_failure(app, name, render_failure):
     try:
         pid = app_pid(app)
         activities = adb("shell", "dumpsys", "activity", "activities")
@@ -256,25 +217,33 @@ def report_failure(app, name, original_pid, render_failure):
         print(f"{name}: process alive={bool(pid)}, activity present={present}, resumed={foreground}", flush=True)
 
         if render_failure is not None:
-            probe_render_failure(app, name, render_failure)
-
-        # Only publish lifecycle and graphics diagnostics from the synthetic test process.
-        log_pid = pid or original_pid
-        if log_pid.isdigit():
-            logs = adb(
-                "logcat", "-b", "main", "-d", "-v", "raw", "--pid", log_pid.decode(),
-                "-s", "SDL/APP:I", "SDL:V", "SDLActivity:V", "libEGL:W",
-            )
-            prefixes = (
-                "Pixora ", "nativePause()", "nativeResume()", "onPause()", "onResume()", "onStop()", "onDestroy()",
-                "onWindowFocusChanged(): ", "nativeFocusChanged()", "surfaceCreated()", "surfaceDestroyed()", "surfaceChanged()",
-                "Window size: ", "call to OpenGL ES API with no current context",
-            )
-            lines = [line for line in logs.decode(errors="replace").splitlines() if line.startswith(prefixes)]
-            for line in lines[-60:]:
-                print(f"{name} logcat: {line}")
+            probe_render_failure(app, name, render_failure, foreground)
     except (RuntimeError, OSError):
         print(f"{name}: failure diagnostics unavailable")
+
+
+def save_process_log(app, original_pid, path):
+    prefixes = (
+        "Pixora ", "nativePause()", "nativeResume()", "onPause()", "onResume()", "onStop()", "onDestroy()",
+        "onWindowFocusChanged(): ", "nativeFocusChanged()", "surfaceCreated()", "surfaceDestroyed()", "surfaceChanged()",
+        "Window size: ", "Finished main function", "call to OpenGL ES API with no current context",
+    )
+    try:
+        # Timestamp evidence can be aligned with WindowManager events without publishing PIDs.
+        lines = []
+        for pid in dict.fromkeys((original_pid, app_pid(app))):
+            if pid.isdigit():
+                logs = adb(
+                    "logcat", "-b", "main", "-d", "-v", "epoch", "--pid", pid.decode(), "-s",
+                    "SDL/APP:I", "SDL:V", "SDLActivity:V", "libEGL:W", "PixoraDiagnostics:I", timeout=12,
+                )
+                for line in logs.decode(errors="replace").splitlines():
+                    match = re.match(r"^(\d+\.\d+).*?\s[VDIWEF]\s+[^:]+:\s*(.*)$", line)
+                    if match and match[2].startswith(prefixes):
+                        lines.append(f"{match[1]} {match[2]}")
+        path.write_text("\n".join(sorted(lines)[-180:]) + "\n", encoding="utf-8")
+    except (RuntimeError, OSError):
+        print(f"{path.stem}: process log unavailable", flush=True)
 
 
 def background_and_resume(app, pid, path, design, samples):
@@ -288,7 +257,9 @@ def background_and_resume(app, pid, path, design, samples):
     wait_until("SDL resumption", lambda: lifecycle_message(pid, b"Pixora resumed"))
     if app_pid(app) != pid:
         raise RuntimeError("The process changed during background and foreground transitions")
-    return rendered(path, design, samples)
+    viewport = rendered(path, design, samples)
+    resume_diagnostics.capture(adb, app, path.with_name(f"{path.stem}-passed"))
+    return viewport
 
 
 def close_and_reopen(app, pid, path, design, samples):
@@ -356,7 +327,9 @@ def main(package, screenshots):
             if app.encode() in crashes:
                 failures.append(f"{name}: Android reported a crash")
             if len(failures) != previous_failures:
-                report_failure(app, name, pid, render_failure)
+                report_failure(app, name, render_failure)
+            resume_diagnostics.save_events(adb, app, ACTIVITY, screenshots / f"{name}-wm-events.txt")
+            save_process_log(app, pid, screenshots / f"{name}-process.txt")
             adb("shell", "am", "force-stop", app, check=False)
     if failures:
         sys.exit("\n".join(failures))

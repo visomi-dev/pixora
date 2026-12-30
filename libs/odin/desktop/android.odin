@@ -8,13 +8,35 @@ import sdl "vendor:sdl3"
 
 import px "pixora:src"
 
+@(private)
+android_recreate_context: bool
+
+@(private)
+android_main_reason: cstring
+
 // Runs on SDL's native thread with a fresh temporary allocator for each activity.
-android_run :: proc "contextless" (game: proc() -> bool) -> i32 {
+android_run :: proc "contextless" (game: proc() -> bool, argc: i32, argv: [^]cstring) -> i32 {
 	context = runtime.default_context()
 	init_global_temporary_allocator(runtime.DEFAULT_TEMP_ALLOCATOR_BACKING_SIZE)
 	defer runtime.default_temp_allocator_destroy((^runtime.Default_Temp_Allocator)(context.temp_allocator.data))
 
-	return 0 if game() else 1
+	android_recreate_context = android_recreation_requested(argc, argv)
+	android_main_reason = "game-initialization"
+	status: i32 = 0 if game() else 1
+
+	sdl.Log("Pixora native main returned status=%d reason=%s", status, android_main_reason)
+
+	return status
+}
+
+// Temporary debug control. GameActivity supplies this argument only on an opted-in debug launch.
+@(private)
+android_recreation_requested :: proc(argc: i32, argv: [^]cstring) -> bool {
+	for i in 1 ..< argc {
+		if string(argv[i]) == "--pixora-recreate-context" { return true }
+	}
+
+	return false
 }
 
 @(private)
@@ -76,34 +98,46 @@ android_prepare_frame :: proc(host: ^Host($D, $Payload)) -> bool {
 
 	if current != nil && current != host.gl_context { android_adopt_context(host, current) }
 
-	surface := android_surface(host.window)
+	surface, rebound := android_bind_surface(host, current)
 
 	if surface == nil { return false }
-
-	rebind := state.swap_failed || !android_drawable_current(current, surface)
-
-	if rebind {
-		if !android_rebind(host) || state.backgrounded { return false }
-
-		surface = android_surface(host.window)
-
-		if !android_drawable_current(host.gl_context, surface) { return false }
-	}
 
 	surface_changed := state.surface != surface
 
 	if surface_changed {
 		state.surface = surface
+		state.surface_seen = true
 		state.probed_frames = 0
 		sdl.Log("Pixora EGL surface changed")
 	}
 
-	if rebind || surface_changed || state.reset_input {
+	if rebound || surface_changed || state.reset_input {
 		host.vsync = sdl.GL_SetSwapInterval(1)
 		px.request_render(host.app)
 	}
 
 	return !state.rebuild_renderer || android_rebuild_renderer(host)
+}
+
+@(private)
+android_bind_surface :: proc(host: ^Host($D, $Payload), current: sdl.GLContext) -> (rawptr, bool) {
+	state := &host.android
+	surface := android_surface(host.window)
+
+	if surface == nil { return nil, false }
+
+	force_recreate := android_recreate_context && state.surface_seen && state.surface != surface
+	rebind := force_recreate || state.swap_failed || !android_drawable_current(current, surface)
+
+	if !rebind { return surface, false }
+
+	if !android_rebind(host, force_recreate) || state.backgrounded { return nil, false }
+
+	surface = android_surface(host.window)
+
+	if !android_drawable_current(host.gl_context, surface) { return nil, false }
+
+	return surface, true
 }
 
 @(private)
@@ -127,11 +161,11 @@ android_drawable_current :: proc(gl_context: sdl.GLContext, surface: rawptr) -> 
 }
 
 @(private)
-android_rebind :: proc(host: ^Host($D, $Payload)) -> bool {
+android_rebind :: proc(host: ^Host($D, $Payload), force_recreate: bool) -> bool {
 	// SDL shortcuts a repeated window/context pair even if Android replaced its EGL surface.
 	if !sdl.GL_MakeCurrent(nil, nil) { return false }
 
-	if !host.android.context_lost && sdl.GL_MakeCurrent(host.window, host.gl_context) { return true }
+	if !force_recreate && !host.android.context_lost && sdl.GL_MakeCurrent(host.window, host.gl_context) { return true }
 
 	gl_context := sdl.GL_CreateContext(host.window)
 
@@ -145,6 +179,8 @@ android_rebind :: proc(host: ^Host($D, $Payload)) -> bool {
 	}
 
 	android_adopt_context(host, gl_context)
+
+	if force_recreate { sdl.Log("Pixora diagnostic context recreated before drawing") }
 
 	return true
 }

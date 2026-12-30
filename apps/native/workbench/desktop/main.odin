@@ -8,8 +8,8 @@ import bench "../src"
 when ODIN_PLATFORM_SUBTARGET == .Android {
 	// SDL runs the app on its own thread. Odin's generated Android main is a stub.
 	@(export)
-	pixora_main :: proc "c" (_: i32, _: [^]cstring) -> i32 {
-		return desktop.android_run(run_game)
+	pixora_main :: proc "c" (argc: i32, argv: [^]cstring) -> i32 {
+		return desktop.android_run(run_game, argc, argv)
 	}
 }
 

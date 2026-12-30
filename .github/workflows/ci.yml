@@ -228,7 +228,7 @@ jobs:
     needs: odin
     if: needs.odin.outputs.has-android == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -277,7 +277,7 @@ jobs:
           if [ -d "$reports" ]; then
             find "$reports" -type f -name 'lint-results-*.txt' -print -exec cat {} \;
           fi
-      - name: Smoke test the Android packages
+      - name: Smoke test the Android packages and capture resume controls
         if: ${{ !cancelled() && steps.android_apks.outcome == 'success' }}
         run: |
           if ! test -c /dev/kvm; then
