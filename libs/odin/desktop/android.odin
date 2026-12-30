@@ -8,21 +8,16 @@ import sdl "vendor:sdl3"
 
 import px "pixora:src"
 
-@(private)
-android_main_reason: cstring
-
 // Runs on SDL's native thread with a fresh temporary allocator for each activity.
 android_run :: proc "contextless" (game: proc() -> bool) -> i32 {
 	context = runtime.default_context()
 	init_global_temporary_allocator(runtime.DEFAULT_TEMP_ALLOCATOR_BACKING_SIZE)
+	defer sdl.Log("Pixora stopped")
 	defer runtime.default_temp_allocator_destroy((^runtime.Default_Temp_Allocator)(context.temp_allocator.data))
 
-	android_main_reason = "game-initialization"
-	status: i32 = 0 if game() else 1
+	sdl.Log("Pixora started")
 
-	sdl.Log("Pixora native main returned status=%d reason=%s", status, android_main_reason)
-
-	return status
+	return 0 if game() else 1
 }
 
 @(private)
@@ -37,6 +32,8 @@ android_lifecycle :: proc "c" (data: rawptr, event: ^sdl.Event) -> bool {
 		if state.backgrounded {
 			state.backgrounded, state.resumed = false, true
 		}
+	case .TERMINATING:
+		state.destroyed = true
 	}
 
 	return true
@@ -51,7 +48,6 @@ android_sync :: proc(host: ^Host($D, $Payload)) {
 		state.reset_input = true
 		state.surface = nil
 		clear(&host.input.fingers)
-		android_note_hidden(state, true)
 		sdl.Log("Pixora suspended")
 	}
 
@@ -78,7 +74,7 @@ android_resume_frame :: proc(host: ^Host($D, $Payload)) {
 android_prepare_frame :: proc(host: ^Host($D, $Payload)) -> bool {
 	state := &host.android
 
-	if state.backgrounded { return false }
+	if state.backgrounded || state.destroyed { return false }
 
 	current := sdl.GL_GetCurrentContext()
 
@@ -92,7 +88,8 @@ android_prepare_frame :: proc(host: ^Host($D, $Payload)) -> bool {
 
 	if surface_changed {
 		state.surface = surface
-		state.surface_frames = 0
+		// The first presented buffer after surface replacement can be empty.
+		state.surface_swaps_remaining = 2
 		sdl.Log("Pixora EGL surface changed")
 	}
 
@@ -115,7 +112,7 @@ android_bind_surface :: proc(host: ^Host($D, $Payload), current: sdl.GLContext) 
 
 	if !rebind { return surface, false }
 
-	if !android_rebind(host) || state.backgrounded { return nil, false }
+	if !android_rebind(host) || state.backgrounded || state.destroyed { return nil, false }
 
 	surface = android_surface(host.window)
 
@@ -193,14 +190,6 @@ android_rebuild_renderer :: proc(host: ^Host($D, $Payload)) -> bool {
 }
 
 @(private)
-android_note_hidden :: proc(state: ^Android_Lifecycle, hidden: bool) {
-	if last, sampled := state.hidden.?; sampled && last == hidden { return }
-
-	state.hidden = hidden
-	sdl.Log("Pixora surface hidden=%d", i32(hidden))
-}
-
-@(private)
 android_swap :: proc(host: ^Host($D, $Payload)) -> bool {
 	state := &host.android
 	error := gl.GetError()
@@ -209,18 +198,8 @@ android_swap :: proc(host: ^Host($D, $Payload)) -> bool {
 
 	state.gl_error = error
 	state.context_lost = error == gl.CONTEXT_LOST
-	probe := android_probe_pending(state)
-
-	state.surface_frames += 1
-	state.probe_after_back = false
-
-	if probe && !state.context_lost {
-		state.context_lost = android_probe_frame(state.surface_frames, host.pixels) == gl.CONTEXT_LOST
-	}
 
 	swapped := !state.context_lost && sdl.GL_SwapWindow(host.window)
-
-	if probe { sdl.Log("Pixora frame=%d swap=%d", state.surface_frames, i32(swapped)) }
 
 	if !swapped && !state.swap_failed { sdl.Log("Pixora swap failed") }
 
@@ -228,82 +207,13 @@ android_swap :: proc(host: ^Host($D, $Payload)) -> bool {
 
 	state.swap_failed = !swapped
 
-	return swapped
-}
+	if swapped && state.surface_swaps_remaining > 0 {
+		state.surface_swaps_remaining -= 1
 
-// Temporary emulator diagnostics. Sample three submissions per surface and one after Back.
-@(private)
-android_probe_pending :: proc(state: ^Android_Lifecycle) -> bool {
-	return state.surface_frames < 3 || state.probe_after_back
-}
-
-@(private)
-android_probe_frame :: proc(frame: i32, pixels: [2]i32) -> u32 {
-	viewport: [4]i32
-	mask: [4]bool
-	draw_fbo, read_fbo, samples: i32
-	rgba: [4]u8
-
-	gl.GetIntegerv(gl.VIEWPORT, &viewport[0])
-	gl.GetIntegerv(gl.DRAW_FRAMEBUFFER_BINDING, &draw_fbo)
-	gl.GetIntegerv(gl.READ_FRAMEBUFFER_BINDING, &read_fbo)
-	gl.GetIntegerv(gl.SAMPLES, &samples)
-	gl.GetBooleanv(gl.COLOR_WRITEMASK, &mask[0])
-	scissor := gl.IsEnabled(gl.SCISSOR_TEST)
-	drawable := android_probe_drawable(frame, pixels)
-
-	if read_fbo != 0 { gl.BindFramebuffer(gl.READ_FRAMEBUFFER, 0) }
-
-	gl.ReadPixels(drawable.x / 2, drawable.y / 2, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, &rgba)
-
-	if read_fbo != 0 { gl.BindFramebuffer(gl.READ_FRAMEBUFFER, u32(read_fbo)) }
-
-	error := gl.GetError()
-
-	sdl.Log(
-		"Pixora frame=%d viewport=%d,%d %dx%d center=%02x%02x%02x%02x read_error=0x%04x " +
-		"fbo=%d/%d samples=%d color_mask=%d%d%d%d scissor=%d",
-		frame,
-		viewport.x,
-		viewport.y,
-		viewport.z,
-		viewport.w,
-		rgba.r,
-		rgba.g,
-		rgba.b,
-		rgba.a,
-		error,
-		draw_fbo,
-		read_fbo,
-		samples,
-		i32(mask.r),
-		i32(mask.g),
-		i32(mask.b),
-		i32(mask.a),
-		i32(scissor),
-	)
-
-	return error
-}
-
-@(private)
-android_probe_drawable :: proc(frame: i32, fallback: [2]i32) -> [2]i32 {
-	display := egl.GetCurrentDisplay()
-	surface := egl.GetCurrentSurface(egl.DRAW)
-	size: [2]i32
-
-	_ = egl.QuerySurface(display, surface, egl.WIDTH, &size.x)
-	_ = egl.QuerySurface(display, surface, egl.HEIGHT, &size.y)
-
-	if frame == 1 {
-		context_config, surface_config: i32
-
-		_ = egl.QueryContext(display, egl.GetCurrentContext(), egl.CONFIG_ID, &context_config)
-		_ = egl.QuerySurface(display, surface, egl.CONFIG_ID, &surface_config)
-		sdl.Log("Pixora EGL config context=%d surface=%d drawable=%dx%d", context_config, surface_config, size.x, size.y)
+		if state.surface_swaps_remaining > 0 { px.request_render(host.app) }
 	}
 
-	return size if min(size.x, size.y) > 0 else fallback
+	return swapped
 }
 
 @(private)
@@ -312,11 +222,8 @@ android_back_exits :: proc(host: ^Host($D, $Payload), event: ^sdl.Event) -> bool
 
 	if event.key.scancode != .AC_BACK { return false }
 
-	if event.key.down && !event.key.repeat {
-		if host.game.back_exits != nil && host.game.back_exits(host.data) { return true }
-
-		host.android.probe_after_back = true
-		sdl.Log("Pixora Back received after frame=%d", host.android.surface_frames)
+	if event.key.down && !event.key.repeat && host.game.back_exits != nil && host.game.back_exits(host.data) {
+		return true
 	}
 
 	event.key.scancode = .ESCAPE

@@ -1,8 +1,6 @@
 package dev.visomi.pixora.android
 
 import android.annotation.SuppressLint
-import android.content.pm.ApplicationInfo
-import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
@@ -13,43 +11,51 @@ import org.libsdl.app.SDLActivity
 
 class GameActivity : SDLActivity() {
     private var systemBack: AutoCloseable? = null
-    private var diagnostics: AndroidDiagnostics? = null
-    private var diagnosticInstance: Int? = null
+
+    @Volatile
+    private var destroying = false
 
     override fun getMainFunction(): String = "pixora_main"
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        if (diagnosticsEnabled()) {
-            diagnosticInstance = AndroidDiagnostics.recordCreate(this)
-        }
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !SDLActivity.mBrokenLibraries) {
             systemBack = SystemBack(this)
-            if (diagnosticInstance != null) {
-                diagnostics = AndroidDiagnostics(this, mSurface).also { it.register() }
-            }
         }
     }
 
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
-        diagnosticInstance?.let {
-            AndroidDiagnostics.recordConfiguration(newConfig, "changed", it)
+    override fun finish() {
+        if (!destroying && !isChangingConfigurations) {
+            super.finish()
         }
     }
 
     override fun onDestroy() {
-        diagnosticInstance?.let {
-            AndroidDiagnostics.recordLifecycle(this, "destroy", it)
-        }
-        diagnostics?.close()
+        destroying = true
         systemBack?.close()
+        if (!SDLActivity.mBrokenLibraries) {
+            stopNativeThread()
+        }
         super.onDestroy()
     }
 
-    private fun diagnosticsEnabled(): Boolean {
-        val debuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
-        return debuggable && intent.getBooleanExtra("pixora_diagnostics", false)
+    private fun stopNativeThread() {
+        val thread = mSDLThread ?: return
+
+        // SDLActivity releases process-wide JNI state after its timed join.
+        SDLActivity.nativeSendQuit()
+        var interrupted = false
+        while (thread.isAlive) {
+            try {
+                thread.join()
+            } catch (_: InterruptedException) {
+                interrupted = true
+            }
+        }
+        mSDLThread = null
+        if (interrupted) {
+            Thread.currentThread().interrupt()
+        }
     }
 
     // Android 10 through 12 use this callback. Android 13 and later use SystemBack.
