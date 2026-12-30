@@ -49,6 +49,16 @@
       },
       "inputs": ["default", "^default"]
     },
+    "odin-build-android": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "outputs": ["{workspaceRoot}/dist/apps/native/workbench-android"],
+      "options": {
+        "cwd": "apps/native/workbench",
+        "command": "sh ../../../libs/odin/app.sh build-android workbench"
+      },
+      "inputs": ["default", "^default"]
+    },
     "odin-smoke-linux": {
       "executor": "nx:run-commands",
       "cache": false,

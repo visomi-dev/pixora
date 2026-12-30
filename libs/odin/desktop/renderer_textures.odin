@@ -46,7 +46,7 @@ release_texture :: proc(watch: ^Gpu_Texture_Release) {
 }
 
 @(private)
-release_renderer_textures :: proc(r: ^Renderer) {
+release_renderer_textures :: proc(r: ^Renderer, context_current := true) {
 	for _, &texture in r.textures {
 		watch := texture.release
 
@@ -55,7 +55,7 @@ release_renderer_textures :: proc(r: ^Renderer) {
 			free(watch, watch.allocator)
 		}
 
-		gl.DeleteTextures(1, &texture.handle)
+		if context_current { gl.DeleteTextures(1, &texture.handle) }
 	}
 	delete(r.textures)
 }

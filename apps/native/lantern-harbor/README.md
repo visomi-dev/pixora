@@ -1,6 +1,6 @@
 # Lantern Harbor in Odin
 
-This experimental port includes the start menu, instructions, three-wave patrol, pause menu, and game-over and victory debriefs. It uses Pixora's Odin drawing layer and runs in a browser with WebGL 2 or in a native Linux or Windows window. The best score starts at zero and lasts while the game is open.
+This experimental port includes the start menu, instructions, three-wave patrol, pause menu, and game-over and victory debriefs. It uses Pixora's Odin drawing layer and runs in a browser with WebGL 2 and on Linux, Windows and Android. The best score starts at zero and lasts while the game is open.
 
 Build from the workspace root with Odin `dev-2026-12a` on your path.
 
@@ -68,3 +68,11 @@ The port uses embedded Inter 400 for body text and Inter 700 for the bold FIRE l
 ## Windows
 
 On Windows x64 with the pinned Odin SDK and MSVC, run `pnpm nx run native-lantern-harbor:odin-build-windows` from Git Bash to package the app in `dist/apps/native/lantern-harbor-windows/`. The CI artifact `pixora-odin-windows` contains the app when selected and the smoke test uses software OpenGL and dummy audio, so hardware GPUs, speakers, and real display scaling need manual verification.
+
+## Android
+
+Download `lantern-harbor-debug.apk` from the CI artifact `pixora-odin-android`. It supports Android 10 and newer
+and opens in portrait with touch controls. System Back follows Escape during play, including pausing and resuming
+the patrol. Leaving the app pauses the patrol. Returning shows the pause menu while the activity survives.
+If Android recreates the activity, the game opens at the start menu. From that menu, Back closes the activity.
+CI smoke tests these paths on x86_64. Verify 60 fps and vendor GPU behavior on a phone. Lantern Harbor has no sound.

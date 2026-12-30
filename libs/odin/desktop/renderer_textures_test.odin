@@ -59,3 +59,29 @@ managed_texture_unload_invalidates_the_cached_address_and_deletes_the_gpu_handle
 capture_texture_delete :: proc "c" (_: i32, textures: [^]u32) {
 	deleted_texture = textures[0]
 }
+
+@(test)
+lost_context_releases_texture_watches_without_touching_gl :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
+	scope := px.scope_create()
+	defer px.dispose(scope)
+
+	texture := px.Texture {
+		lifetime = scope,
+	}
+	renderer := Renderer {
+		program = 5,
+	}
+
+	renderer.textures[&texture] = {
+		handle = 41,
+		release = watch_texture(&renderer, &texture),
+	}
+	append(&renderer.effects.surfaces, Surface{fbo = 28})
+	renderer_destroy(&renderer, false)
+
+	testing.expect_value(t, renderer.program, 0)
+	testing.expect_value(t, len(renderer.textures), 0)
+	testing.expect_value(t, len(renderer.effects.surfaces), 0)
+}

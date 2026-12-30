@@ -2,7 +2,9 @@
 set -eu
 
 root=$(odin root)
+android=false
 case " $* " in
+  *" -subtarget:android "*) android=true; suffix=a ;;
   " check "*" -target:windows_amd64 "*) suffix=lib ;;
   " check "*" -target:linux_amd64 "*) suffix=a ;;
   *)
@@ -19,7 +21,7 @@ for library in $libraries; do
     missing="$missing $library"
   fi
 done
-if [ -z "$missing" ]; then
+if [ -z "$missing" ] && ! "$android"; then
   exec odin "$@"
 fi
 
@@ -38,6 +40,14 @@ done
 for package in truetype rect_pack image vorbis; do
   cp -R "$root/vendor/stb/$package" "$overlay/vendor/stb/"
 done
+if "$android"; then
+  # The upstream script writes objects and per-ABI archives below ODIN_ROOT.
+  cp -R "$root/vendor/stb/src" "$overlay/vendor/stb/"
+  ODIN_ROOT="$overlay/" sh "$overlay/vendor/stb/src/build_stb_android.sh"
+  ODIN_ROOT="$overlay/" odin "$@"
+  exit
+fi
+
 for library in $libraries; do
   archive="$overlay/vendor/stb/lib/$library.$suffix"
   if [ -f "$root/vendor/stb/lib/$library.$suffix" ]; then

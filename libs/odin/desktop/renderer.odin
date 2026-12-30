@@ -133,20 +133,23 @@ compile_shader :: proc(kind: u32, source: [3]cstring) -> u32 {
 }
 
 @(private)
-renderer_destroy :: proc(r: ^Renderer) {
-	gl.UseProgram(0)
-	destroy_effects(&r.effects)
-	release_renderer_textures(r)
-	gl.DeleteBuffers(1, &r.indices)
-	gl.DeleteBuffers(1, &r.vertices)
-	gl.DeleteVertexArrays(1, &r.vao)
+renderer_destroy :: proc(r: ^Renderer, context_current := true) {
+	if context_current {
+		gl.UseProgram(0)
+		gl.DeleteBuffers(1, &r.indices)
+		gl.DeleteBuffers(1, &r.vertices)
+		gl.DeleteVertexArrays(1, &r.vao)
 
-	if r.program != 0 { gl.DeleteProgram(r.program) }
+		if r.program != 0 { gl.DeleteProgram(r.program) }
+	}
+
+	destroy_effects(&r.effects, context_current)
+	release_renderer_textures(r, context_current)
+	r^ = {}
 }
 
 @(private)
-renderer_draw :: proc(r: ^Renderer, render: px.App_Render, backing: [2]i32) {
-	pixels := px.app_pixel_viewport(render.placement, backing)
+renderer_draw :: proc(r: ^Renderer, render: px.App_Render, pixels: px.App_Pixel_Viewport) {
 	offset, size := pixels.offset, pixels.size
 	color := render.background
 	frame := render.frame

@@ -39,6 +39,7 @@ titles := [Screen]string {
 
 Workbench :: struct {
 	app: px.App(Screen),
+	screen: Screen,
 	font: px.Font,
 	assets: px.Asset_Registry,
 	definitions: [3]px.Asset_Definition,
@@ -101,6 +102,7 @@ init :: proc(workbench: ^Workbench, output: px.Sound_Output) -> bool {
 }
 
 setup_screen :: proc(workbench: ^Workbench, scene: ^px.Scene, screen: Screen) -> string {
+	workbench.screen = screen
 	view := new(Screen_View)
 
 	view^ = {

@@ -79,3 +79,38 @@ logical_bounds :: proc(bounds: sdl.Rect, scale: Window_Scale) -> px.Rect {
 
 	return {{f32(bounds.x) * points, f32(bounds.y) * points}, {f32(bounds.w) * points, f32(bounds.h) * points}}
 }
+
+@(private)
+window_measure_input :: proc(host: ^Host($D, $Payload), size: [2]i32, scale: Window_Scale) -> Maybe(px.Rect) {
+	safe := safe_bounds(host.window, scale)
+
+	when ODIN_PLATFORM_SUBTARGET == .Android {
+		window_input_size(&host.input, size, scale, host.app.viewport.design, safe)
+
+		return nil
+	}
+
+	window_input_size(&host.input, size, scale, host.app.viewport.design)
+
+	return safe
+}
+
+@(private)
+window_pixel_viewport :: proc(
+	input: ^Window_Input,
+	placement: px.Viewport_Placement,
+	backing: [2]i32,
+) -> px.App_Pixel_Viewport {
+	if input.size == input.surface { return px.app_pixel_viewport(placement, backing) }
+
+	if min(input.size.x, input.size.y) <= 0 { return {} }
+
+	ratio := ([2]f64)(backing) / input.surface
+	size := rounded_size(input.size * ratio)
+	origin := rounded_size(input.origin * ratio)
+	pixels := px.app_pixel_viewport(placement, size)
+
+	pixels.offset += {origin.x, backing.y - origin.y - size.y}
+
+	return pixels
+}
