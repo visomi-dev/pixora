@@ -1,6 +1,5 @@
 package main
 
-import "core:fmt"
 import "core:os"
 
 import desktop "pixora:desktop"
@@ -11,7 +10,7 @@ main :: proc() {
 	view: harbor.Patrol_View
 
 	if error := harbor.patrol_view_init(&view, false); error != "" {
-		fmt.eprintln(error)
+		desktop.report_error(error)
 		os.exit(1)
 	}
 

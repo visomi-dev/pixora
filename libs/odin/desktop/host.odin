@@ -1,6 +1,8 @@
 package desktop
 
+import "base:runtime"
 import "core:fmt"
+import gl "vendor:OpenGL"
 import sdl "vendor:sdl3"
 
 import px "pixora:src"
@@ -15,7 +17,7 @@ Options :: struct {
 Game :: struct($D: typeid) {
 	start: proc(data: ^D, touch: bool) -> bool,
 	stop: proc(data: ^D),
-	resize: proc(data: ^D, window_size: [2]i32),
+	resize: proc(data: ^D, logical_size: [2]i32),
 }
 
 @(private)
@@ -30,12 +32,16 @@ Host :: struct($D, $Payload: typeid) {
 	data: ^D,
 	game: Game(D),
 	window_size, pixels: [2]i32,
-	vsync, submitted: bool,
+	vsync, submitted, drawing: bool,
+	last_frame: u64,
+	frame_error: string,
 }
 
 // Drives an initialized app until the window quits or the game closes it. The caller owns the app.
 run :: proc(app: ^px.App($Payload), options: Options, data: ^$D, game: Game(D) = {}) -> bool {
-	if options.size.x <= 0 || options.size.y <= 0 || px.disposed(app.scope) { return false }
+	if options.size.x <= 0 || options.size.y <= 0 || px.disposed(app.scope) {
+		return fail("The app needs a positive window size and an open scope")
+	}
 
 	sdl.SetMainReady()
 	defer sdl.Quit()
@@ -45,30 +51,22 @@ run :: proc(app: ^px.App($Payload), options: Options, data: ^$D, game: Game(D) =
 	_ = sdl.SetHint(sdl.HINT_PEN_MOUSE_EVENTS, "0")
 	_ = sdl.SetHint(sdl.HINT_PEN_TOUCH_EVENTS, "0")
 
-	if !sdl.Init(sdl.INIT_VIDEO) { return sdl_error("Could not initialize SDL video") }
+	window, gl_context, es := open_gl_window(options)
 
-	if !configure_gl() { return false }
-
-	window, gl_context := open_window(options, sdl.GL_CONTEXT_PROFILE_ES, 0)
-
-	if window == nil {
-		window, gl_context = open_window(options, sdl.GL_CONTEXT_PROFILE_CORE, 3)
-	}
-
-	if window == nil { return sdl_error("Could not open a window with 4× MSAA") }
+	if window == nil { return false }
 
 	defer sdl.DestroyWindow(window)
 	defer { _ = sdl.GL_DestroyContext(gl_context) }
 
-	profile: i32
-
-	if !sdl.GL_GetAttribute(.CONTEXT_PROFILE_MASK, &profile) { return sdl_error("Could not read the OpenGL profile") }
+	if !size_initial_window(window, options.size) || !sdl.ShowWindow(window) {
+		return fail(sdl_message("Could not show the window"))
+	}
 
 	vsync := sdl.GL_SetSwapInterval(1)
 
 	if !vsync { fmt.eprintf("Vsync is unavailable: %s\n", sdl.GetError()) }
 
-	if game.start != nil && !game.start(data, has_touchscreen()) { return false }
+	if game.start != nil && !game.start(data, has_touchscreen()) { return fail("Could not start the game") }
 
 	defer { if game.stop != nil { game.stop(data) } }
 
@@ -88,11 +86,42 @@ run :: proc(app: ^px.App($Payload), options: Options, data: ^$D, game: Game(D) =
 	px.app_queue_input(app, sensors_open(&host.sensors))
 	defer sensors_close(&host.sensors)
 
-	if !renderer_init(&host.renderer, sdl.gl_set_proc_address, profile == transmute(i32)sdl.GL_CONTEXT_PROFILE_ES) {
-		return false
+	if !renderer_init(&host.renderer, sdl.gl_set_proc_address, es) {
+		return fail("Could not initialize the OpenGL renderer")
 	}
 
-	return desktop_loop(&host)
+	if error := desktop_loop(&host); error != "" { return fail(error) }
+
+	return true
+}
+
+@(private)
+open_gl_window :: proc(options: Options) -> (^sdl.Window, sdl.GLContext, bool) {
+	if !init_video() { return nil, nil, false }
+
+	window, gl_context := open_window(options, sdl.GL_CONTEXT_PROFILE_ES, 0)
+
+	if window != nil { return window, gl_context, true }
+
+	when ODIN_OS == .Windows {
+		// SDL's Windows ES attempt can switch the video device from WGL to EGL.
+		sdl.QuitSubSystem(sdl.INIT_VIDEO)
+
+		if !init_video() { return nil, nil, false }
+	}
+
+	window, gl_context = open_window(options, sdl.GL_CONTEXT_PROFILE_CORE, 3)
+
+	if window == nil { fail(sdl_message("Could not open a window with OpenGL 3.3 and 4× MSAA")) }
+
+	return window, gl_context, false
+}
+
+@(private)
+init_video :: proc() -> bool {
+	if !sdl.InitSubSystem(sdl.INIT_VIDEO) { return fail(sdl_message("Could not initialize SDL video")) }
+
+	return configure_gl()
 }
 
 @(private)
@@ -114,7 +143,7 @@ configure_gl :: proc() -> bool {
 
 	for attribute in attributes {
 		if !sdl.GL_SetAttribute(attribute.key, attribute.value) {
-			return sdl_error("Could not configure OpenGL")
+			return fail(sdl_message("Could not configure OpenGL"))
 		}
 	}
 
@@ -122,29 +151,83 @@ configure_gl :: proc() -> bool {
 }
 
 @(private)
-desktop_loop :: proc(host: ^Host($D, $Payload)) -> bool {
-	width, height: i32
+Live_Resize :: struct {
+	window: sdl.WindowID,
+	odin_context: runtime.Context,
+	host: rawptr,
+	frame: proc(host: rawptr),
+}
 
-	if !sdl.GetWindowSize(host.window, &width, &height) { return sdl_error("Could not read the window size") }
+@(private)
+live_resize :: proc "c" (data: rawptr, event: ^sdl.Event) -> bool {
+	// SDL reserves data1 == 1 for exposes from the OS modal loop.
+	if event.type != .WINDOW_EXPOSED || event.window.data1 != 1 || !sdl.IsMainThread() { return true }
 
-	window_input_size(&host.input, width, height, host.app.viewport.design)
+	watch := (^Live_Resize)(data)
 
-	last := sdl.GetTicksNS()
-
-	for !px.disposed(host.app.scope) {
-		start := sdl.GetTicksNS()
-		delta_ms := f64(start - last) / 1_000_000
-
-		last = start
-
-		if !pump_events(host) || px.disposed(host.app.scope) { return true }
-
-		if !sample_surface(host, delta_ms) { return false }
-
-		if !host.vsync || !host.submitted { pace_frame(start) }
+	if event.window.windowID == watch.window {
+		context = watch.odin_context
+		watch.frame(watch.host)
 	}
 
 	return true
+}
+
+@(private)
+desktop_loop :: proc(host: ^Host($D, $Payload)) -> string {
+	size: [2]i32
+
+	if !sdl.GetWindowSize(host.window, &size.x, &size.y) { return sdl_message("Could not read the window size") }
+
+	window_input_size(&host.input, size, read_window_scale(host.window), host.app.viewport.design)
+	host.last_frame = sdl.GetTicksNS()
+
+	when ODIN_OS == .Windows {
+		watch := Live_Resize {
+			window = sdl.GetWindowID(host.window),
+			odin_context = context,
+			host = host,
+			frame = proc(data: rawptr) { run_frame((^Host(D, Payload))(data), true) },
+		}
+
+		if !sdl.AddEventWatch(live_resize, &watch) { return sdl_message("Could not watch for live resize") }
+
+		defer sdl.RemoveEventWatch(live_resize, &watch)
+
+		return pump_frames(host)
+	}
+
+	return pump_frames(host)
+}
+
+@(private)
+pump_frames :: proc(host: ^Host($D, $Payload)) -> string {
+	for pump_events(host) && !px.disposed(host.app.scope) {
+		run_frame(host)
+
+		if host.frame_error != "" { break }
+
+		if !host.vsync || !host.submitted { pace_frame(host.last_frame) }
+	}
+
+	return host.frame_error
+}
+
+@(private)
+run_frame :: proc(host: ^Host($D, $Payload), redraw := false) {
+	if host.drawing || host.frame_error != "" || px.disposed(host.app.scope) { return }
+
+	host.drawing = true
+	defer { host.drawing = false }
+
+	now := sdl.GetTicksNS()
+	delta_ms := f64(now - host.last_frame) / 1e6
+
+	host.last_frame = now
+
+	if redraw { px.request_render(host.app) }
+
+	sample_surface(host, delta_ms, f64(now) / 1e6)
 }
 
 @(private)
@@ -152,20 +235,20 @@ pump_events :: proc(host: ^Host($D, $Payload)) -> bool {
 	event: sdl.Event
 
 	for !px.disposed(host.app.scope) && sdl.PollEvent(&event) {
-		if event.type == .QUIT || event.type == .WINDOW_CLOSE_REQUESTED { return false }
+		if host.frame_error != "" || event.type == .QUIT || event.type == .WINDOW_CLOSE_REQUESTED { return false }
 
 		if needs_redraw(event.type) { px.request_render(host.app) }
 
 		window_input_event(host, &event)
 	}
 
-	return true
+	return host.frame_error == ""
 }
 
 @(private)
 needs_redraw :: proc(event: sdl.EventType) -> bool {
 	#partial switch event {
-	case .WINDOW_EXPOSED, .WINDOW_RESTORED, .WINDOW_PIXEL_SIZE_CHANGED, .WINDOW_SHOWN:
+	case .WINDOW_EXPOSED, .WINDOW_RESTORED, .WINDOW_PIXEL_SIZE_CHANGED, .WINDOW_SHOWN, .WINDOW_DISPLAY_SCALE_CHANGED:
 		return true
 	}
 
@@ -173,47 +256,44 @@ needs_redraw :: proc(event: sdl.EventType) -> bool {
 }
 
 @(private)
-sample_surface :: proc(host: ^Host($D, $Payload), ms: f64) -> bool {
+sample_surface :: proc(host: ^Host($D, $Payload), ms, time: f64) {
 	window := host.window
 	size, pixels: [2]i32
 
 	if !sdl.GetWindowSize(window, &size.x, &size.y) || !sdl.GetWindowSizeInPixels(window, &pixels.x, &pixels.y) {
-		return sdl_error("Could not read the window size")
+		host.frame_error = sdl_message("Could not read the window size")
+
+		return
 	}
 
-	if host.window_size != size && host.game.resize != nil { host.game.resize(host.data, size) }
+	scale := read_window_scale(window)
+
+	window_input_size(&host.input, size, scale, host.app.viewport.design)
+
+	logical := rounded_size(host.input.size)
+
+	if host.window_size != logical && host.game.resize != nil { host.game.resize(host.data, logical) }
 
 	if host.pixels != pixels { px.request_render(host.app) }
 
-	host.window_size, host.pixels = size, pixels
+	host.window_size, host.pixels = logical, pixels
 	host.submitted = false
 	flags := sdl.GetWindowFlags(window)
 	hidden := .HIDDEN in flags || .MINIMIZED in flags || pixels.x <= 0 || pixels.y <= 0
 	measurement := px.Viewport_Measurement {
-		size = ([2]f64)(size),
-		pixel_ratio = sdl.GetWindowPixelDensity(window),
-		safe_bounds = safe_bounds(window),
+		size = host.input.size,
+		pixel_ratio = scale.pixel_ratio,
+		safe_bounds = safe_bounds(window, scale),
 	}
 
 	px.viewport_measure(&host.app.viewport, measurement)
-	px.app_input_time(host.app, f64(sdl.GetTicksNS()) / 1e6)
+	px.app_input_time(host.app, time)
 
 	result := px.app_run(host.app, {ms, hidden}, host, present_frame)
 
 	window_cursor_update(host, !hidden && host.app.pointer_cursor)
 
 	if result.scene_error != "" { fmt.eprintln(result.scene_error) }
-
-	return !result.submit_failed
-}
-
-@(private)
-safe_bounds :: proc(window: ^sdl.Window) -> Maybe(px.Rect) {
-	safe: sdl.Rect
-
-	if !sdl.GetWindowSafeArea(window, &safe) { return nil }
-
-	return px.Rect{{f32(safe.x), f32(safe.y)}, {f32(safe.w), f32(safe.h)}}
 }
 
 @(private)
@@ -229,7 +309,11 @@ present_frame :: proc(host: ^Host($D, $Payload), render: px.App_Render) -> bool 
 	renderer_draw(&host.renderer, render, host.pixels)
 	host.submitted = true
 
-	if !sdl.GL_SwapWindow(host.window) { return sdl_error("Could not present the frame") }
+	if !sdl.GL_SwapWindow(host.window) {
+		host.frame_error = sdl_message("Could not present the frame")
+
+		return false
+	}
 
 	return true
 }
@@ -241,19 +325,43 @@ open_window :: proc(options: Options, profile: sdl.GLProfile, minor: i32) -> (^s
 		return nil, nil
 	}
 
-	window := sdl.CreateWindow(options.title, options.size.x, options.size.y, {.OPENGL, .RESIZABLE, .HIGH_PIXEL_DENSITY})
+	flags: sdl.WindowFlags = {.OPENGL, .RESIZABLE, .HIGH_PIXEL_DENSITY, .HIDDEN}
+	window := sdl.CreateWindow(options.title, options.size.x, options.size.y, flags)
 
 	if window == nil { return nil, nil }
 
 	gl_context := sdl.GL_CreateContext(window)
 
-	if gl_context == nil {
-		sdl.DestroyWindow(window)
+	if gl_context != nil {
+		when ODIN_OS != .Windows { return window, gl_context }
 
-		return nil, nil
+		if has_gl_version(minor) { return window, gl_context }
+
+		_ = sdl.GL_DestroyContext(gl_context)
 	}
 
-	return window, gl_context
+	sdl.DestroyWindow(window)
+
+	return nil, nil
+}
+
+@(private)
+has_gl_version :: proc(required_minor: i32) -> bool {
+	// WGL may return a legacy context when wglCreateContextAttribsARB is absent.
+	get_integer := cast(proc "c" (_: u32, _: ^i32))sdl.GL_GetProcAddress("glGetIntegerv")
+
+	if get_integer == nil { return false }
+
+	major, minor: i32
+
+	get_integer(gl.MAJOR_VERSION, &major)
+	get_integer(gl.MINOR_VERSION, &minor)
+
+	if major > 3 || (major == 3 && minor >= required_minor) { return true }
+
+	_ = sdl.SetError("The OpenGL driver does not support the requested version")
+
+	return false
 }
 
 @(private)
@@ -269,11 +377,27 @@ has_touchscreen :: proc() -> bool {
 	return false
 }
 
+// Reports a fatal error before or during desktop startup, including in Windows GUI executables.
+report_error :: proc(message: string) {
+	fmt.eprintln(message)
+
+	when ODIN_OS == .Windows {
+		text := fmt.ctprintf("%s", message)
+
+		_ = sdl.ShowSimpleMessageBox({.ERROR}, "Pixora", text, nil)
+	}
+}
+
 @(private)
-sdl_error :: proc(message: string) -> bool {
-	fmt.eprintf("%s: %s\n", message, sdl.GetError())
+fail :: proc(message: string) -> bool {
+	report_error(message)
 
 	return false
+}
+
+@(private)
+sdl_message :: proc(message: string) -> string {
+	return fmt.tprintf("%s: %s", message, sdl.GetError())
 }
 
 @(private)

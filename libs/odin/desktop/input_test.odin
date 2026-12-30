@@ -9,7 +9,7 @@ import px "pixora:src"
 finger_ids_follow_device_and_finger_pairs :: proc(t: ^testing.T) {
 	input: Window_Input
 
-	window_input_size(&input, 420, 740, {420, 740})
+	window_input_size(&input, {420, 740}, window_scale(1, 1), {420, 740})
 	defer delete(input.fingers)
 
 	expect_finger(t, &input, {.FINGER_DOWN, 7, 21, 1, .Down, true})
@@ -31,11 +31,11 @@ finger_ids_follow_device_and_finger_pairs :: proc(t: ^testing.T) {
 ignores_synthetic_touches_and_zero_sized_viewports :: proc(t: ^testing.T) {
 	input: Window_Input
 
-	window_input_size(&input, 420, 740, {420, 740})
+	window_input_size(&input, {420, 740}, window_scale(1, 1), {420, 740})
 	defer delete(input.fingers)
 
 	expect_finger(t, &input, {.FINGER_DOWN, sdl.MOUSE_TOUCHID, 21, 0, .Down, false})
-	window_input_size(&input, 0, 740, {420, 740})
+	window_input_size(&input, {0, 740}, window_scale(1, 1), {420, 740})
 	expect_finger(t, &input, {.FINGER_DOWN, 7, 21, 0, .Down, false})
 	testing.expect_value(t, len(input.fingers), 0)
 }
@@ -68,8 +68,8 @@ expect_finger :: proc(t: ^testing.T, input: ^Window_Input, sample: Finger_Case, 
 resize_fits_and_maps_through_letterboxing :: proc(t: ^testing.T) {
 	wide, tall: Window_Input
 
-	window_input_size(&wide, 1260, 740, {420, 740})
-	window_input_size(&tall, 840, 1680, {420, 740})
+	window_input_size(&wide, {1260, 740}, window_scale(1, 1), {420, 740})
+	window_input_size(&tall, {840, 1680}, window_scale(1, 1), {420, 740})
 	testing.expect_value(t, wide.size, [2]f64{1260, 740})
 	testing.expect_value(t, wide.placement.scale, 1)
 	testing.expect_value(t, wide.placement.offset, [2]f64{420, 0})
@@ -145,4 +145,63 @@ sensor_readings_match_browser_units_and_axis_order :: proc(t: ^testing.T) {
 	testing.expect(t, abs(reading.axes[0].? - 57.29578) < 0.001)
 	testing.expect_value(t, reading.axes[1], Maybe(f32)(0))
 	testing.expect_value(t, reading.axes[2], Maybe(f32)(0))
+}
+
+@(test)
+pointer_positions_follow_window_scale_changes :: proc(t: ^testing.T) {
+	cases := [?]struct {
+		density, display: f32,
+		width: i32,
+	}{{1, 1, 400}, {1, 1.5, 600}, {1, 2, 800}, {2, 2, 400}, {2, 0, 400}}
+	input: Window_Input
+	defer delete(input.fingers)
+
+	for sample in cases {
+		width := sample.width
+		coord := f32(width) / 4
+		scale := window_scale(sample.density, sample.display)
+
+		window_input_size(&input, {width, width / 2}, scale, {200, 200})
+
+		// The 200-point square content starts 100 points into the 400-point window.
+		mouse: sdl.Event
+
+		mouse.motion = {
+			type = .MOUSE_MOTION,
+			x = coord,
+			y = coord,
+		}
+
+		pointer, ok := window_pointer(&input, &mouse)
+
+		testing.expect(t, ok)
+		testing.expect_value(t, pointer.position, [2]f64{0, 100})
+
+		pen: sdl.Event
+
+		pen.ptouch = {
+			type = .PEN_DOWN,
+			which = 1,
+			x = coord,
+			y = coord,
+			down = true,
+		}
+		pointer, ok = window_pointer(&input, &pen)
+
+		testing.expect(t, ok)
+		testing.expect_value(t, pointer.position, [2]f64{0, 100})
+
+		pointer, ok = window_touch(&input, {type = .FINGER_DOWN, touchID = 1, fingerID = 1, x = 0.25, y = 0.5})
+
+		testing.expect(t, ok)
+		testing.expect_value(t, pointer.position, [2]f64{0, 100})
+
+		clear(&input.fingers)
+
+		wheel, wheel_ok := window_wheel(&input, {mouse_x = coord, mouse_y = coord, y = -1})
+
+		testing.expect(t, wheel_ok)
+		testing.expect_value(t, wheel.position, [2]f64{0, 100})
+		testing.expect_value(t, wheel.delta, [2]f64{0, 40})
+	}
 }
