@@ -251,7 +251,7 @@ jobs:
           PROJECTS: ${{ needs.odin.outputs.android-projects }}
         run: |
           pnpm nx run-many -t odin-build-android --projects="$PROJECTS"
-          gradle --no-daemon --console=plain --project-dir libs/odin/android \
+          gradle --no-daemon --continue --console=plain --project-dir libs/odin/android \
             --project-cache-dir "$RUNNER_TEMP/pixora-gradle-project" \
             ktlintCheck lintHarborDebug lintWorkbenchDebug assembleHarborDebug assembleWorkbenchDebug
           output=dist/pixora-odin-android

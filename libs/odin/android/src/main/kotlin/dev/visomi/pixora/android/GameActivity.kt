@@ -1,5 +1,6 @@
 package dev.visomi.pixora.android
 
+import android.annotation.SuppressLint
 import android.annotation.TargetApi
 import android.os.Build
 import android.os.Bundle
@@ -25,6 +26,8 @@ class GameActivity : SDLActivity() {
         super.onDestroy()
     }
 
+    // Android 10 through 12 use this callback. Android 13 and later use SystemBack.
+    @SuppressLint("GestureBackNavigation")
     @Suppress("OVERRIDE_DEPRECATION")
     override fun onBackPressed() {
         sendBack()
@@ -38,7 +41,9 @@ class GameActivity : SDLActivity() {
     }
 
     @TargetApi(Build.VERSION_CODES.TIRAMISU)
-    private class SystemBack(activity: GameActivity) : AutoCloseable {
+    private class SystemBack(
+        activity: GameActivity,
+    ) : AutoCloseable {
         private val dispatcher = activity.onBackInvokedDispatcher
         private val callback = OnBackInvokedCallback { activity.sendBack() }
 

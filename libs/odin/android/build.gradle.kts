@@ -1,4 +1,6 @@
 plugins {
+    // The Android build intentionally pins AGP 9.4.0.
+    //noinspection AndroidGradlePluginVersion
     id("com.android.application") version "9.4.0"
     id("org.jlleitschuh.gradle.ktlint") version "15.0.1"
 }
