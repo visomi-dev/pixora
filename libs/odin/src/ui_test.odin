@@ -402,3 +402,46 @@ button_click_and_tap_activate_without_leaving_keyboard_focus :: proc(t: ^testing
 	ui_test_pointer(&game, .Down, {90, 90})
 	testing.expect(t, !button.focused)
 }
+
+@(private)
+Closing_Modal_Test :: struct {
+	game: Ui_Test,
+	button: Button,
+}
+
+@(test)
+modal_can_close_during_input_with_events_still_queued :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
+	fixture: Closing_Modal_Test
+	game := &fixture.game
+
+	ui_test_init(game)
+	defer app_destroy(&game.app)
+
+	scene_register(&game.app.scenes, "base", game, ui_empty_scene)
+	scene_register(
+		&game.app.scenes,
+		"modal",
+		&fixture,
+		proc(data: ^Closing_Modal_Test, scene: ^Scene, _: Empty_Payload) -> string {
+			button_create(&data.button, scene.root, {panel = {size = {60, 30}}}, &scene.scope, dispose_modal)
+
+			return ""
+		},
+	)
+	scene_go_to(&game.app.scenes, "base", {})
+	ui_test_frame(game)
+	scene_push(&game.app.scenes, "modal", {}, true)
+	ui_test_frame(game)
+	app_queue_input(&game.app, Ui_Event{.Activate, ui_controls(&game.app.ui)[0].id})
+	app_queue_input(&game.app, Wheel_Event{position = {12, 12}, delta = {0, 30}, inside = true})
+	app_queue_input(&game.app, Pointer_Event{.Down, 1, {12, 12}, .Touch, game.time, true})
+	app_queue_input(&game.app, Key_Event{key = .Enter, down = true})
+	ui_test_frame(game)
+	testing.expect_value(t, len(scene_stack(&game.app.scenes)), 1)
+	testing.expect_value(t, len(ui_controls(&game.app.ui)), 0)
+}
+
+@(private)
+dispose_modal :: proc(scope: ^Scope) { dispose(scope^) }

@@ -5,11 +5,19 @@ package pixora
 Scope_Borrow :: struct {
 	scopes: [2]Scope,
 	previous: ^Scope_Borrow,
+	everything: bool,
 }
 
 @(private)
 scope_borrow :: proc(guard: ^Scope_Borrow, scope: Scope, other: Scope = {}) {
-	guard^ = {{scope, other}, state.borrows}
+	guard^ = {{scope, other}, state.borrows, false}
+	state.borrows = guard
+}
+
+// Holds every scope, for a tree walk whose callbacks can dispose any of its objects.
+@(private)
+scope_borrow_all :: proc(guard: ^Scope_Borrow) {
+	guard^ = {{}, state.borrows, true}
 	state.borrows = guard
 }
 
@@ -36,6 +44,8 @@ scope_return :: proc(guard: ^Scope_Borrow) {
 @(private)
 scope_is_borrowed :: proc(owner: ^Scope_State) -> bool {
 	for guard := state.borrows; guard != nil; guard = guard.previous {
+		if guard.everything { return true }
+
 		for scope in guard.scopes {
 			if scope_within(scope, owner) { return true }
 		}

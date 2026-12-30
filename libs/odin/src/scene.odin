@@ -82,6 +82,8 @@ scene_init :: proc(entry: ^Scene_Entry, owner: Scope) {
 
 @(private)
 scene_prepare :: proc(scene: ^Scene, closing: ^bool) -> Scene_Preparation {
+	if disposed(scene.scope) { return {} }
+
 	guard: Scope_Borrow
 
 	scope_borrow(&guard, scene.scope, scene.root_scope)

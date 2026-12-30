@@ -323,3 +323,68 @@ reparent_keeps_uniform_scale_and_rotation_editable :: proc(t: ^testing.T) {
 	expect_point(t, object_world_transform(object).right, {math.sqrt(f32(3)) / 2, 0.5})
 	expect_point(t, object_world_transform(object).down, {-0.5, math.sqrt(f32(3)) / 2})
 }
+
+@(test)
+frame_draw_can_destroy_its_own_object :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
+	owner := scope_create()
+	defer dispose(owner)
+	root := object_create(owner)
+	drawer := object_add(root, .Frame_Draw)
+	sibling := object_add(root, .Graphics)
+	scope := drawer.scope
+	frame: Frame
+
+	frame_init(&frame)
+	defer frame_destroy(&frame)
+
+	frame_draw(drawer, drawer, proc(object: ^Object, _: ^Frame_Draw) { destroy(object) })
+	paint_test_rect(sibling, {{}, {5, 5}}, 0xff0000)
+	frame_build(&frame, root, 1)
+	testing.expect(t, disposed(scope))
+	testing.expect_value(t, len(frame.commands), 1)
+}
+
+@(test)
+frame_draw_can_destroy_its_parent_inside_a_masked_layer :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
+	owner := scope_create()
+	defer dispose(owner)
+	root := object_create(owner)
+	parent := object_add(root)
+	drawer, inner := object_add(parent, .Frame_Draw), object_add(parent, .Graphics)
+	sibling := object_add(root, .Graphics)
+	mask := object_create(owner, .Graphics)
+	filters := [?]Filter{Alpha_Filter(0.5)}
+	frame: Frame
+
+	frame_init(&frame)
+	defer frame_destroy(&frame)
+
+	paint_test_rect(mask, {{}, {5, 5}}, 0xffffff)
+	parent.filters = filters[:]
+	testing.expect(t, object_set_mask(parent, mask))
+	frame_draw(drawer, parent, proc(object: ^Object, _: ^Frame_Draw) { destroy(object) })
+	paint_test_rect(inner, {{}, {5, 5}}, 0x00ff00)
+	paint_test_rect(sibling, {{}, {5, 5}}, 0xff0000)
+	scope := parent.scope
+
+	frame_build(&frame, root, 1)
+	testing.expect(t, disposed(scope))
+	depth := 0
+
+	for command in frame.commands {
+		#partial switch command.kind {
+		case .Mask_Push, .Layer_Begin:
+			depth += 1
+		case .Mask_Pop, .Layer_End:
+			depth -= 1
+		}
+	}
+
+	testing.expect_value(t, depth, 0)
+	frame_build(&frame, root, 1)
+	testing.expect_value(t, len(frame.commands), 1)
+}

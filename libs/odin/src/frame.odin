@@ -112,6 +112,11 @@ frame_build :: proc(frame: ^Frame, root: ^Object, device_scale: f32) {
 	frame.build += 1
 	frame.approximate_text = false
 	atlas_begin_frame(&frame.atlas, max(device_scale, 0.01))
+	guard: Scope_Borrow
+
+	scope_borrow_all(&guard)
+	defer scope_return(&guard)
+
 	frame_visit(frame, root, DRAW_ROOT)
 }
 

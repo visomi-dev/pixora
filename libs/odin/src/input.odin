@@ -164,6 +164,9 @@ app_input_flush :: proc(app: ^App($Payload), tick: App_Tick, lost_visibility: bo
 	if lost_visibility { app_input_reset(app, report) }
 
 	for event in input.frame {
+		// The previous event can close a scene. Route this one without it.
+		scene_reap(&app.scenes, report)
+
 		if app.closed { return }
 
 		_ = batch()

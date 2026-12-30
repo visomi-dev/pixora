@@ -468,3 +468,44 @@ app_reports_unreceipted_scene_transition_failures :: proc(t: ^testing.T) {
 	testing.expect_value(t, receipt, Scene_Result{.Setup_Failed, "test setup failure"})
 	testing.expect_value(t, result.scene_error, "")
 }
+
+@(private)
+Pending_Scene_Test :: struct {
+	scope: Scope,
+	polls: int,
+}
+
+@(test)
+externally_disposed_candidate_is_not_polled_again :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
+	game: Ui_Test
+	data: Pending_Scene_Test
+	receipt: Scene_Result
+
+	ui_test_init(&game)
+	defer app_destroy(&game.app)
+
+	scene_register(
+		&game.app.scenes,
+		"pending",
+		&data,
+		proc(data: ^Pending_Scene_Test, scene: ^Scene, _: Empty_Payload) -> string {
+			data.scope = scene.scope
+			scene_on_prepare(scene, data, proc(data: ^Pending_Scene_Test) -> Scene_Preparation {
+				data.polls += 1
+
+				return {pending = true}
+			})
+
+			return ""
+		},
+	)
+	scene_go_to(&game.app.scenes, "pending", {}, &receipt)
+	ui_test_frame(&game)
+	testing.expect_value(t, receipt.status, .Pending)
+	dispose(data.scope)
+	ui_test_frame(&game)
+	testing.expect_value(t, data.polls, 1)
+	testing.expect_value(t, receipt.status, .Prepare_Failed)
+}

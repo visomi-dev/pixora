@@ -161,6 +161,12 @@ app_run :: proc(
 	ratio := app.viewport.pixel_ratio
 	density := f32(placement.scale) * ratio
 
+	// The submitted commands borrow the textures of every object they draw.
+	drawn: Scope_Borrow
+
+	scope_borrow_all(&drawn)
+	defer scope_return(&drawn)
+
 	app_build_frame(app, density)
 
 	if app.closed { return }
