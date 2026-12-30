@@ -38,6 +38,12 @@
     },
     {
       "path": "./libs/shared/observability"
+    },
+    {
+      "path": "./apps/native/lantern-harbor-e2e"
+    },
+    {
+      "path": "./apps/native/workbench-e2e"
     }
   ]
 }

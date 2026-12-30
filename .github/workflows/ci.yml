@@ -115,30 +115,48 @@ jobs:
           if [ "$NX_TASK_COMMAND" = affected ]; then
             selection+=(--affected)
           fi
-          projects=$(pnpm nx show projects "${selection[@]}" -t odin-test --json)
+          projects=$(pnpm nx show projects "${selection[@]}" -t odin-lint --json)
           has_odin=$(jq 'length > 0' <<< "$projects")
+          has_platform=$(jq 'index("odin") != null or index("native-lantern-harbor") != null or index("native-workbench") != null' <<< "$projects")
+          has_linux_app=$(jq 'index("native-lantern-harbor") != null or index("native-workbench") != null' <<< "$projects")
           echo "has-odin=$has_odin" >> "$GITHUB_OUTPUT"
-      - name: Install pinned Odin compiler
+          echo "has-platform=$has_platform" >> "$GITHUB_OUTPUT"
+          echo "has-linux-app=$has_linux_app" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/setup-odin
+        if: steps.selection.outputs.has-odin == 'true'
+      - name: Install pinned Odin formatter
         if: steps.selection.outputs.has-odin == 'true'
         run: |
-          odin_dir=$(mktemp -d "$RUNNER_TEMP/odin.XXXXXX")
-          archive="$odin_dir/odin.tar.gz"
+          formatter_dir=$(mktemp -d "$RUNNER_TEMP/odinfmt.XXXXXX")
+          archive="$formatter_dir/ols.zip"
           curl --fail --show-error --silent --location --retry 3 \
             --output "$archive" \
-            https://github.com/odin-lang/Odin/releases/download/dev-2026-12a/odin-linux-amd64-dev-2026-12a-christmas.tar.gz
-          printf '%s  %s\n' 891edd28dd430925b1d22de0d73e731eb9a74d049bf16ee50244e970b94c00c3 "$archive" | sha256sum --check
-          tar --extract --gzip --file "$archive" --directory "$odin_dir"
-          odin_bin=$(find "$odin_dir" -name odin -xtype f -executable -print -quit)
-          test -n "$odin_bin"
-          dirname "$odin_bin" >> "$GITHUB_PATH"
-      - name: Install the WebAssembly linker
+            https://github.com/DanielGavin/ols/releases/download/dev-2026-12/ols-x86_64-unknown-linux-gnu.zip
+          printf '%s  %s\n' b78bc6665acc022128bf720d72743f82b74b42d78d662acb7957855ec3571ace "$archive" | sha256sum --check
+          unzip -p "$archive" odinfmt-x86_64-unknown-linux-gnu > "$formatter_dir/odinfmt"
+          chmod +x "$formatter_dir/odinfmt"
+          echo "$formatter_dir" >> "$GITHUB_PATH"
+      - name: Install Odin build and smoke test dependencies
         if: steps.selection.outputs.has-odin == 'true'
+        env:
+          HAS_PLATFORM: ${{ steps.selection.outputs.has-platform }}
+          HAS_LINUX_APP: ${{ steps.selection.outputs.has-linux-app }}
         run: |
+          packages=(lld)
+          if [ "$HAS_PLATFORM" = true ]; then
+            packages+=(libsdl3-dev)
+          fi
+          if [ "$HAS_LINUX_APP" = true ]; then
+            packages+=(xvfb xauth x11-utils imagemagick libgl1-mesa-dri)
+          fi
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends lld
-      - name: Check, test and build Odin
+          sudo apt-get install --yes --no-install-recommends "${packages[@]}"
+      - name: Lint, test and build Odin
         if: steps.selection.outputs.has-odin == 'true'
-        run: pnpm nx "$NX_TASK_COMMAND" -t odin-test odin-build
+        run: pnpm nx "$NX_TASK_COMMAND" -t odin-lint odin-test odin-build
+      - name: Smoke test the selected Odin apps on Linux
+        if: steps.selection.outputs.has-linux-app == 'true'
+        run: pnpm nx "$NX_TASK_COMMAND" -t odin-smoke-linux
 
   e2e:
     name: E2E (${{ matrix.project }})
@@ -160,8 +178,17 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-odin
+        if: matrix.project == 'native-lantern-harbor-e2e' || matrix.project == 'native-workbench-e2e'
+      - name: Install the WebAssembly linker
+        if: matrix.project == 'native-lantern-harbor-e2e' || matrix.project == 'native-workbench-e2e'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends lld
       - name: Install WebKit for Playwright
-        if: matrix.project == 'web-docs-e2e' || matrix.project == 'web-lantern-harbor-e2e'
+        if: >-
+          matrix.project == 'web-docs-e2e' || matrix.project == 'web-lantern-harbor-e2e' ||
+          matrix.project == 'native-lantern-harbor-e2e' || matrix.project == 'native-workbench-e2e'
         timeout-minutes: 10
         run: |
           # The Azure APT mirror can stall WebKit dependency downloads.

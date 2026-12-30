@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+
+    <title>Pixora Workbench</title>
+
+    <link rel="icon" href="data:," />
+
+    <style>
+      body {
+        margin: 0;
+        background: #101b2b;
+        color: #f2f6ff;
+        font:
+          16px system-ui,
+          sans-serif;
+      }
+
+      canvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+      }
+
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+
+      footer {
+        padding: 2rem;
+      }
+    </style>
+
+    <script src="./odin.js" defer></script>
+
+    <script type="module">
+      import { createAudio } from './pixora-web/audio.mjs';
+      import { runWeb } from './pixora-web/host.mjs';
+
+      const status = document.querySelector('#status');
+
+      runWeb({
+        canvas: document.querySelector('canvas'),
+        status,
+        wasm: './workbench.wasm',
+        createAudio,
+        exports: { destroy: 'close' },
+      }).catch(() => {
+        status.textContent = 'Could not start Workbench.';
+      });
+    </script>
+  </head>
+
+  <body>
+    <canvas tabindex="0" aria-label="Pixora Workbench"></canvas>
+
+    <p id="status" role="status"></p>
+
+    <footer>Pixora Workbench examples</footer>
+  </body>
+</html>

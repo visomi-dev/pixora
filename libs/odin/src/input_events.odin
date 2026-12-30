@@ -1,0 +1,227 @@
+package pixora
+
+// Physical keys use USB keyboard usages, independent of the active character layout.
+Key_Code :: enum u16 {
+	Unknown,
+	A = 4,
+	B,
+	C,
+	D,
+	E,
+	F,
+	G,
+	H,
+	I,
+	J,
+	K,
+	L,
+	M,
+	N,
+	O,
+	P,
+	Q,
+	R,
+	S,
+	T,
+	U,
+	V,
+	W,
+	X,
+	Y,
+	Z,
+	Digit_1,
+	Digit_2,
+	Digit_3,
+	Digit_4,
+	Digit_5,
+	Digit_6,
+	Digit_7,
+	Digit_8,
+	Digit_9,
+	Digit_0,
+	Enter,
+	Escape,
+	Backspace,
+	Tab,
+	Space,
+	Minus,
+	Equal,
+	Bracket_Left,
+	Bracket_Right,
+	Backslash,
+	Intl_Hash,
+	Semicolon,
+	Quote,
+	Backquote,
+	Comma,
+	Period,
+	Slash,
+	Caps_Lock,
+	F1,
+	F2,
+	F3,
+	F4,
+	F5,
+	F6,
+	F7,
+	F8,
+	F9,
+	F10,
+	F11,
+	F12,
+	Print_Screen,
+	Scroll_Lock,
+	Pause,
+	Insert,
+	Home,
+	Page_Up,
+	Delete,
+	End,
+	Page_Down,
+	Right,
+	Left,
+	Down,
+	Up,
+	Num_Lock,
+	Numpad_Divide,
+	Numpad_Multiply,
+	Numpad_Subtract,
+	Numpad_Add,
+	Numpad_Enter,
+	Numpad_1,
+	Numpad_2,
+	Numpad_3,
+	Numpad_4,
+	Numpad_5,
+	Numpad_6,
+	Numpad_7,
+	Numpad_8,
+	Numpad_9,
+	Numpad_0,
+	Numpad_Decimal,
+	Intl_Backslash,
+	Context_Menu,
+	Power,
+	Numpad_Equal,
+	F13,
+	F14,
+	F15,
+	F16,
+	F17,
+	F18,
+	F19,
+	F20,
+	F21,
+	F22,
+	F23,
+	F24,
+	Open = 116,
+	Help,
+	Select,
+	Again = 121,
+	Undo,
+	Cut,
+	Copy,
+	Paste,
+	Find,
+	Audio_Mute,
+	Audio_Up,
+	Audio_Down,
+	Numpad_Comma = 133,
+	Intl_Ro = 135,
+	Kana_Mode,
+	Intl_Yen,
+	Convert,
+	Non_Convert,
+	Lang_1 = 144,
+	Lang_2,
+	Lang_3,
+	Lang_4,
+	Lang_5,
+	Control_Left = 224,
+	Shift_Left,
+	Alt_Left,
+	Meta_Left,
+	Control_Right,
+	Shift_Right,
+	Alt_Right,
+	Meta_Right,
+}
+
+// Modifiers sampled alongside a physical key edge.
+Key_Modifier :: enum {
+	Alt,
+	Control,
+	Meta,
+	Shift,
+}
+
+// A physical press or release. Hosts may forward repeats, which the input view filters.
+Key_Event :: struct {
+	key: Key_Code,
+	down, repeat: bool,
+	modifiers: bit_set[Key_Modifier],
+}
+
+// Contact phases shared by mouse, pen and touch.
+Pointer_Phase :: enum {
+	Down,
+	Move,
+	Up,
+	Cancel,
+	Leave,
+}
+
+// Touch contacts do not generate hover notices.
+Pointer_Device :: enum {
+	Other,
+	Mouse,
+	Touch,
+	Pen,
+}
+
+// Primary pointer input in logical viewport units. IDs stay stable until release or cancellation.
+Pointer_Event :: struct {
+	phase: Pointer_Phase,
+	id: i32,
+	position: [2]f64,
+	device: Pointer_Device,
+	time_ms: f64,
+	inside: bool,
+}
+
+// Wheel deltas are in viewport logical units, or in pages when pages is set.
+Wheel_Event :: struct {
+	position, delta: [2]f64,
+	pages, inside, control: bool,
+}
+
+// Host focus or visibility loss. Resets held keys without synthesizing key releases.
+Input_Reset :: struct {}
+
+// The host submits these values in capture order. They borrow no event memory.
+Input_Event :: union {
+	Key_Event,
+	Pointer_Event,
+	Wheel_Event,
+	Ui_Event,
+	Input_Reset,
+	Motion_Event,
+	Motion_Permission,
+}
+
+// Selects which notifications a view publishes.
+Input_Channel :: enum {
+	Key,
+	Pointer,
+	Reset,
+	Gesture,
+}
+
+// Key_Code edges, viewport contacts, resets and recognized gestures are delivered before updates.
+Input_Notice :: union {
+	Key_Event,
+	Pointer_Event,
+	Input_Reset,
+	Gesture,
+}

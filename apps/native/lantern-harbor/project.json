@@ -3,21 +3,16 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "apps/native/lantern-harbor/src",
   "projectType": "application",
-  "implicitDependencies": ["odin"],
+  "implicitDependencies": ["odin", "odin-lint"],
   "targets": {
     "odin-check": {
       "executor": "nx:run-commands",
       "cache": false,
       "options": {
         "cwd": "apps/native/lantern-harbor",
-        "commands": [
-          "sh ../../../libs/odin/with-native-stb.sh check src -collection:pixora=../../../libs/odin -no-entry-point -vet -strict-style -vet-tabs",
-          "odin check src -collection:pixora=../../../libs/odin -target:js_wasm32 -vet -strict-style -vet-tabs",
-          "sh ../../../libs/odin/with-native-stb.sh check desktop -collection:pixora=../../../libs/odin -target:linux_amd64 -vet -strict-style -vet-tabs",
-          "sh ../../../libs/odin/with-native-stb.sh check desktop -collection:pixora=../../../libs/odin -target:windows_amd64 -vet -strict-style -vet-tabs"
-        ],
-        "parallel": false
-      }
+        "command": "sh ../../../libs/odin/app.sh check lantern-harbor"
+      },
+      "inputs": ["default", "^default"]
     },
     "odin-test": {
       "executor": "nx:run-commands",
@@ -25,25 +20,51 @@
       "dependsOn": ["odin-check"],
       "options": {
         "cwd": "apps/native/lantern-harbor",
-        "command": "mkdir -p ../../../dist/odin && sh ../../../libs/odin/with-native-stb.sh test src -collection:pixora=../../../libs/odin -debug -sanitize:address -define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true -out:../../../dist/odin/harbor-test"
-      }
+        "commands": [
+          "mkdir -p ../../../dist/odin && sh ../../../tools/odin-lint/strict-odin.sh --native-stb test src -collection:pixora=../../../libs/odin -debug -sanitize:address -define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true -out:../../../dist/odin/harbor-test"
+        ],
+        "parallel": false
+      },
+      "inputs": ["default", "^default"]
     },
     "odin-build": {
       "executor": "nx:run-commands",
       "cache": false,
+      "dependsOn": ["odin-check"],
       "outputs": ["{workspaceRoot}/dist/apps/native/lantern-harbor"],
       "options": {
         "cwd": "apps/native/lantern-harbor",
-        "command": "sh build-web.sh"
-      }
+        "command": "sh ../../../libs/odin/app.sh build lantern-harbor"
+      },
+      "inputs": ["default", "^default"]
     },
     "odin-build-linux": {
       "executor": "nx:run-commands",
       "cache": false,
+      "dependsOn": ["odin-check"],
       "outputs": ["{workspaceRoot}/dist/apps/native/lantern-harbor-linux"],
       "options": {
         "cwd": "apps/native/lantern-harbor",
-        "command": "sh build-linux.sh"
+        "command": "sh ../../../libs/odin/app.sh build-linux lantern-harbor"
+      },
+      "inputs": ["default", "^default"]
+    },
+    "odin-smoke-linux": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["odin-build-linux"],
+      "options": {
+        "cwd": "apps/native/lantern-harbor",
+        "command": "xvfb-run -a -e /dev/stderr sh ../../../libs/odin/smoke-linux.sh ../../../dist/apps/native/lantern-harbor-linux/lantern-harbor \"Lantern Harbor\""
+      },
+      "inputs": ["default", "^default"]
+    },
+    "odin-lint": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "inputs": ["default", "{workspaceRoot}/odinfmt.json"],
+      "options": {
+        "command": "sh tools/odin-lint/lint.sh --format-check apps/native/lantern-harbor"
       }
     }
   }

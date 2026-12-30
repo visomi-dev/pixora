@@ -1,0 +1,58 @@
+{
+  "name": "native-workbench",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/native/workbench/src",
+  "projectType": "application",
+  "implicitDependencies": ["odin", "odin-lint"],
+  "targets": {
+    "odin-check": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "apps/native/workbench",
+        "command": "sh ../../../libs/odin/app.sh check workbench"
+      },
+      "inputs": ["default", "^default"]
+    },
+    "odin-build": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["odin-check"],
+      "outputs": ["{workspaceRoot}/dist/apps/native/workbench"],
+      "options": {
+        "cwd": "apps/native/workbench",
+        "command": "sh ../../../libs/odin/app.sh build workbench"
+      },
+      "inputs": ["default", "^default"]
+    },
+    "odin-build-linux": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["odin-check"],
+      "outputs": ["{workspaceRoot}/dist/apps/native/workbench-linux"],
+      "options": {
+        "cwd": "apps/native/workbench",
+        "command": "sh ../../../libs/odin/app.sh build-linux workbench"
+      },
+      "inputs": ["default", "^default"]
+    },
+    "odin-smoke-linux": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["odin-build-linux"],
+      "options": {
+        "cwd": "apps/native/workbench",
+        "command": "xvfb-run -a -e /dev/stderr sh ../../../libs/odin/smoke-linux.sh ../../../dist/apps/native/workbench-linux/workbench \"Pixora Workbench\" 203044"
+      },
+      "inputs": ["default", "^default"]
+    },
+    "odin-lint": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "inputs": ["default", "{workspaceRoot}/odinfmt.json"],
+      "options": {
+        "command": "sh tools/odin-lint/lint.sh --format-check apps/native/workbench"
+      }
+    }
+  }
+}

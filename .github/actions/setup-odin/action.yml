@@ -1,0 +1,17 @@
+name: Set up Odin
+description: Install the pinned Linux x86-64 Odin compiler
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        odin_dir=$(mktemp -d "$RUNNER_TEMP/odin.XXXXXX")
+        archive="$odin_dir/odin.tar.gz"
+        curl --fail --show-error --silent --location --retry 3 \
+          --output "$archive" \
+          https://github.com/odin-lang/Odin/releases/download/dev-2026-12a/odin-linux-amd64-dev-2026-12a-christmas.tar.gz
+        printf '%s  %s\n' 891edd28dd430925b1d22de0d73e731eb9a74d049bf16ee50244e970b94c00c3 "$archive" | sha256sum --check
+        tar --extract --gzip --file "$archive" --directory "$odin_dir"
+        odin_bin=$(find "$odin_dir" -name odin -xtype f -executable -print -quit)
+        test -n "$odin_bin"
+        dirname "$odin_bin" >> "$GITHUB_PATH"

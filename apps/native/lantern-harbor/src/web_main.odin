@@ -2,75 +2,112 @@
 
 package harbor
 
+import "core:fmt"
+
 import px "pixora:src"
+import web "pixora:web"
 
-foreign import browser "harbor"
-
-Web_Texture :: struct {
-	pixels: [^]u8,
-	width, height, format: i32,
-	revision: u32,
-}
-
-foreign browser {
-	begin_frame :: proc "c" () -> f32 ---
-	css_scale :: proc "c" () -> f32 ---
-	prefers_touch :: proc "c" () -> bool ---
-	upload_mesh :: proc "c" (vertices: [^]px.Vertex, vertex_count: int, indices: [^]u32, index_count: int) ---
-	use_texture :: proc "c" (texture: ^px.Texture, info: ^Web_Texture) ---
-	submit :: proc "c" (first, count: int) ---
-	action_bounds :: proc "c" (action: Action, bounds: ^Button_Bounds) ---
+Web_Status :: struct {
+	announced: bool,
+	screen: Screen,
+	wave: int,
 }
 
 view: Patrol_View
+last_status: Web_Status
+ready: bool
 
 main :: proc() {
-	error := patrol_view_init(&view, prefers_touch())
-	assert(error == "", error)
+	web.init()
+
+	error := patrol_view_init(&view, web.has_touch())
+
+	if error != "" {
+		web.set_status(error, visible = true)
+		patrol_view_destroy(&view)
+
+		return
+	}
+
+	ready = true
+	px.app_on_tick(&view.app.display, &view, web_tick)
 }
 
 @(export)
 step :: proc(seconds: f64) -> bool {
-	resolution := begin_frame()
-	if resolution <= 0 {return true}
-	patrol_touch_size(&view.patrol, css_scale())
-	patrol_advance(&view.patrol, seconds * 1000)
-	for action in Action {
-		if action == .None {continue}
-		button := &view.patrol.buttons[action]
-		action_bounds(action, &button.bounds if button_available(&view.patrol, action) else nil)
+	if !ready { return false }
+
+	if web.run(&view.app.display, seconds) { return true }
+
+	harbor_destroy()
+
+	return false
+}
+
+web_tick :: proc(view: ^Patrol_View, tick: px.App_Tick) {
+	if tick.hidden { return }
+
+	patrol_tick(view, tick)
+	update_web_status(&view.app)
+}
+
+update_web_status :: proc(app: ^App) {
+	status := Web_Status {
+		announced = true,
+		screen = app_screen(app),
 	}
-	px.frame_build(&view.frame, view.patrol.root, resolution)
-	upload_mesh(raw_data(view.frame.vertices), len(view.frame.vertices), raw_data(view.frame.indices), len(view.frame.indices))
-	for command in view.frame.commands {
-		tex := command.texture
-		if tex == nil {
-			use_texture(nil, nil)
-		} else {
-			info := Web_Texture{raw_data(tex.pixels), i32(tex.width), i32(tex.height), i32(tex.format) + 1, tex.revision}
-			use_texture(tex, &info)
-		}
-		submit(command.first, command.count)
+
+	if status.screen == .Play || status.screen == .Pause { status.wave = px.get(app.play.game.store.wave) + 1 }
+
+	if status == last_status { return }
+
+	last_status = status
+	buffer: [256]byte
+	message := web_status_text(app, status, buffer[:])
+
+	web.set_status(message)
+}
+
+web_status_text :: proc(app: ^App, status: Web_Status, buffer: []byte) -> string {
+	switch status.screen {
+	case .Menu:
+		return fmt.bprintf(buffer, "Lantern Harbor menu. Best score: %d.", px.get(app.store.best_score))
+	case .Instructions:
+		return(
+			"How to play. Protect the harbor through three waves. Use Left and Right or A and D to steer, and Space to fire. On touch, use the stick and hold FIRE to shoot, or drag in the water to steer and fire." \
+		)
+	case .Play:
+		hint := " Use the stick to steer. Hold FIRE to shoot." if app.controls.touch else ""
+
+		return fmt.bprintf(buffer, "Wave %d of %d.%s", status.wave, len(waves), hint)
+	case .Pause:
+		return fmt.bprintf(buffer, "Patrol paused. Wave %d of %d.", status.wave, len(waves))
+	case .Game_Over:
+		result := app.debrief.result
+
+		return fmt.bprintf(
+			buffer,
+			"Lights out. Your patrol ended in wave %d. Score: %d. Best: %d.",
+			result.wave,
+			result.score,
+			result.best,
+		)
+	case .Victory:
 	}
-	return true
+	result := app.debrief.result
+
+	return fmt.bprintf(
+		buffer,
+		"Harbor secured. All three waves complete. Score: %d. Best: %d.",
+		result.score,
+		result.best,
+	)
 }
 
 @(export)
-harbor_pointer :: proc(phase: Pointer_Phase, id: i32, x, y: f64, mouse, touch: bool) -> bool {
-	return patrol_pointer(&view.patrol, phase, id, x, y, mouse, touch)
-}
+harbor_destroy :: proc() {
+	if !ready { return }
 
-@(export)
-harbor_key :: proc(key: Key, down, repeat: bool) {
-	patrol_key(&view.patrol, key, down, repeat)
-}
-
-@(export)
-harbor_blur :: proc() {
-	patrol_pause(&view.patrol)
-}
-
-@(export)
-harbor_activate :: proc(action: Action) {
-	activate_button(&view.patrol, action)
+	patrol_view_destroy(&view)
+	ready = false
 }

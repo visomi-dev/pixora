@@ -32,26 +32,11 @@
         user-select: none;
       }
 
-      #actions {
-        top: 0;
-        left: 0;
-        position: absolute;
-        transform-origin: top left;
-        pointer-events: none;
-      }
-
-      #actions button {
-        position: absolute;
-        box-sizing: border-box;
-        padding: 0;
-        border: 0;
+      canvas + div button {
         border-radius: 9px;
-        background: transparent;
-        color: transparent;
-        pointer-events: none;
       }
 
-      #actions button:focus-visible {
+      canvas + div button:focus-visible {
         outline: 2px solid #e9faf7;
         outline-offset: 3px;
       }
@@ -61,25 +46,24 @@
         inset: 1rem;
         pointer-events: none;
       }
+
+      #status.visually-hidden {
+        inset: 0 auto auto 0;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
     </style>
 
     <script src="./odin.js" defer></script>
 
-    <script src="./harbor.js" defer></script>
+    <script src="./harbor.js" type="module"></script>
   </head>
 
   <body>
-    <canvas aria-label="Lantern Harbor patrol" tabindex="-1"></canvas>
-
-    <div id="actions">
-      <button type="button" hidden>Pause</button>
-
-      <button type="button" hidden>Resume patrol</button>
-
-      <button type="button" hidden>Restart patrol</button>
-
-      <button type="button" hidden>Play again</button>
-    </div>
+    <canvas aria-label="Lantern Harbor" tabindex="0"></canvas>
 
     <div id="status" role="status">Opening Lantern Harbor…</div>
   </body>
