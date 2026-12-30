@@ -14,44 +14,43 @@ import org.libsdl.app.SDLActivity
 class GameActivity : SDLActivity() {
     private var systemBack: AutoCloseable? = null
     private var diagnostics: AndroidDiagnostics? = null
+    private var diagnosticInstance: Int? = null
 
     override fun getMainFunction(): String = "pixora_main"
 
-    // Temporary CI control. Only a debuggable, explicitly opted-in launch can pass this native argument.
-    override fun getArguments(): Array<String> =
-        if (diagnosticsEnabled() && intent.getBooleanExtra("pixora_recreate_context", false)) {
-            arrayOf("--pixora-recreate-context")
-        } else {
-            super.getArguments()
-        }
-
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (diagnosticsEnabled()) {
+            diagnosticInstance = AndroidDiagnostics.recordCreate(this)
+        }
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !SDLActivity.mBrokenLibraries) {
             systemBack = SystemBack(this)
-            if (diagnosticsEnabled()) {
+            if (diagnosticInstance != null) {
                 diagnostics = AndroidDiagnostics(this, mSurface).also { it.register() }
-                AndroidDiagnostics.recordConfiguration(resources.configuration, "create")
             }
         }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        if (diagnostics != null) {
-            AndroidDiagnostics.recordConfiguration(newConfig, "changed")
+        diagnosticInstance?.let {
+            AndroidDiagnostics.recordConfiguration(newConfig, "changed", it)
         }
     }
 
     override fun onDestroy() {
+        diagnosticInstance?.let {
+            AndroidDiagnostics.recordLifecycle(this, "destroy", it)
+        }
         diagnostics?.close()
         systemBack?.close()
         super.onDestroy()
     }
 
-    private fun diagnosticsEnabled(): Boolean =
-        (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0 &&
-            intent.getBooleanExtra("pixora_diagnostics", false)
+    private fun diagnosticsEnabled(): Boolean {
+        val debuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        return debuggable && intent.getBooleanExtra("pixora_diagnostics", false)
+    }
 
     // Android 10 through 12 use this callback. Android 13 and later use SystemBack.
     @SuppressLint("GestureBackNavigation")

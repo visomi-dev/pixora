@@ -26,10 +26,10 @@ Android_Lifecycle :: struct {
 	surface: rawptr,
 	backgrounded, suspended, resumed: bool,
 	reset_input, rebuild_renderer, context_lost, swap_failed: bool,
-	surface_seen: bool,
+	probe_after_back: bool,
 	hidden: Maybe(bool),
 	gl_error: u32,
-	probed_frames: i32,
+	surface_frames: i32,
 }
 
 @(private)
@@ -458,7 +458,9 @@ present_frame :: proc(host: ^Host($D, $Payload), render: px.App_Render) -> bool 
 	viewport := window_pixel_viewport(&host.input, render.placement, host.pixels)
 
 	when ODIN_PLATFORM_SUBTARGET == .Android {
-		if host.android.probed_frames < 3 { sdl.Log("Pixora frame=%d submit", host.android.probed_frames + 1) }
+		if android_probe_pending(&host.android) {
+			sdl.Log("Pixora frame=%d submit", host.android.surface_frames + 1)
+		}
 	}
 
 	renderer_draw(&host.renderer, render, viewport)

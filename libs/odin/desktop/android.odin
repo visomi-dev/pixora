@@ -9,34 +9,20 @@ import sdl "vendor:sdl3"
 import px "pixora:src"
 
 @(private)
-android_recreate_context: bool
-
-@(private)
 android_main_reason: cstring
 
 // Runs on SDL's native thread with a fresh temporary allocator for each activity.
-android_run :: proc "contextless" (game: proc() -> bool, argc: i32, argv: [^]cstring) -> i32 {
+android_run :: proc "contextless" (game: proc() -> bool) -> i32 {
 	context = runtime.default_context()
 	init_global_temporary_allocator(runtime.DEFAULT_TEMP_ALLOCATOR_BACKING_SIZE)
 	defer runtime.default_temp_allocator_destroy((^runtime.Default_Temp_Allocator)(context.temp_allocator.data))
 
-	android_recreate_context = android_recreation_requested(argc, argv)
 	android_main_reason = "game-initialization"
 	status: i32 = 0 if game() else 1
 
 	sdl.Log("Pixora native main returned status=%d reason=%s", status, android_main_reason)
 
 	return status
-}
-
-// Temporary debug control. GameActivity supplies this argument only on an opted-in debug launch.
-@(private)
-android_recreation_requested :: proc(argc: i32, argv: [^]cstring) -> bool {
-	for i in 1 ..< argc {
-		if string(argv[i]) == "--pixora-recreate-context" { return true }
-	}
-
-	return false
 }
 
 @(private)
@@ -106,8 +92,7 @@ android_prepare_frame :: proc(host: ^Host($D, $Payload)) -> bool {
 
 	if surface_changed {
 		state.surface = surface
-		state.surface_seen = true
-		state.probed_frames = 0
+		state.surface_frames = 0
 		sdl.Log("Pixora EGL surface changed")
 	}
 
@@ -126,12 +111,11 @@ android_bind_surface :: proc(host: ^Host($D, $Payload), current: sdl.GLContext) 
 
 	if surface == nil { return nil, false }
 
-	force_recreate := android_recreate_context && state.surface_seen && state.surface != surface
-	rebind := force_recreate || state.swap_failed || !android_drawable_current(current, surface)
+	rebind := state.swap_failed || !android_drawable_current(current, surface)
 
 	if !rebind { return surface, false }
 
-	if !android_rebind(host, force_recreate) || state.backgrounded { return nil, false }
+	if !android_rebind(host) || state.backgrounded { return nil, false }
 
 	surface = android_surface(host.window)
 
@@ -161,11 +145,11 @@ android_drawable_current :: proc(gl_context: sdl.GLContext, surface: rawptr) -> 
 }
 
 @(private)
-android_rebind :: proc(host: ^Host($D, $Payload), force_recreate: bool) -> bool {
+android_rebind :: proc(host: ^Host($D, $Payload)) -> bool {
 	// SDL shortcuts a repeated window/context pair even if Android replaced its EGL surface.
 	if !sdl.GL_MakeCurrent(nil, nil) { return false }
 
-	if !force_recreate && !host.android.context_lost && sdl.GL_MakeCurrent(host.window, host.gl_context) { return true }
+	if !host.android.context_lost && sdl.GL_MakeCurrent(host.window, host.gl_context) { return true }
 
 	gl_context := sdl.GL_CreateContext(host.window)
 
@@ -179,8 +163,6 @@ android_rebind :: proc(host: ^Host($D, $Payload), force_recreate: bool) -> bool 
 	}
 
 	android_adopt_context(host, gl_context)
-
-	if force_recreate { sdl.Log("Pixora diagnostic context recreated before drawing") }
 
 	return true
 }
@@ -227,19 +209,18 @@ android_swap :: proc(host: ^Host($D, $Payload)) -> bool {
 
 	state.gl_error = error
 	state.context_lost = error == gl.CONTEXT_LOST
-	probe := state.probed_frames < 3
+	probe := android_probe_pending(state)
 
-	if probe {
-		state.probed_frames += 1
+	state.surface_frames += 1
+	state.probe_after_back = false
 
-		if !state.context_lost {
-			state.context_lost = android_probe_frame(state.probed_frames, host.pixels) == gl.CONTEXT_LOST
-		}
+	if probe && !state.context_lost {
+		state.context_lost = android_probe_frame(state.surface_frames, host.pixels) == gl.CONTEXT_LOST
 	}
 
 	swapped := !state.context_lost && sdl.GL_SwapWindow(host.window)
 
-	if probe { sdl.Log("Pixora frame=%d swap=%d", state.probed_frames, i32(swapped)) }
+	if probe { sdl.Log("Pixora frame=%d swap=%d", state.surface_frames, i32(swapped)) }
 
 	if !swapped && !state.swap_failed { sdl.Log("Pixora swap failed") }
 
@@ -250,7 +231,12 @@ android_swap :: proc(host: ^Host($D, $Payload)) -> bool {
 	return swapped
 }
 
-// Temporary emulator diagnostics. Read one centre pixel and fixed GL state for three submissions per surface.
+// Temporary emulator diagnostics. Sample three submissions per surface and one after Back.
+@(private)
+android_probe_pending :: proc(state: ^Android_Lifecycle) -> bool {
+	return state.surface_frames < 3 || state.probe_after_back
+}
+
 @(private)
 android_probe_frame :: proc(frame: i32, pixels: [2]i32) -> u32 {
 	viewport: [4]i32
@@ -326,8 +312,11 @@ android_back_exits :: proc(host: ^Host($D, $Payload), event: ^sdl.Event) -> bool
 
 	if event.key.scancode != .AC_BACK { return false }
 
-	if event.key.down && !event.key.repeat && host.game.back_exits != nil && host.game.back_exits(host.data) {
-		return true
+	if event.key.down && !event.key.repeat {
+		if host.game.back_exits != nil && host.game.back_exits(host.data) { return true }
+
+		host.android.probe_after_back = true
+		sdl.Log("Pixora Back received after frame=%d", host.android.surface_frames)
 	}
 
 	event.key.scancode = .ESCAPE

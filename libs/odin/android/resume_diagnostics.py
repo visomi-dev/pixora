@@ -6,13 +6,17 @@ import math
 import re
 import struct
 
-from PIL import Image
-
 EVENT_TAGS = (
     "wm_relaunch_activity", "wm_relaunch_resume_activity", "wm_destroy_activity", "wm_finish_activity", "wm_restart_activity",
 )
 COMPOSITION = ("UNSPECIFIED", "CLIENT", "DEVICE", "SOLID_COLOR", "CURSOR", "SIDEBAND", "DISPLAY_DECORATION")
 PNG = b"\x89PNG\r\n\x1a\n"
+EPOCH_LINE = re.compile(r"\s*(\d+\.\d+)\s+\d+\s+\d+\s+[VDIWEFS]\s+([^:]+?)\s*:\s*(.*)")
+PROCESS_PREFIXES = (
+    "Pixora ", "nativePause()", "nativeResume()", "onPause()", "onResume()", "onStop()", "onDestroy()",
+    "onWindowFocusChanged(): ", "nativeFocusChanged()", "surfaceCreated()", "surfaceDestroyed()", "surfaceChanged()",
+    "Window size: ", "Finished main function", "call to OpenGL ES API with no current context",
+)
 
 
 def varint(data, offset):
@@ -93,10 +97,12 @@ def layer_facts(trace, frontend, hwc, app):
 
 def event_facts(logs, component):
     for line in logs.splitlines():
-        match = re.fullmatch(r"(\d+\.\d+).*?\b(wm_\w+)\s*:\s*\[([^\]]+)\]", line)
+        match = EPOCH_LINE.fullmatch(line)
         if not match or match[2] not in EVENT_TAGS:
             continue
-        parts = match[3].split(",", 4)
+        if not match[3].startswith("[") or not match[3].endswith("]"):
+            continue
+        parts = match[3][1:-1].split(",", 4)
         if len(parts) < 4 or parts[3].strip() != component:
             continue
         detail = parts[4].strip() if len(parts) == 5 else ""
@@ -107,23 +113,43 @@ def event_facts(logs, component):
         yield f"{match[1]} {match[2]} {component} {detail}".rstrip()
 
 
+def process_facts(logs):
+    for line in logs.splitlines():
+        match = EPOCH_LINE.fullmatch(line)
+        if match and match[3].startswith(PROCESS_PREFIXES):
+            yield f"{match[1]} {match[3]}"
+
+
+def save_log(path, raw_count, lines, limit):
+    saved = lines[-limit:]
+    summary = f"raw_lines={raw_count} matched_lines={len(lines)} saved_lines={len(saved)}"
+    path.write_text("\n".join([summary, *saved]) + "\n", encoding="utf-8")
+    print(f"{path.stem}: {summary}", flush=True)
+
+
 def save_events(adb, app, activity, path):
     try:
         output = adb("logcat", "-b", "events", "-d", "-v", "epoch", "-s", *EVENT_TAGS, timeout=12)
-        lines = list(event_facts(output.decode(errors="replace"), f"{app}/{activity}"))[-80:]
-        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        logs = output.decode(errors="replace")
+        save_log(path, len(logs.splitlines()), list(event_facts(logs, f"{app}/{activity}")), 80)
     except (RuntimeError, OSError):
         print(f"{path.stem}: WindowManager events unavailable", flush=True)
 
 
 def save_png(png, path):
+    from PIL import Image
+
     if not png.startswith(PNG) or len(png) > 12 * 1024 * 1024:
         raise ValueError("Unexpected PNG data")
     with Image.open(io.BytesIO(png)) as image:
-        rgb = image.convert("RGB")
-        width, height = rgb.size
-        middle = rgb.crop((width // 4, height // 4, width * 3 // 4, height * 3 // 4))
-        facts = {"size": rgb.size, "center": rgb.getpixel((width // 2, height // 2)), "central_range": middle.getextrema()}
+        rgba = image.convert("RGBA")
+        width, height = rgba.size
+        center = rgba.getpixel((width // 2, height // 2))
+        middle = rgba.crop((width // 4, height // 4, width * 3 // 4, height * 3 // 4)).getextrema()
+        facts = {
+            "size": rgba.size, "center": center[:3], "central_range": middle[:3],
+            "center_alpha": center[3], "central_alpha_range": middle[3],
+        }
     path.write_bytes(png)
     return facts
 
@@ -154,6 +180,11 @@ def surface_png(adb, app):
 def capture(adb, app, path):
     # Only run on disposable CI emulators. Save three images and allowlisted app layers per checkpoint.
     facts = {}
+    try:
+        png, facts["surface_result"] = surface_png(adb, app)
+        facts["surface"] = save_png(png, path.with_name(f"{path.name}-surface.png")) if png is not None else "unavailable"
+    except (RuntimeError, OSError, ValueError):
+        facts["surface"] = "unavailable"
     for source, grab in (
         ("guest", lambda: adb("exec-out", "screencap", "-p", timeout=12)),
         ("console", lambda: console_png(adb, path.with_name(f"{path.name}-console-tmp"))),
@@ -162,11 +193,6 @@ def capture(adb, app, path):
             facts[source] = save_png(grab(), path.with_name(f"{path.name}-{source}.png"))
         except (RuntimeError, OSError, ValueError):
             facts[source] = "unavailable"
-    try:
-        png, facts["surface_result"] = surface_png(adb, app)
-        facts["surface"] = save_png(png, path.with_name(f"{path.name}-surface.png")) if png is not None else "unavailable"
-    except (RuntimeError, OSError, ValueError):
-        facts["surface"] = "unavailable"
     try:
         args = ("dumpsys", "-t", "5", "SurfaceFlinger")
         trace = adb("exec-out", *args, "--proto", timeout=12)
@@ -179,3 +205,4 @@ def capture(adb, app, path):
         path.with_suffix(".json").write_text(json.dumps(facts, indent=2) + "\n", encoding="utf-8")
     except OSError:
         print(f"{path.name}: capture report unavailable", flush=True)
+    return facts

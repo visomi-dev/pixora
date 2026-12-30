@@ -270,12 +270,16 @@ jobs:
           gradle --no-daemon --continue --console=plain --project-dir libs/odin/android \
             --project-cache-dir "$RUNNER_TEMP/pixora-gradle-project" \
             ktlintCheck lintHarborDebug lintWorkbenchDebug
-      - name: Print full Android Lint reports on failure
+      - name: Print Android Lint and ktlint reports on failure
         if: ${{ !cancelled() && steps.android_lint.outcome == 'failure' }}
         run: |
           reports=dist/odin/android-gradle/intermediates/lint_intermediate_text_report
           if [ -d "$reports" ]; then
             find "$reports" -type f -name 'lint-results-*.txt' -print -exec cat {} \;
+          fi
+          reports=dist/odin/android-gradle/reports/ktlint
+          if [ -d "$reports" ]; then
+            find "$reports" -type f -name '*.txt' -print -exec cat {} \;
           fi
       - name: Smoke test the Android packages and capture resume controls
         if: ${{ !cancelled() && steps.android_apks.outcome == 'success' }}
