@@ -241,19 +241,21 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/setup-odin
       - name: Set up pinned Android build tools and prepare SDL
+        id: android_setup
         run: |
           sh libs/odin/android/setup-ci-tools.sh
           sdl="$RUNNER_TEMP/pixora-sdl"
           sh libs/odin/android/prepare-sdl.sh "$sdl"
           echo "PIXORA_ANDROID_SDL=$sdl" >> "$GITHUB_ENV"
-      - name: Build, lint and stage debug APKs
+      - name: Assemble, stage and verify debug APKs
+        id: android_apks
         env:
           PROJECTS: ${{ needs.odin.outputs.android-projects }}
         run: |
           pnpm nx run-many -t odin-build-android --projects="$PROJECTS"
           gradle --no-daemon --continue --console=plain --project-dir libs/odin/android \
             --project-cache-dir "$RUNNER_TEMP/pixora-gradle-project" \
-            ktlintCheck lintHarborDebug lintWorkbenchDebug assembleHarborDebug assembleWorkbenchDebug
+            assembleHarborDebug assembleWorkbenchDebug
           output=dist/pixora-odin-android
           mkdir -p "$output"
           apks=dist/odin/android-gradle/outputs/apk
@@ -261,7 +263,22 @@ jobs:
           cp "$apks/workbench/debug/"*.apk "$output/workbench-debug.apk"
           cp "$PIXORA_ANDROID_SDL/SDL3-LICENSE.txt" "$output/"
           sh libs/odin/android/verify-apks.sh "$output"
+      - name: Run Kotlin and Android lint
+        id: android_lint
+        if: ${{ !cancelled() && steps.android_setup.outcome == 'success' }}
+        run: |
+          gradle --no-daemon --continue --console=plain --project-dir libs/odin/android \
+            --project-cache-dir "$RUNNER_TEMP/pixora-gradle-project" \
+            ktlintCheck lintHarborDebug lintWorkbenchDebug
+      - name: Print full Android Lint reports on failure
+        if: ${{ !cancelled() && steps.android_lint.outcome == 'failure' }}
+        run: |
+          reports=dist/odin/android-gradle/intermediates/lint_intermediate_text_report
+          if [ -d "$reports" ]; then
+            find "$reports" -type f -name 'lint-results-*.txt' -print -exec cat {} \;
+          fi
       - name: Smoke test the Android packages
+        if: ${{ !cancelled() && steps.android_apks.outcome == 'success' }}
         run: |
           if ! test -c /dev/kvm; then
             echo 'KVM is unavailable on this runner' >&2
@@ -272,6 +289,7 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends python3-pil
           sh libs/odin/android/run-emulator.sh dist/pixora-odin-android dist/odin-android-screenshots
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.android_apks.outcome == 'success' }}
         with:
           name: pixora-odin-android
           path: dist/pixora-odin-android/

@@ -44,8 +44,8 @@ android {
         }
     }
     sourceSets {
-        getByName("harbor").jniLibs.srcDir(nativeOutput.dir("lantern-harbor-android"))
-        getByName("workbench").jniLibs.srcDir(nativeOutput.dir("workbench-android"))
+        getByName("harbor").jniLibs.directories.add(nativeOutput.dir("lantern-harbor-android").asFile.path)
+        getByName("workbench").jniLibs.directories.add(nativeOutput.dir("workbench-android").asFile.path)
     }
 
     compileOptions {
