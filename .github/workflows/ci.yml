@@ -240,33 +240,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/setup-odin
-      - name: Verify runner tools and prepare SDL
+      - name: Set up pinned Android build tools and prepare SDL
         run: |
-          : "${JAVA_HOME_17_X64:?JDK 17 is unavailable on this runner}"
-          : "${ANDROID_HOME:?Android SDK is unavailable on this runner}"
-          : "${ANDROID_NDK_HOME:?Android NDK is unavailable on this runner}"
-          export JAVA_HOME="$JAVA_HOME_17_X64"
-          if ! test -x "$JAVA_HOME/bin/java"; then
-            echo 'JDK 17 is unavailable on this runner' >&2
-            exit 1
-          fi
-          if ! command -v gradle >/dev/null || ! gradle --version | grep -qx 'Gradle 9.9.3'; then
-            echo 'Gradle 9.9.3 is unavailable on this runner' >&2
-            exit 1
-          fi
-          if ! test -f "$ANDROID_HOME/platforms/android-37.0/android.jar" ||
-             ! test -x "$ANDROID_HOME/build-tools/37.0.0/zipalign"; then
-            echo 'Android SDK 37.0 and Build Tools 37.0.0 are required' >&2
-            exit 1
-          fi
-          if ! grep -Eq '^Pkg.Revision *= *27[.]3[.]13750724$' "$ANDROID_NDK_HOME/source.properties"; then
-            echo 'Android NDK 27.3.13750724 is required' >&2
-            exit 1
-          fi
+          sh libs/odin/android/setup-ci-tools.sh
           sdl="$RUNNER_TEMP/pixora-sdl"
           sh libs/odin/android/prepare-sdl.sh "$sdl"
-          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
-          echo "GRADLE_USER_HOME=$RUNNER_TEMP/pixora-gradle" >> "$GITHUB_ENV"
           echo "PIXORA_ANDROID_SDL=$sdl" >> "$GITHUB_ENV"
       - name: Build, lint and stage debug APKs
         env:
