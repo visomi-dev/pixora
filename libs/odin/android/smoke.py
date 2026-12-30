@@ -51,8 +51,16 @@ def launch(app):
         raise RuntimeError("Could not launch the Android activity")
 
 
-def resumed(app):
-    activities = adb("shell", "dumpsys", "activity", "activities")
+def activity_present(app, activities):
+    return any(
+        f"{app}/{ACTIVITY}".encode() in line and b"ActivityRecord{" in line
+        for line in activities.splitlines()
+    )
+
+
+def resumed(app, activities=None):
+    if activities is None:
+        activities = adb("shell", "dumpsys", "activity", "activities")
     return any(
         b"topResumedActivity=" in line and f"{app}/{ACTIVITY}".encode() in line
         for line in activities.splitlines()
@@ -153,6 +161,33 @@ def lifecycle_message(pid, message):
     return message in logs.splitlines()
 
 
+def report_failure(app, name, original_pid):
+    try:
+        pid = app_pid(app)
+        activities = adb("shell", "dumpsys", "activity", "activities")
+        present = activity_present(app, activities)
+        foreground = resumed(app, activities)
+        print(f"{name}: process alive={bool(pid)}, activity present={present}, resumed={foreground}", flush=True)
+
+        # Only publish lifecycle and graphics diagnostics from the synthetic test process.
+        log_pid = pid or original_pid
+        if log_pid.isdigit():
+            logs = adb(
+                "logcat", "-b", "main", "-d", "-v", "raw", "--pid", log_pid.decode(),
+                "-s", "SDL/APP:I", "SDL:V", "SDLActivity:V", "libEGL:W",
+            )
+            prefixes = (
+                "Pixora ", "nativePause()", "nativeResume()", "onPause()", "onResume()", "onStop()", "onDestroy()",
+                "onWindowFocusChanged(): ", "surfaceCreated()", "surfaceDestroyed()", "surfaceChanged()",
+                "Window size: ", "call to OpenGL ES API with no current context",
+            )
+            lines = [line for line in logs.decode(errors="replace").splitlines() if line.startswith(prefixes)]
+            for line in lines[-60:]:
+                print(f"{name} logcat: {line}")
+    except (RuntimeError, OSError):
+        print(f"{name}: failure diagnostics unavailable")
+
+
 def background_and_resume(app, pid, path, design, samples):
     key("KEYCODE_HOME")
     wait_until("Android leaving the activity", lambda: not resumed(app))
@@ -173,10 +208,7 @@ def close_and_reopen(app, pid, path, design, samples):
     # Wait for Activity destruction before starting the same package again.
     wait_until(
         "activity destruction",
-        lambda: not any(
-            f"{app}/{ACTIVITY}".encode() in line and b"ActivityRecord{" in line
-            for line in adb("shell", "dumpsys", "activity", "activities").splitlines()
-        ),
+        lambda: not activity_present(app, adb("shell", "dumpsys", "activity", "activities")),
     )
     launch(app)
     rendered(path, design, samples)
@@ -184,9 +216,8 @@ def close_and_reopen(app, pid, path, design, samples):
         raise RuntimeError("Back and relaunch did not recreate the activity in the same process")
 
 
-def smoke_harbor(screenshots):
+def smoke_harbor(screenshots, pid):
     design = (420, 740)
-    pid = wait_until("Lantern Harbor process", lambda: app_pid(HARBOR))
     viewport = rendered(screenshots / "lantern-harbor-menu.png", design, HARBOR_MENU)
     tap(viewport, 210, 499)
     rendered(screenshots / "lantern-harbor-touch.png", design, HARBOR_PLAY)
@@ -198,9 +229,8 @@ def smoke_harbor(screenshots):
     close_and_reopen(HARBOR, pid, screenshots / "lantern-harbor-reopened.png", design, HARBOR_MENU)
 
 
-def smoke_workbench(screenshots):
+def smoke_workbench(screenshots, pid):
     design = (640, 480)
-    pid = wait_until("Workbench process", lambda: app_pid(WORKBENCH))
     viewport = rendered(screenshots / "workbench-menu.png", design, WORKBENCH_MENU)
     tap(viewport, 135, 458)
     viewport = rendered(screenshots / "workbench-sound.png", design, WORKBENCH_SOUND)
@@ -217,17 +247,22 @@ def main(package, screenshots):
     for app, name, smoke in (
         (HARBOR, "lantern-harbor", smoke_harbor), (WORKBENCH, "workbench", smoke_workbench),
     ):
+        pid = b""
+        previous_failures = len(failures)
         try:
             adb("logcat", "-b", "main", "-b", "crash", "-c")
             adb("install", "-r", str(package / f"{name}-debug.apk"))
             launch(app)
-            smoke(screenshots)
+            pid = wait_until(f"{name} process", lambda: app_pid(app))
+            smoke(screenshots, pid)
         except (RuntimeError, OSError) as error:
             failures.append(f"{name}: {error}")
         finally:
             crashes = adb("logcat", "-b", "crash", "-d", "-v", "raw")
             if app.encode() in crashes:
                 failures.append(f"{name}: Android reported a crash")
+            if len(failures) != previous_failures:
+                report_failure(app, name, pid)
             adb("shell", "am", "force-stop", app, check=False)
     if failures:
         sys.exit("\n".join(failures))

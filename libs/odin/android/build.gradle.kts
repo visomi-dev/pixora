@@ -79,5 +79,6 @@ ktlint {
 }
 
 dependencies {
+    compileOnly("androidx.annotation:annotation-jvm:1.11.0")
     implementation(files(sdlDirectory.map { "$it/SDL3.aar" }))
 }

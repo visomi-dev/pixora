@@ -1,12 +1,12 @@
 package dev.visomi.pixora.android
 
 import android.annotation.SuppressLint
-import android.annotation.TargetApi
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
+import androidx.annotation.RequiresApi
 import org.libsdl.app.SDLActivity
 
 class GameActivity : SDLActivity() {
@@ -40,7 +40,7 @@ class GameActivity : SDLActivity() {
         }
     }
 
-    @TargetApi(Build.VERSION_CODES.TIRAMISU)
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private class SystemBack(
         activity: GameActivity,
     ) : AutoCloseable {
