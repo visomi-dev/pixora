@@ -193,8 +193,8 @@ def lifecycle_count(pid, message):
     return logs.splitlines().count(message)
 
 
-def activity_events(app, tags=ACTIVITY_EVENTS):
-    logs = adb("logcat", "-b", "events", "-d", "-v", "epoch", "-s", *tags, timeout=12)
+def activity_events(app, tags=ACTIVITY_EVENTS, *, timeout=12):
+    logs = adb("logcat", "-b", "events", "-d", "-v", "epoch", "-s", *tags, timeout=timeout)
     component = f"{app}/{ACTIVITY}"
     events = []
     for line in logs.decode(errors="replace").splitlines():
@@ -213,6 +213,35 @@ def activity_events(app, tags=ACTIVITY_EVENTS):
             mask = f" config_mask=0x{reason}"
         events.append(f"{entry[1]} {entry[2]}{mask}")
     return events
+
+
+def wait_for_emulator_to_settle(app):
+    deadline = time.monotonic() + 60
+    seen = set(activity_events(app, RELAUNCH_EVENTS))
+    initial_count = len(seen)
+    quiet_until = time.monotonic() + 10
+    settled = False
+    while (poll_started := time.monotonic()) < deadline:
+        try:
+            events = set(activity_events(app, RELAUNCH_EVENTS, timeout=min(12, deadline - poll_started)))
+        except RuntimeError:
+            if time.monotonic() < deadline:
+                raise
+            break
+        now = time.monotonic()
+        if now >= deadline:
+            break
+        if events - seen:
+            seen.update(events)
+            quiet_until = now + 10
+        elif poll_started >= quiet_until:
+            settled = True
+            break
+        time.sleep(min(0.25, deadline - now))
+
+    print(f"Activity relaunches while settling: {len(seen) - initial_count}", flush=True)
+    if not settled:
+        raise RuntimeError("Emulator did not settle within 60 seconds (needed 10 seconds without activity relaunches)")
 
 
 def report_failure(app, name, original_pid):
@@ -360,7 +389,11 @@ def background_destruction(app, pid, path, design, samples):
 
 def smoke_harbor(screenshots, pid):
     design = (420, 740)
-    viewport = rendered(screenshots / "lantern-harbor-menu.png", design, HARBOR_MENU)
+    menu = screenshots / "lantern-harbor-menu.png"
+    rendered(menu, design, HARBOR_MENU)
+    # A post-boot overlay change can recreate the first activity and reset it to the menu.
+    wait_for_emulator_to_settle(HARBOR)
+    viewport = rendered(menu, design, HARBOR_MENU)
     tap(viewport, 210, 499)
     rendered(screenshots / "lantern-harbor-touch.png", design, HARBOR_PLAY)
     background_and_resume(HARBOR, pid, screenshots / "lantern-harbor-resumed.png", design, HARBOR_PAUSE)
