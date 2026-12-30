@@ -16,9 +16,13 @@ WORKBENCH = "dev.visomi.pixora.workbench"
 CUTOUT_OVERLAY = "com.android.internal.display.cutout.emulation.corner"
 RELAUNCH_EVENTS = ("wm_relaunch_activity", "wm_relaunch_resume_activity")
 ACTIVITY_EVENTS = (*RELAUNCH_EVENTS, "wm_destroy_activity")
+ACTIVITY_DESTROYED = b"Pixora activity destroyed"
+ACTIVITY_TAG = "PixoraActivity:I"
+HISTORY_ENTRY = re.compile(rb"^\s*(?:\*\s+)?Hist\s+#\d+:\s+ActivityRecord\{")
+ACTIVITY_FIELD = re.compile(rb"^\s*(?:\*\s+)?([a-zA-Z][a-zA-Z_0-9]{0,63})(?:\s+#\d+)?(?:=|:)")
 EPOCH_LINE = re.compile(r"\s*(\d+\.\d+)\s+\d+\s+\d+\s+[VDIWEFS]\s+([^:]+?)\s*:\s*(.*)")
 PROCESS_LOG = re.compile(
-    r"Pixora (?:started|stopped|suspended|resumed|EGL surface changed|EGL context recreated|"
+    r"Pixora (?:started|stopped|suspended|resumed|activity destroyed|EGL surface changed|EGL context recreated|"
     r"swap failed|swap recovered|GL error 0x[0-9a-f]+|native host failed: [A-Za-z0-9 .,'-]{1,128})"
 )
 SDL_LIFECYCLE = re.compile(
@@ -64,11 +68,22 @@ def launch(app, *, no_history=False):
         raise RuntimeError("Could not launch the Android activity")
 
 
+def activity_records(app, activities):
+    component = re.escape(f"{app}/{ACTIVITY}".encode())
+    record = re.compile(rb"ActivityRecord\{[^}\n]*\s" + component + rb"(?=\s|})")
+    return (line for line in activities.splitlines() if record.search(line))
+
+
 def activity_present(app, activities):
-    return any(
-        f"{app}/{ACTIVITY}".encode() in line and b"ActivityRecord{" in line
-        for line in activities.splitlines()
-    )
+    return any(HISTORY_ENTRY.match(line) for line in activity_records(app, activities))
+
+
+def activity_reference_fields(app, activities):
+    fields = set()
+    for line in activity_records(app, activities):
+        field = ACTIVITY_FIELD.match(line)
+        fields.add(field[1].decode() if field else "unlabelled")
+    return sorted(fields)[:12]
 
 
 def resumed(app, activities=None):
@@ -174,7 +189,7 @@ def key(name):
 
 
 def lifecycle_count(pid, message):
-    logs = adb("logcat", "-d", "-v", "raw", "--pid", pid.decode(), "-s", "SDL/APP:I")
+    logs = adb("logcat", "-d", "-v", "raw", "--pid", pid.decode(), "-s", "SDL/APP:I", ACTIVITY_TAG)
     return logs.splitlines().count(message)
 
 
@@ -208,13 +223,15 @@ def report_failure(app, name, original_pid):
             f"{name}: process alive={bool(pid)}, activity present={activity_present(app, activities)}, "
             f"resumed={resumed(app, activities)}", flush=True,
         )
+        fields = activity_reference_fields(app, activities)
+        print(f"{name}: activity reference fields {', '.join(fields) or '(none)'}", flush=True)
         lines = []
         for process in dict.fromkeys((original_pid, pid)):
             if not process.isdigit():
                 continue
             logs = adb(
                 "logcat", "-b", "main", "-d", "-v", "epoch", "--pid", process.decode(),
-                "-s", "SDL/APP:I", "SDL:V", "SDLActivity:V", timeout=12,
+                "-s", "SDL/APP:I", "SDL:V", "SDLActivity:V", ACTIVITY_TAG, timeout=12,
             )
             for line in logs.decode(errors="replace").splitlines():
                 entry = EPOCH_LINE.fullmatch(line)
@@ -243,26 +260,33 @@ def background_and_resume(app, pid, path, design, samples):
     return rendered(path, design, samples)
 
 
-def close_activity(app):
+def wait_for_destruction(pid, previous, condition, description):
+    wait_until(description, lambda: lifecycle_count(pid, ACTIVITY_DESTROYED) > previous and condition())
+
+
+def close_activity(app, pid):
+    destroyed = lifecycle_count(pid, ACTIVITY_DESTROYED)
     key("KEYCODE_BACK")
     wait_until("Back leaving the menu", lambda: not resumed(app))
-    # Wait for Activity destruction before starting the same package again.
-    wait_until(
+    wait_for_destruction(
+        pid, destroyed, lambda: not activity_present(app, adb("shell", "dumpsys", "activity", "activities")),
         "activity destruction",
-        lambda: not activity_present(app, adb("shell", "dumpsys", "activity", "activities")),
     )
 
 
 def close_and_reopen(app, pid, path, design, samples):
-    close_activity(app)
+    close_activity(app, pid)
     launch(app)
     rendered(path, design, samples)
     if app_pid(app) != pid:
         raise RuntimeError("Back and relaunch did not recreate the activity in the same process")
 
 
-def wait_for_activity_event(app, tags, previous, description):
-    wait_until(description, lambda: any(event not in previous for event in activity_events(app, tags)))
+def wait_for_destruction_event(app, pid, tags, previous_events, previous_destructions, description):
+    wait_for_destruction(
+        pid, previous_destructions, lambda: any(event not in previous_events for event in activity_events(app, tags)),
+        description,
+    )
 
 
 def foreground_recreation(app, pid, path, design, samples):
@@ -273,12 +297,15 @@ def foreground_recreation(app, pid, path, design, samples):
     def checkpoint():
         return (
             set(activity_events(app, RELAUNCH_EVENTS)),
+            lifecycle_count(pid, ACTIVITY_DESTROYED),
             lifecycle_count(pid, b"Pixora stopped"),
             lifecycle_count(pid, b"Pixora started"),
         )
 
-    def wait_for_relaunch(previous, stops, starts):
-        wait_for_activity_event(app, RELAUNCH_EVENTS, previous, "WindowManager foreground relaunch")
+    def wait_for_relaunch(previous, destructions, stops, starts):
+        wait_for_destruction_event(
+            app, pid, RELAUNCH_EVENTS, previous, destructions, "foreground relaunch and activity destruction",
+        )
         wait_until("the old native host to stop", lambda: lifecycle_count(pid, b"Pixora stopped") > stops)
         wait_until("the new native host to start", lambda: lifecycle_count(pid, b"Pixora started") > starts)
         wait_until("the recreated activity to resume", lambda: resumed(app))
@@ -303,7 +330,7 @@ def background_destruction(app, pid, path, design, samples):
     try:
         adb("shell", "settings", "put", *setting, "1")
         stops = lifecycle_count(pid, b"Pixora stopped")
-        close_activity(app)
+        close_activity(app, pid)
         wait_until("the previous native host to stop", lambda: lifecycle_count(pid, b"Pixora stopped") > stops)
 
         # The flag makes destruction deterministic even if the emulator caches the developer setting.
@@ -313,8 +340,11 @@ def background_destruction(app, pid, path, design, samples):
         wait_until("the no-history native host to start", lambda: lifecycle_count(pid, b"Pixora started") > starts)
         stops = lifecycle_count(pid, b"Pixora stopped")
         previous = set(activity_events(app, ("wm_destroy_activity",)))
+        destructions = lifecycle_count(pid, ACTIVITY_DESTROYED)
         key("KEYCODE_HOME")
-        wait_for_activity_event(app, ("wm_destroy_activity",), previous, "WindowManager background destruction")
+        wait_for_destruction_event(
+            app, pid, ("wm_destroy_activity",), previous, destructions, "background activity destruction",
+        )
         wait_until("the native host to stop", lambda: lifecycle_count(pid, b"Pixora stopped") > stops)
         launch(app)
         wait_until("the native host to restart after Home", lambda: lifecycle_count(pid, b"Pixora started") > starts + 1)
