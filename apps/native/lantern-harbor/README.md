@@ -73,5 +73,6 @@ On Windows x64 with the pinned Odin SDK and MSVC, run `pnpm nx run native-lanter
 
 Download `lantern-harbor-debug.apk` from the CI artifact `pixora-odin-android`. It supports Android 10 and newer
 and opens in portrait with touch controls. System Back follows Escape during play, including pausing and resuming
-the patrol. From the start menu, Back closes the activity like closing the desktop window. CI smoke tests the
-x86_64 build. Verify 60 fps and vendor GPU behavior on a phone. Lantern Harbor has no sound.
+the patrol. Leaving the app pauses the patrol. Returning shows the pause menu while the activity survives.
+If Android recreates the activity, the game opens at the start menu. From that menu, Back closes the activity.
+CI smoke tests these paths on x86_64. Verify 60 fps and vendor GPU behavior on a phone. Lantern Harbor has no sound.

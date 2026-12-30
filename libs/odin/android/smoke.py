@@ -2,9 +2,7 @@
 
 import io
 import math
-import os
 import re
-import struct
 import subprocess
 import sys
 import time
@@ -12,12 +10,20 @@ from pathlib import Path
 
 from PIL import Image
 
-import resume_diagnostics
-
 ACTIVITY = "dev.visomi.pixora.android.GameActivity"
-GLSURFACE_ACTIVITY = "dev.visomi.pixora.android.GlSurfaceControlActivity"
 HARBOR = "dev.visomi.pixora.harbor"
 WORKBENCH = "dev.visomi.pixora.workbench"
+CUTOUT_OVERLAY = "com.android.internal.display.cutout.emulation.corner"
+RELAUNCH_EVENTS = ("wm_relaunch_activity", "wm_relaunch_resume_activity")
+ACTIVITY_EVENTS = (*RELAUNCH_EVENTS, "wm_destroy_activity")
+EPOCH_LINE = re.compile(r"\s*(\d+\.\d+)\s+\d+\s+\d+\s+[VDIWEFS]\s+([^:]+?)\s*:\s*(.*)")
+PROCESS_LOG = re.compile(
+    r"Pixora (?:started|stopped|suspended|resumed|EGL surface changed|EGL context recreated|"
+    r"swap failed|swap recovered|GL error 0x[0-9a-f]+|native host failed: [A-Za-z0-9 .,'-]{1,128})"
+)
+SDL_LIFECYCLE = re.compile(
+    r"(?:onPause|onResume|onDestroy|nativePause|nativeResume|surfaceCreated|surfaceDestroyed|surfaceChanged)\(\)"
+)
 # Menu samples also used by the Windows smoke test.
 HARBOR_MENU = ((65, 490, 0x88EAD2),)
 WORKBENCH_MENU = ((40, 105, 0x203044),)
@@ -33,12 +39,6 @@ INSET_LINE = re.compile(
     r"[^\n]*?\bvisible=true\b([^\n]*)"
 )
 SIDE_HINT = re.compile(r"\bsideHint=(LEFT|TOP|RIGHT|BOTTOM)\b")
-
-
-class RenderFailure(RuntimeError):
-    def __init__(self, message, path):
-        super().__init__(message)
-        self.path = path
 
 
 def adb(*args, check=True, timeout=45):
@@ -57,8 +57,9 @@ def app_pid(app):
     return adb("shell", "pidof", "-s", app, check=False).strip()
 
 
-def launch(app, activity=ACTIVITY):
-    result = adb("shell", "am", "start", "-W", "-n", f"{app}/{activity}", "--ez", "pixora_diagnostics", "true")
+def launch(app, *, no_history=False):
+    flags = ("--activity-no-history",) if no_history else ()
+    result = adb("shell", "am", "start", "-W", *flags, "-n", f"{app}/{ACTIVITY}")
     if b"Error:" in result:
         raise RuntimeError("Could not launch the Android activity")
 
@@ -70,11 +71,11 @@ def activity_present(app, activities):
     )
 
 
-def resumed(app, activities=None, activity=ACTIVITY):
+def resumed(app, activities=None):
     if activities is None:
         activities = adb("shell", "dumpsys", "activity", "activities")
     return any(
-        b"topResumedActivity=" in line and f"{app}/{activity}".encode() in line
+        b"topResumedActivity=" in line and f"{app}/{ACTIVITY}".encode() in line
         for line in activities.splitlines()
     )
 
@@ -88,7 +89,7 @@ def wait_until(description, condition, timeout=20):
     raise RuntimeError(f"Timed out waiting for {description}")
 
 
-def safe_insets(windows, width, height, legacy=False):
+def safe_insets(windows, width, height):
     # These are the same visible inset types combined by SDL's SDLSurface.
     # The CI phone image has one display, with app content extending edge to edge.
     insets = [0, 0, 0, 0]
@@ -98,14 +99,9 @@ def safe_insets(windows, width, height, legacy=False):
             continue
         left, top, right, bottom = map(int, (left, top, right, bottom))
         hint = SIDE_HINT.search(details)
-        if hint:
-            side = hint[1]
-        elif legacy:
-            # API 34 has no sideHint. The Pixel 2 fixture uses thin edge strips for bars and gestures.
-            horizontal = right - left >= bottom - top
-            side = ("TOP" if top == 0 else "BOTTOM") if horizontal else ("LEFT" if left == 0 else "RIGHT")
-        else:
+        if hint is None:
             continue
+        side = hint[1]
         if side == "LEFT" and left == 0:
             insets[0] = max(insets[0], right)
         if side == "TOP" and top == 0:
@@ -148,33 +144,7 @@ def matches_samples(image, viewport, samples):
     return True
 
 
-def screenshot_insets(app, size, windows):
-    legacy = os.environ.get("PIXORA_API_LEVEL") == "34"
-    insets = safe_insets(windows, *size, legacy=legacy)
-    if not legacy:
-        return insets
-
-    # API 34 can lay out the SurfaceView inside the system bars instead of edge-to-edge.
-    trace = adb("exec-out", "dumpsys", "-t", "5", "SurfaceFlinger", "--proto", timeout=8)
-    try:
-        buffers = [
-            layer for layer in resume_diagnostics.layer_facts(trace, "", "", app)
-            if "SurfaceView[" in layer["name"] and "(BLAST)" in layer["name"] and layer["buffer_size"] and layer["bounds"]
-        ]
-    except (ValueError, KeyError, IndexError, TypeError, struct.error):
-        return None
-    if not buffers:
-        return None
-    layer = max(buffers, key=lambda layer: layer["latched_frame"] or 0)
-    left, top, right, bottom = map(round, layer["bounds"])
-    margins = (left, top, size[0] - right, size[1] - bottom)
-    left, top, right, bottom = tuple(max(inset, margin) for inset, margin in zip(insets, margins))
-    if left + right >= size[0] or top + bottom >= size[1]:
-        return None
-    return left, top, right, bottom
-
-
-def rendered(app, path, design, samples):
+def rendered(path, design, samples):
     def capture():
         png = adb("exec-out", "screencap", "-p")
         if not png:
@@ -185,18 +155,13 @@ def rendered(app, path, design, samples):
             if (screenshot.width > screenshot.height) != (design[0] > design[1]):
                 return None
             windows = adb("shell", "dumpsys", "window", "displays").decode(errors="replace")
-            insets = screenshot_insets(app, screenshot.size, windows)
-            if insets is None:
-                return None
+            insets = safe_insets(windows, *screenshot.size)
             viewport = fitted_viewport(screenshot.size, design, insets)
             if matches_samples(screenshot.convert("RGB"), viewport, samples):
                 return viewport
         return None
 
-    try:
-        return wait_until(path.stem, capture)
-    except (RuntimeError, OSError) as error:
-        raise RenderFailure(str(error), path) from error
+    return wait_until(path.stem, capture)
 
 
 def tap(viewport, x, y):
@@ -208,57 +173,60 @@ def key(name):
     adb("shell", "input", "keyevent", name)
 
 
-def lifecycle_count(pid, message, tag="SDL/APP:I"):
-    logs = adb("logcat", "-d", "-v", "raw", "--pid", pid.decode(), "-s", tag)
+def lifecycle_count(pid, message):
+    logs = adb("logcat", "-d", "-v", "raw", "--pid", pid.decode(), "-s", "SDL/APP:I")
     return logs.splitlines().count(message)
 
 
-def probe_render_failure(app, name, failure, foreground):
-    path = failure.path
-    resume_diagnostics.capture(adb, app, path.with_name(f"{path.stem}-failure"))
-    if not foreground or path.stem != f"{name}-resumed":
-        return
+def activity_events(app, tags=ACTIVITY_EVENTS):
+    logs = adb("logcat", "-b", "events", "-d", "-v", "epoch", "-s", *tags, timeout=12)
+    component = f"{app}/{ACTIVITY}"
+    events = []
+    for line in logs.decode(errors="replace").splitlines():
+        entry = EPOCH_LINE.fullmatch(line)
+        if not entry or entry[2] not in tags:
+            continue
+        payload = entry[3]
+        if not payload.startswith("[") or not payload.endswith("]"):
+            continue
+        fields = payload[1:-1].split(",", 4)
+        if len(fields) != 5 or fields[3].strip() != component:
+            continue
+        reason = fields[4].strip()
+        mask = ""
+        if entry[2] in RELAUNCH_EVENTS and re.fullmatch(r"[a-fA-F0-9]{1,8}", reason):
+            mask = f" config_mask=0x{reason}"
+        events.append(f"{entry[1]} {entry[2]}{mask}")
+    return events
 
-    # Back activates a genuine scene change: Harbor resumes animation and Workbench shows its menu.
-    try:
-        key("KEYCODE_BACK")
-        time.sleep(1)
-        resume_diagnostics.capture(adb, app, path.with_name(f"{path.stem}-after-back"))
-    except (RuntimeError, OSError):
-        print(f"{name}: Back redraw diagnostics unavailable", flush=True)
 
-
-def report_failure(app, name, render_failure):
+def report_failure(app, name, original_pid):
     try:
         pid = app_pid(app)
         activities = adb("shell", "dumpsys", "activity", "activities")
-        present = activity_present(app, activities)
-        foreground = resumed(app, activities)
-        print(f"{name}: process alive={bool(pid)}, activity present={present}, resumed={foreground}", flush=True)
-
-        if render_failure is not None:
-            probe_render_failure(app, name, render_failure, foreground)
-    except (RuntimeError, OSError):
-        print(f"{name}: failure diagnostics unavailable")
-
-
-def save_process_log(app, original_pid, path):
-    try:
-        # Timestamp evidence can be aligned with WindowManager events without publishing PIDs.
+        print(
+            f"{name}: process alive={bool(pid)}, activity present={activity_present(app, activities)}, "
+            f"resumed={resumed(app, activities)}", flush=True,
+        )
         lines = []
-        raw_count = 0
-        for pid in dict.fromkeys((original_pid, app_pid(app))):
-            if pid.isdigit():
-                logs = adb(
-                    "logcat", "-b", "main", "-d", "-v", "epoch", "--pid", pid.decode(), "-s",
-                    "SDL/APP:I", "SDL:V", "SDLActivity:V", "libEGL:W", "PixoraDiagnostics:I", timeout=12,
-                )
-                decoded = logs.decode(errors="replace")
-                raw_count += len(decoded.splitlines())
-                lines.extend(resume_diagnostics.process_facts(decoded))
-        resume_diagnostics.save_log(path, raw_count, sorted(lines), 180)
+        for process in dict.fromkeys((original_pid, pid)):
+            if not process.isdigit():
+                continue
+            logs = adb(
+                "logcat", "-b", "main", "-d", "-v", "epoch", "--pid", process.decode(),
+                "-s", "SDL/APP:I", "SDL:V", "SDLActivity:V", timeout=12,
+            )
+            for line in logs.decode(errors="replace").splitlines():
+                entry = EPOCH_LINE.fullmatch(line)
+                if entry and (PROCESS_LOG.fullmatch(entry[3]) or SDL_LIFECYCLE.fullmatch(entry[3])):
+                    lines.append(f"{entry[1]} {entry[3]}")
+        print(f"{name}: process log", *sorted(lines)[-60:], sep="\n", flush=True)
     except (RuntimeError, OSError):
-        print(f"{path.stem}: process log unavailable", flush=True)
+        print(f"{name}: process diagnostics unavailable", flush=True)
+    try:
+        print(f"{name}: activity log", *activity_events(app)[-30:], sep="\n", flush=True)
+    except (RuntimeError, OSError):
+        print(f"{name}: activity log unavailable", flush=True)
 
 
 def background_and_resume(app, pid, path, design, samples):
@@ -272,12 +240,10 @@ def background_and_resume(app, pid, path, design, samples):
     wait_until("SDL resumption", lambda: lifecycle_count(pid, b"Pixora resumed"))
     if app_pid(app) != pid:
         raise RuntimeError("The process changed during background and foreground transitions")
-    viewport = rendered(app, path, design, samples)
-    resume_diagnostics.capture(adb, app, path.with_name(f"{path.stem}-passed"))
-    return viewport
+    return rendered(path, design, samples)
 
 
-def close_and_reopen(app, pid, path, design, samples):
+def close_activity(app):
     key("KEYCODE_BACK")
     wait_until("Back leaving the menu", lambda: not resumed(app))
     # Wait for Activity destruction before starting the same package again.
@@ -285,39 +251,112 @@ def close_and_reopen(app, pid, path, design, samples):
         "activity destruction",
         lambda: not activity_present(app, adb("shell", "dumpsys", "activity", "activities")),
     )
+
+
+def close_and_reopen(app, pid, path, design, samples):
+    close_activity(app)
     launch(app)
-    rendered(app, path, design, samples)
+    rendered(path, design, samples)
     if app_pid(app) != pid:
         raise RuntimeError("Back and relaunch did not recreate the activity in the same process")
 
 
+def wait_for_activity_event(app, tags, previous, description):
+    wait_until(description, lambda: any(event not in previous for event in activity_events(app, tags)))
+
+
+def foreground_recreation(app, pid, path, design, samples):
+    listed = adb("shell", "cmd", "overlay", "list", "--user", "current", "android").decode()
+    if f"[ ] {CUTOUT_OVERLAY}" not in map(str.strip, listed.splitlines()):
+        raise RuntimeError("The emulator's cutout test overlay is unavailable or enabled")
+
+    def checkpoint():
+        return (
+            set(activity_events(app, RELAUNCH_EVENTS)),
+            lifecycle_count(pid, b"Pixora stopped"),
+            lifecycle_count(pid, b"Pixora started"),
+        )
+
+    def wait_for_relaunch(previous, stops, starts):
+        wait_for_activity_event(app, RELAUNCH_EVENTS, previous, "WindowManager foreground relaunch")
+        wait_until("the old native host to stop", lambda: lifecycle_count(pid, b"Pixora stopped") > stops)
+        wait_until("the new native host to start", lambda: lifecycle_count(pid, b"Pixora started") > starts)
+        wait_until("the recreated activity to resume", lambda: resumed(app))
+        if app_pid(app) != pid:
+            raise RuntimeError("The foreground activity relaunched in a different process")
+
+    before = checkpoint()
+    overlay = ("shell", "cmd", "overlay")
+    try:
+        adb(*overlay, "enable", "--user", "current", CUTOUT_OVERLAY)
+        wait_for_relaunch(*before)
+        rendered(path, design, samples)
+        before_restore = checkpoint()
+    finally:
+        adb(*overlay, "disable", "--user", "current", CUTOUT_OVERLAY)
+    wait_for_relaunch(*before_restore)
+
+
+def background_destruction(app, pid, path, design, samples):
+    setting = ("global", "always_finish_activities")
+    original = adb("shell", "settings", "get", *setting).decode().strip()
+    try:
+        adb("shell", "settings", "put", *setting, "1")
+        stops = lifecycle_count(pid, b"Pixora stopped")
+        close_activity(app)
+        wait_until("the previous native host to stop", lambda: lifecycle_count(pid, b"Pixora stopped") > stops)
+
+        # The flag makes destruction deterministic even if the emulator caches the developer setting.
+        starts = lifecycle_count(pid, b"Pixora started")
+        launch(app, no_history=True)
+        wait_until("the no-history activity to resume", lambda: resumed(app))
+        wait_until("the no-history native host to start", lambda: lifecycle_count(pid, b"Pixora started") > starts)
+        stops = lifecycle_count(pid, b"Pixora stopped")
+        previous = set(activity_events(app, ("wm_destroy_activity",)))
+        key("KEYCODE_HOME")
+        wait_for_activity_event(app, ("wm_destroy_activity",), previous, "WindowManager background destruction")
+        wait_until("the native host to stop", lambda: lifecycle_count(pid, b"Pixora stopped") > stops)
+        launch(app)
+        wait_until("the native host to restart after Home", lambda: lifecycle_count(pid, b"Pixora started") > starts + 1)
+        rendered(path, design, samples)
+        if app_pid(app) != pid:
+            raise RuntimeError("The destroyed background activity relaunched in a different process")
+    finally:
+        if original == "null":
+            adb("shell", "settings", "delete", *setting)
+        else:
+            adb("shell", "settings", "put", *setting, original)
+
+
 def smoke_harbor(screenshots, pid):
     design = (420, 740)
-    viewport = rendered(HARBOR, screenshots / "lantern-harbor-menu.png", design, HARBOR_MENU)
-    resume_diagnostics.capture(adb, HARBOR, screenshots / "lantern-harbor-menu-good")
+    viewport = rendered(screenshots / "lantern-harbor-menu.png", design, HARBOR_MENU)
     tap(viewport, 210, 499)
-    rendered(HARBOR, screenshots / "lantern-harbor-touch.png", design, HARBOR_PLAY)
+    rendered(screenshots / "lantern-harbor-touch.png", design, HARBOR_PLAY)
     background_and_resume(HARBOR, pid, screenshots / "lantern-harbor-resumed.png", design, HARBOR_PAUSE)
     key("KEYCODE_BACK")
-    rendered(HARBOR, screenshots / "lantern-harbor-unpaused.png", design, HARBOR_PLAY)
+    rendered(screenshots / "lantern-harbor-unpaused.png", design, HARBOR_PLAY)
     key("KEYCODE_BACK")
-    viewport = rendered(HARBOR, screenshots / "lantern-harbor-paused.png", design, HARBOR_PAUSE)
+    viewport = rendered(screenshots / "lantern-harbor-paused.png", design, HARBOR_PAUSE)
     tap(viewport, 210, 467)
-    rendered(HARBOR, screenshots / "lantern-harbor-returned.png", design, HARBOR_MENU)
+    rendered(screenshots / "lantern-harbor-returned.png", design, HARBOR_MENU)
     close_and_reopen(HARBOR, pid, screenshots / "lantern-harbor-reopened.png", design, HARBOR_MENU)
+    foreground_recreation(HARBOR, pid, screenshots / "lantern-harbor-recreated.png", design, HARBOR_MENU)
+    background_destruction(HARBOR, pid, screenshots / "lantern-harbor-destroyed.png", design, HARBOR_MENU)
 
 
 def smoke_workbench(screenshots, pid):
     design = (640, 480)
-    viewport = rendered(WORKBENCH, screenshots / "workbench-menu.png", design, WORKBENCH_MENU)
-    resume_diagnostics.capture(adb, WORKBENCH, screenshots / "workbench-menu-good")
+    viewport = rendered(screenshots / "workbench-menu.png", design, WORKBENCH_MENU)
     tap(viewport, 135, 458)
-    viewport = rendered(WORKBENCH, screenshots / "workbench-sound.png", design, WORKBENCH_SOUND)
+    viewport = rendered(screenshots / "workbench-sound.png", design, WORKBENCH_SOUND)
     tap(viewport, 312, 130)
     background_and_resume(WORKBENCH, pid, screenshots / "workbench-resumed.png", design, WORKBENCH_SOUND)
     key("KEYCODE_BACK")
-    rendered(WORKBENCH, screenshots / "workbench-returned.png", design, WORKBENCH_MENU)
+    rendered(screenshots / "workbench-returned.png", design, WORKBENCH_MENU)
     close_and_reopen(WORKBENCH, pid, screenshots / "workbench-reopened.png", design, WORKBENCH_MENU)
+    foreground_recreation(WORKBENCH, pid, screenshots / "workbench-recreated.png", design, WORKBENCH_MENU)
+    background_destruction(WORKBENCH, pid, screenshots / "workbench-destroyed.png", design, WORKBENCH_MENU)
 
 
 def main(package, screenshots):
@@ -327,7 +366,6 @@ def main(package, screenshots):
         (HARBOR, "lantern-harbor", smoke_harbor), (WORKBENCH, "workbench", smoke_workbench),
     ):
         pid = b""
-        render_failure = None
         previous_failures = len(failures)
         try:
             adb("logcat", "-b", "main", "-b", "crash", "-c")
@@ -337,80 +375,17 @@ def main(package, screenshots):
             smoke(screenshots, pid)
         except (RuntimeError, OSError) as error:
             failures.append(f"{name}: {error}")
-            if isinstance(error, RenderFailure):
-                render_failure = error
         finally:
             crashes = adb("logcat", "-b", "crash", "-d", "-v", "raw")
             if app.encode() in crashes:
                 failures.append(f"{name}: Android reported a crash")
             if len(failures) != previous_failures:
-                report_failure(app, name, render_failure)
-            resume_diagnostics.save_events(adb, app, ACTIVITY, screenshots / f"{name}-wm-events.txt")
-            save_process_log(app, pid, screenshots / f"{name}-process.txt")
+                report_failure(app, name, pid)
             adb("shell", "am", "force-stop", app, check=False)
     if failures:
         sys.exit("\n".join(failures))
-    print("Both Android apps drew their menus, resumed, and reopened after Back.")
-
-
-def glsurface_checkpoint(path):
-    expected = (38, 166, 207)
-
-    def color_matches(rgb):
-        return all(abs(channel - target) <= 9 for channel, target in zip(rgb, expected))
-
-    def colored():
-        png = adb("exec-out", "screencap", "-p", timeout=12)
-        if not png:
-            return False
-        with Image.open(io.BytesIO(png)) as image:
-            rgb = image.convert("RGB")
-            return color_matches(rgb.getpixel((rgb.width // 2, rgb.height // 2)))
-
-    guest_ok = False
-    try:
-        guest_ok = wait_until(path.name, colored)
-    except (RuntimeError, OSError):
-        print(f"{path.name}: the expected color did not appear", flush=True)
-    facts = resume_diagnostics.capture(adb, WORKBENCH, path)
-    surface = facts.get("surface")
-    surface_ok = isinstance(surface, dict) and color_matches(surface["center"])
-    print(f"{path.name}: guest_color_ok={guest_ok} surface_color_ok={surface_ok}", flush=True)
-    return guest_ok and surface_ok
-
-
-def glsurface_control(package, screenshots):
-    screenshots.mkdir(parents=True, exist_ok=True)
-    tag = "PixoraDiagnostics:I"
-    pid = b""
-    try:
-        adb("install", "-r", str(package / "workbench-debug.apk"))
-        launch(WORKBENCH, GLSURFACE_ACTIVITY)
-        pid = wait_until("GLSurfaceView process", lambda: app_pid(WORKBENCH))
-        initial = glsurface_checkpoint(screenshots / "glsurface-initial")
-        key("KEYCODE_HOME")
-        wait_until("GLSurfaceView leaving the activity", lambda: not resumed(WORKBENCH, activity=GLSURFACE_ACTIVITY))
-        wait_until("GLSurfaceView suspension", lambda: lifecycle_count(pid, b"Pixora GLSurfaceView paused", tag))
-        time.sleep(2)
-        resumes = lifecycle_count(pid, b"Pixora GLSurfaceView resumed", tag)
-        draws = lifecycle_count(pid, b"Pixora GLSurfaceView drew color", tag)
-        launch(WORKBENCH, GLSURFACE_ACTIVITY)
-        wait_until("GLSurfaceView resumption", lambda: lifecycle_count(pid, b"Pixora GLSurfaceView resumed", tag) > resumes)
-        wait_until("GLSurfaceView draw after resume", lambda: lifecycle_count(pid, b"Pixora GLSurfaceView drew color", tag) > draws)
-        if app_pid(WORKBENCH) != pid:
-            raise RuntimeError("The GLSurfaceView process changed during the control")
-        resumed_color = glsurface_checkpoint(screenshots / "glsurface-resumed")
-        if not initial or not resumed_color:
-            sys.exit("The GLSurfaceView control did not show the expected color at both checkpoints")
-    except (RuntimeError, OSError) as error:
-        resume_diagnostics.capture(adb, WORKBENCH, screenshots / "glsurface-failure")
-        sys.exit(str(error))
-    finally:
-        resume_diagnostics.save_events(adb, WORKBENCH, GLSURFACE_ACTIVITY, screenshots / "glsurface-wm-events.txt")
-        save_process_log(WORKBENCH, pid, screenshots / "glsurface-process.txt")
-        adb("shell", "am", "force-stop", WORKBENCH, check=False)
+    print("Both Android apps rendered, resumed, and recreated their activities after Back, an overlay change and Home.")
 
 
 if __name__ == "__main__":
-    trial = glsurface_control if sys.argv[3:] == ["glsurface"] else main
-    trial(Path(sys.argv[1]), Path(sys.argv[2]))
+    main(Path(sys.argv[1]), Path(sys.argv[2]))
