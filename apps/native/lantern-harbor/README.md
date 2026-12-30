@@ -10,7 +10,7 @@ Build from the workspace root with Odin `dev-2026-12a` on your path.
 NX_DAEMON=false pnpm nx run-many -t odin-check odin-lint odin-test odin-build odin-build-linux
 ```
 
-This runs compiler checks, formatting and lint, and headless AddressSanitizer tests for the Odin projects, plus the browser and Linux builds. The app's `odin-test` target exercises the simulation and the Linux input mappings, including touch IDs, resize fitting, and keyboard shortcuts. Put `odinfmt` from OLS `dev-2026-12` on your path for `odin-lint`. The browser and Linux builds depend on `odin-check`, which checks native simulation, WebAssembly, and the Linux and Windows desktop packages. The required CI Odin job runs formatting, lint, tests, and the WebAssembly build for selected projects, plus the Linux smoke test when Nx selects this app.
+This runs compiler checks, formatting and lint, and headless AddressSanitizer tests for the Odin projects, plus the browser and Linux builds. The app's `odin-test` target exercises the simulation. The shared `odin:odin-test` target covers desktop input mappings, including touch IDs, resize fitting, and keyboard shortcuts. Put `odinfmt` from OLS `dev-2026-12` on your path for `odin-lint`. The browser and Linux builds depend on `odin-check`, which checks native simulation, WebAssembly, and the Linux and Windows desktop packages. The required CI Odin job runs formatting, lint, tests, and the WebAssembly build for selected projects, plus the Linux smoke test when Nx selects this app.
 
 The app store holds the current screen and best score. Scene builders receive their scopes, assets, and state as parameters. The play scene keeps positions in plain values and reads them during frame assembly. The HUD, buttons, and tweens use signals.
 
@@ -49,7 +49,7 @@ NX_DAEMON=false pnpm nx run native-lantern-harbor:odin-build-linux
 
 The executable embeds its fonts and background. It opens a resizable window and pauses the patrol when the window loses focus, is hidden, or is minimized.
 
-Run the Linux smoke test with `xvfb-run`, `xauth`, `xwininfo` from `x11-utils`, ImageMagick, and Mesa's software OpenGL driver available. The target builds the executable, launches it under Xvfb with dummy audio, checks the rendered window pixels, and requires exit status zero after SIGTERM.
+Run the Linux smoke test with `xvfb-run`, `xauth`, `xwininfo` from `x11-utils`, ImageMagick, and Mesa's software OpenGL driver available. The target builds the executable, launches it under Xvfb with dummy audio, checks a pixel on the start menu, and requires exit status zero after SIGTERM.
 
 ```sh
 NX_DAEMON=false pnpm nx run native-lantern-harbor:odin-smoke-linux
