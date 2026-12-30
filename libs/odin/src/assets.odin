@@ -299,7 +299,7 @@ asset_poll :: proc(lease: ^Asset_Lease) -> Asset_Result {
 		case .Pending:
 		case:
 			lease.result.status = status
-			lease.result.failed_name = entry.definition.name
+			lease.result.failed_name = asset_requested_name(lease, entry)
 			dispose(lease.scope)
 
 			return lease.result
@@ -313,6 +313,15 @@ asset_poll :: proc(lease: ^Asset_Lease) -> Asset_Result {
 	}
 
 	return lease.result
+}
+
+@(private)
+asset_requested_name :: proc(lease: ^Asset_Lease, entry: ^Asset_Entry) -> string {
+	for name in lease.names {
+		if asset_name(lease.registry, name) == entry { return name }
+	}
+
+	return ""
 }
 
 // A decoded asset borrowed while a ready lease holds it. A missing or unretained name yields nil.

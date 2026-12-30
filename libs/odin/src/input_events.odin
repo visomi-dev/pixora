@@ -117,7 +117,7 @@ Key_Code :: enum u16 {
 	F24,
 	Open = 116,
 	Help,
-	Select,
+	Select = 119,
 	Again = 121,
 	Undo,
 	Cut,

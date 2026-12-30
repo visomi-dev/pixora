@@ -223,3 +223,28 @@ decoded_textures_premultiply_color_before_filtering :: proc(t: ^testing.T) {
 
 	testing.expect_value(t, (^[12]byte)(raw_data(texture.pixels))^, expected)
 }
+
+@(test)
+assets_report_the_requested_alias_on_failure :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
+	scope := scope_create()
+	defer dispose(scope)
+
+	definitions := [?]Asset_Definition {
+		{name = "original", source = "missing"},
+		{name = "alias", source = "missing"},
+		{name = "ready", source = []byte{1}},
+	}
+	bundles := [?]Asset_Bundle{{"bundle", {"ready", "alias", "original"}}}
+	registry: Asset_Registry
+	lease: Asset_Lease
+
+	testing.expect_value(
+		t,
+		asset_registry_init(&registry, scope, {definitions[:], bundles[:]}, {poll = failing_asset_fixture}),
+		.Ready,
+	)
+	testing.expect_value(t, asset_load(&registry, &lease, scope, "alias"), Asset_Result{.Read_Failed, 0, "alias"})
+	testing.expect_value(t, asset_load_bundle(&registry, &lease, scope, "bundle").failed_name, "alias")
+}

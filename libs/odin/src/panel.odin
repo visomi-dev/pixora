@@ -1,6 +1,7 @@
 package pixora
 
-// Optional nine-slice background. Zero scale uses one logical unit per texture pixel.
+// Optional nine-slice background. Omit scale for one logical unit per texture pixel.
+// An explicit scale must be positive.
 Panel_Art :: struct {
 	texture: ^Texture,
 	slice: Insets,

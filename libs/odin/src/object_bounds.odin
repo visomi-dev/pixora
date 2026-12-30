@@ -60,13 +60,15 @@ object_content_rect :: proc(obj: ^Object) -> Rect {
 			return {lo, vec_max(quad.end, quad.start) - lo}
 		}
 	case .Text:
-		if obj.text.value == "" { return {} }
+		text := object_text(obj)
 
-		size := text_measure(&obj.text)
-		stroke := max(obj.text.stroke_width, 0)
+		if text.value == "" { return {} }
+
+		size := text_measure(&text)
+		stroke := max(text.stroke_width, 0)
 		padding := Vec2{stroke, stroke}
 
-		return {-obj.text.anchor * size - padding / 2, size + padding}
+		return {-text.anchor * size - padding / 2, size + padding}
 	}
 
 	return {}
