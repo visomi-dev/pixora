@@ -18,11 +18,21 @@ Game :: struct($D: typeid) {
 	start: proc(data: ^D, touch: bool) -> bool,
 	stop: proc(data: ^D),
 	resize: proc(data: ^D, logical_size: [2]i32),
+	back_exits: proc(data: ^D) -> bool, // Android Back closes the activity when this returns true.
+}
+
+@(private)
+Android_Lifecycle :: struct {
+	renderer: ^Renderer,
+	odin_context: runtime.Context,
+	backgrounded, suspended, resumed: bool,
 }
 
 @(private)
 Host :: struct($D, $Payload: typeid) {
 	window: ^sdl.Window,
+	gl_context: sdl.GLContext,
+	android: Android_Lifecycle,
 	input: Window_Input,
 	sensors: Sensors,
 	pointer_cursor: ^sdl.Cursor,
@@ -56,28 +66,28 @@ run :: proc(app: ^px.App($Payload), options: Options, data: ^$D, game: Game(D) =
 	if window == nil { return false }
 
 	defer sdl.DestroyWindow(window)
-	defer { _ = sdl.GL_DestroyContext(gl_context) }
-
-	if !size_initial_window(window, options.size) || !sdl.ShowWindow(window) {
-		return fail(sdl_message("Could not show the window"))
-	}
-
-	vsync := sdl.GL_SetSwapInterval(1)
-
-	if !vsync { fmt.eprintf("Vsync is unavailable: %s\n", sdl.GetError()) }
-
-	if game.start != nil && !game.start(data, has_touchscreen()) { return fail("Could not start the game") }
-
-	defer { if game.stop != nil { game.stop(data) } }
-
 	host := Host(D, Payload) {
 		window = window,
+		gl_context = gl_context,
 		app = app,
 		data = data,
 		game = game,
-		vsync = vsync,
 	}
-	defer renderer_destroy(&host.renderer)
+	defer { _ = sdl.GL_DestroyContext(host.gl_context) }
+
+	if !show_window(window, options.size) { return false }
+
+	host.vsync = sdl.GL_SetSwapInterval(1)
+
+	if !host.vsync { fmt.eprintf("Vsync is unavailable: %s\n", sdl.GetError()) }
+
+	touch := ODIN_PLATFORM_SUBTARGET == .Android || has_touchscreen()
+
+	if game.start != nil && !game.start(data, touch) { return fail("Could not start the game") }
+
+	defer { if game.stop != nil { game.stop(data) } }
+
+	defer { if host.renderer.program != 0 { renderer_destroy(&host.renderer) } }
 	defer delete(host.input.fingers)
 
 	host.pointer_cursor = sdl.CreateSystemCursor(.POINTER)
@@ -96,12 +106,31 @@ run :: proc(app: ^px.App($Payload), options: Options, data: ^$D, game: Game(D) =
 }
 
 @(private)
+show_window :: proc(window: ^sdl.Window, requested: [2]i32) -> bool {
+	when ODIN_PLATFORM_SUBTARGET != .Android {
+		if !size_initial_window(window, requested) { return fail(sdl_message("Could not size the window")) }
+	}
+
+	if !sdl.ShowWindow(window) { return fail(sdl_message("Could not show the window")) }
+
+	return true
+}
+
+@(private)
 open_gl_window :: proc(options: Options) -> (^sdl.Window, sdl.GLContext, bool) {
 	if !init_video() { return nil, nil, false }
 
 	window, gl_context := open_window(options, sdl.GL_CONTEXT_PROFILE_ES, 0)
 
 	if window != nil { return window, gl_context, true }
+
+	when ODIN_PLATFORM_SUBTARGET == .Android {
+		if configure_gl(0) { window, gl_context = open_window(options, sdl.GL_CONTEXT_PROFILE_ES, 0) }
+
+		if window == nil { fail(sdl_message("Could not open an OpenGL ES 3 window")) }
+
+		return window, gl_context, true
+	}
 
 	when ODIN_OS == .Windows {
 		// SDL's Windows ES attempt can switch the video device from WGL to EGL.
@@ -125,7 +154,7 @@ init_video :: proc() -> bool {
 }
 
 @(private)
-configure_gl :: proc() -> bool {
+configure_gl :: proc(samples: i32 = 4) -> bool {
 	attributes := [?]struct {
 		key: sdl.GLAttr,
 		value: i32,
@@ -137,8 +166,8 @@ configure_gl :: proc() -> bool {
 		{.DEPTH_SIZE, 0},
 		{.STENCIL_SIZE, 8},
 		{.DOUBLEBUFFER, 1},
-		{.MULTISAMPLEBUFFERS, 1},
-		{.MULTISAMPLESAMPLES, 4},
+		{.MULTISAMPLEBUFFERS, i32(samples > 0)},
+		{.MULTISAMPLESAMPLES, samples},
 	}
 
 	for attribute in attributes {
@@ -179,8 +208,23 @@ desktop_loop :: proc(host: ^Host($D, $Payload)) -> string {
 
 	if !sdl.GetWindowSize(host.window, &size.x, &size.y) { return sdl_message("Could not read the window size") }
 
-	window_input_size(&host.input, size, read_window_scale(host.window), host.app.viewport.design)
+	window_measure_input(host, size, read_window_scale(host.window))
 	host.last_frame = sdl.GetTicksNS()
+
+	when ODIN_PLATFORM_SUBTARGET == .Android {
+		host.android = {
+			renderer = &host.renderer,
+			odin_context = context,
+		}
+
+		if !sdl.AddEventWatch(android_lifecycle, &host.android) {
+			return sdl_message("Could not watch for Android lifecycle changes")
+		}
+
+		defer sdl.RemoveEventWatch(android_lifecycle, &host.android)
+
+		return pump_frames(host)
+	}
 
 	when ODIN_OS == .Windows {
 		watch := Live_Resize {
@@ -203,6 +247,10 @@ desktop_loop :: proc(host: ^Host($D, $Payload)) -> string {
 @(private)
 pump_frames :: proc(host: ^Host($D, $Payload)) -> string {
 	for pump_events(host) && !px.disposed(host.app.scope) {
+		when ODIN_PLATFORM_SUBTARGET == .Android {
+			if host.android.backgrounded { continue }
+		}
+
 		run_frame(host)
 
 		if host.frame_error != "" { break }
@@ -237,9 +285,23 @@ pump_events :: proc(host: ^Host($D, $Payload)) -> bool {
 	for !px.disposed(host.app.scope) && sdl.PollEvent(&event) {
 		if host.frame_error != "" || event.type == .QUIT || event.type == .WINDOW_CLOSE_REQUESTED { return false }
 
+		when ODIN_PLATFORM_SUBTARGET == .Android {
+			suspended := host.android.suspended || host.android.resumed
+
+			if !android_sync(host) { return false }
+
+			if suspended || host.android.backgrounded { continue }
+
+			if android_back_exits(host, &event) { return false }
+		}
+
 		if needs_redraw(event.type) { px.request_render(host.app) }
 
 		window_input_event(host, &event)
+	}
+
+	when ODIN_PLATFORM_SUBTARGET == .Android {
+		if !android_sync(host) { return false }
 	}
 
 	return host.frame_error == ""
@@ -248,7 +310,12 @@ pump_events :: proc(host: ^Host($D, $Payload)) -> bool {
 @(private)
 needs_redraw :: proc(event: sdl.EventType) -> bool {
 	#partial switch event {
-	case .WINDOW_EXPOSED, .WINDOW_RESTORED, .WINDOW_PIXEL_SIZE_CHANGED, .WINDOW_SHOWN, .WINDOW_DISPLAY_SCALE_CHANGED:
+	case .WINDOW_EXPOSED,
+	     .WINDOW_RESTORED,
+	     .WINDOW_PIXEL_SIZE_CHANGED,
+	     .WINDOW_SHOWN,
+	     .WINDOW_DISPLAY_SCALE_CHANGED,
+	     .WINDOW_SAFE_AREA_CHANGED:
 		return true
 	}
 
@@ -268,7 +335,7 @@ sample_surface :: proc(host: ^Host($D, $Payload), ms, time: f64) {
 
 	scale := read_window_scale(window)
 
-	window_input_size(&host.input, size, scale, host.app.viewport.design)
+	safe := window_measure_input(host, size, scale)
 
 	logical := rounded_size(host.input.size)
 
@@ -283,7 +350,7 @@ sample_surface :: proc(host: ^Host($D, $Payload), ms, time: f64) {
 	measurement := px.Viewport_Measurement {
 		size = host.input.size,
 		pixel_ratio = scale.pixel_ratio,
-		safe_bounds = safe_bounds(window, scale),
+		safe_bounds = safe,
 	}
 
 	px.viewport_measure(&host.app.viewport, measurement)
@@ -306,7 +373,9 @@ pace_frame :: proc(start: u64) {
 
 @(private)
 present_frame :: proc(host: ^Host($D, $Payload), render: px.App_Render) -> bool {
-	renderer_draw(&host.renderer, render, host.pixels)
+	viewport := window_pixel_viewport(&host.input, render.placement, host.pixels)
+
+	renderer_draw(&host.renderer, render, viewport)
 	host.submitted = true
 
 	if !sdl.GL_SwapWindow(host.window) {
@@ -326,6 +395,9 @@ open_window :: proc(options: Options, profile: sdl.GLProfile, minor: i32) -> (^s
 	}
 
 	flags: sdl.WindowFlags = {.OPENGL, .RESIZABLE, .HIGH_PIXEL_DENSITY, .HIDDEN}
+
+	when ODIN_PLATFORM_SUBTARGET == .Android { flags -= {.RESIZABLE} }
+
 	window := sdl.CreateWindow(options.title, options.size.x, options.size.y, flags)
 
 	if window == nil { return nil, nil }
@@ -379,7 +451,11 @@ has_touchscreen :: proc() -> bool {
 
 // Reports a fatal error before or during desktop startup, including in Windows GUI executables.
 report_error :: proc(message: string) {
-	fmt.eprintln(message)
+	when ODIN_PLATFORM_SUBTARGET == .Android {
+		sdl.LogError(i32(sdl.LogCategory.APPLICATION), "Pixora native host failed")
+	} else {
+		fmt.eprintln(message)
+	}
 
 	when ODIN_OS == .Windows {
 		text := fmt.ctprintf("%s", message)

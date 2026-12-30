@@ -145,8 +145,7 @@ renderer_destroy :: proc(r: ^Renderer) {
 }
 
 @(private)
-renderer_draw :: proc(r: ^Renderer, render: px.App_Render, backing: [2]i32) {
-	pixels := px.app_pixel_viewport(render.placement, backing)
+renderer_draw :: proc(r: ^Renderer, render: px.App_Render, pixels: px.App_Pixel_Viewport) {
 	offset, size := pixels.offset, pixels.size
 	color := render.background
 	frame := render.frame

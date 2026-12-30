@@ -206,3 +206,47 @@ pointer_positions_follow_window_scale_changes :: proc(t: ^testing.T) {
 		testing.expect_value(t, wheel.delta, [2]f64{0, 40})
 	}
 }
+
+@(test)
+safe_window_fit_maps_touch_and_pixels_with_the_same_asymmetric_insets :: proc(t: ^testing.T) {
+	input: Window_Input
+	safe := px.Rect{{30, 10}, {360, 250}}
+
+	window_input_size(&input, {420, 300}, window_scale(1, 1), {200, 200}, safe)
+	defer delete(input.fingers)
+
+	viewport := window_pixel_viewport(&input, input.placement, {840, 600})
+
+	testing.expect_value(t, viewport, px.App_Pixel_Viewport{{170, 80}, {500, 500}})
+
+	touch := sdl.TouchFingerEvent {
+		type = .FINGER_DOWN,
+		touchID = 1,
+		fingerID = 2,
+		x = 0.5,
+		y = 0.5,
+	}
+	sample, ok := window_touch(&input, touch)
+
+	testing.expect(t, ok && sample.inside)
+	testing.expect_value(t, sample.position, [2]f64{100, 112})
+}
+
+@(test)
+android_queue_keeps_lifecycle_events_and_discards_suspended_input :: proc(t: ^testing.T) {
+	for kind in ([?]sdl.EventType{.KEY_DOWN, .MOUSE_WHEEL, .FINGER_UP, .SENSOR_UPDATE}) {
+		event := sdl.Event {
+			type = kind,
+		}
+
+		testing.expect(t, !android_keep_queued_event(nil, &event))
+	}
+
+	for kind in ([?]sdl.EventType{.QUIT, .WINDOW_PIXEL_SIZE_CHANGED, .RENDER_DEVICE_RESET}) {
+		event := sdl.Event {
+			type = kind,
+		}
+
+		testing.expect(t, android_keep_queued_event(nil, &event))
+	}
+}
