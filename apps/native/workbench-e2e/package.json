@@ -18,6 +18,7 @@
         ],
         "inputs": [
           "default",
+          "odinCompiler",
           {
             "externalDependencies": [
               "@playwright/test"

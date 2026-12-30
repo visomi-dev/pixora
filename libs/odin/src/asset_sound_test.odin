@@ -69,3 +69,27 @@ wav_extensible_accepts_only_supported_integer_pcm :: proc(t: ^testing.T) {
 
 	if len(samples.values) == 1 { testing.expect_value(t, samples.values[0], 0.5) }
 }
+
+@(test)
+wav_accepts_an_unpadded_final_odd_chunk :: proc(t: ^testing.T) {
+	context.allocator = test_support.heap_allocator(t)
+
+	scope := scope_create()
+	defer dispose(scope)
+
+	// One 8-bit mono sample at 8000 Hz, with RIFF declaring the actual unpadded length.
+	WAV ::
+		"RIFF\x25\x00\x00\x00WAVEfmt \x10\x00\x00\x00" +
+		"\x01\x00\x01\x00\x40\x1f\x00\x00\x40\x1f\x00\x00\x01\x00\x08\x00" +
+		"data\x01\x00\x00\x00\xc0"
+	definitions := [?]Asset_Definition {
+		sound_asset("odd", transmute([]byte)string(WAV)),
+		sound_asset("truncated", (transmute([]byte)string(WAV))[:len(WAV) - 1]),
+	}
+	registry: Asset_Registry
+	lease: Asset_Lease
+
+	testing.expect_value(t, asset_registry_init(&registry, scope, {assets = definitions[:]}), .Ready)
+	testing.expect_value(t, asset_load(&registry, &lease, scope, "truncated").status, .Malformed)
+	testing.expect_value(t, asset_load(&registry, &lease, scope, "odd").status, .Ready)
+}

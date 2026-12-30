@@ -41,6 +41,8 @@
       "{workspaceRoot}/.node-version",
       "{workspaceRoot}/patches/**/*"
     ],
+    "odinProject": ["{projectRoot}/**/*", "sharedGlobals", "odinCompiler"],
+    "odinCompiler": ["{workspaceRoot}/.github/actions/setup-odin/**/*"],
     "webStyles": ["{workspaceRoot}/styles.base.css", "{workspaceRoot}/.postcssrc.json"]
   },
   "plugins": [

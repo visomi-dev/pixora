@@ -2,15 +2,11 @@
 set -eu
 
 title=$2
-pixel=${3:-}
+sample=$3
+pixel=$4
 
 matches_menu() {
-  if [ -n "$pixel" ]; then
-    [ "$(window_pixels "$1" -crop 1x1+40+105 -depth 8 -format '%[hex:p{0,0}]' info:)" = "$pixel" ]
-  else
-    colors=$(window_pixels "$1" -format '%k' info:)
-    [ "$colors" -ge 128 ]
-  fi
+  [ "$(window_pixels "$1" -crop "1x1$sample" -depth 8 -format '%[hex:p{0,0}]' info:)" = "$pixel" ]
 }
 
 window_pixels() {

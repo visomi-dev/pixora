@@ -4,6 +4,9 @@
   "sourceRoot": "apps/native/lantern-harbor/src",
   "projectType": "application",
   "implicitDependencies": ["odin", "odin-lint"],
+  "namedInputs": {
+    "default": ["odinProject"]
+  },
   "targets": {
     "odin-check": {
       "executor": "nx:run-commands",
@@ -65,7 +68,7 @@
       "dependsOn": ["odin-build-linux"],
       "options": {
         "cwd": "apps/native/lantern-harbor",
-        "command": "xvfb-run -a -e /dev/stderr sh ../../../libs/odin/smoke-linux.sh ../../../dist/apps/native/lantern-harbor-linux/lantern-harbor \"Lantern Harbor\""
+        "command": "xvfb-run -a -e /dev/stderr sh ../../../libs/odin/smoke-linux.sh ../../../dist/apps/native/lantern-harbor-linux/lantern-harbor \"Lantern Harbor\" +65+490 88EAD2"
       },
       "inputs": ["default", "^default"]
     },

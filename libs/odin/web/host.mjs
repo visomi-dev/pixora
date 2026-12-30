@@ -295,6 +295,8 @@ export async function runWeb({ canvas, wasm, status, exports = {}, createAudio, 
     },
     delete_texture: textures.release,
     use_texture(key, info, managed) {
+      refreshMemory();
+
       const start = info / 4;
 
       const format = key === 0 ? 0 : words[start + 3];
@@ -319,14 +321,20 @@ export async function runWeb({ canvas, wasm, status, exports = {}, createAudio, 
       effects().beginLayer();
     },
     prepare_layer(bounds) {
+      refreshMemory();
+
       const offset = bounds / 4;
 
       return effects().prepareLayer(floats[offset], floats[offset + 1], floats[offset + 2], floats[offset + 3]);
     },
     apply_filter(operation, strength, coefficients) {
+      refreshMemory();
+
       effects().applyFilter(operation, strength, coefficients ? floats : null, coefficients / 4);
     },
     apply_blur(steps) {
+      refreshMemory();
+
       effects().applyBlur(floats, steps / 4);
     },
     end_layer() {

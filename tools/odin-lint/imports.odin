@@ -200,7 +200,7 @@ platform_import_denied :: proc(file: ^Source_File, pos: tokenizer.Pos, collectio
 	source := file.tree.fullpath
 
 	if collection == "vendor" &&
-	   (vendor_path == "sdl3" || vendor_path == "OpenGL") &&
+	   (package_path(vendor_path, "sdl3") || package_path(vendor_path, "OpenGL")) &&
 	   !desktop_package(filepath.dir(source)) {
 		report(file, pos, .Boundaries, "Import SDL3 and OpenGL only from a platform desktop package.")
 

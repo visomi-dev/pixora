@@ -268,7 +268,12 @@ layout_place :: proc(node: ^Layout_Node, origin: Layout_Origin) {
 			object_redraw(object)
 		}
 
-		if object.label != nil { label_apply(object.label, node.text) }
+		if object.label != nil {
+			label_apply(object.label, node.text)
+		} else if object.kind == .Text && node.text_wrap_width != node.text.wrap_width {
+			node.text_wrap_width = node.text.wrap_width
+			object_redraw(object)
+		}
 	}
 
 	// A host that already occupies an outer slot keeps that box allocation.

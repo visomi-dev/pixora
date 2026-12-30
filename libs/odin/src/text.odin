@@ -332,9 +332,23 @@ blend_glyph_bitmap :: proc(dst: []u8, offset: int, bitmap: [^]u8, size: [2]int) 
 	}
 }
 
+// Layout borrows the raw text's style and applies only the measured wrapping width.
+@(private)
+object_text :: proc(object: ^Object) -> Text {
+	text := object.text
+
+	if item := object.layout_item;
+	   item != nil && object.label == nil && text.wrap_width > 0 && item.text_wrap_width > 0 {
+		text.wrap_width = item.text_wrap_width
+	}
+
+	return text
+}
+
 @(private)
 frame_text :: proc(f: ^Frame, object: ^Object, transform: Draw_State) {
-	t := &object.text
+	text := object_text(object)
+	t := &text
 
 	if t.font == nil || t.size <= 0 || t.value == "" { return }
 

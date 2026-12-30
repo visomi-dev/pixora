@@ -322,6 +322,16 @@ checks_platform_package_boundaries :: proc(t: ^testing.T) {
 		t,
 		{
 			rule = .Boundaries,
+			pass = "package example\nimport ttf \"vendor:sdl3/ttf\"\n",
+			pass_path = "libs/odin/desktop/sample.odin",
+			fail = "package example\nimport ttf \"vendor:sdl3/ttf\"\n",
+			fail_path = "libs/odin/web/sample.odin",
+		},
+	)
+	expect_rule(
+		t,
+		{
+			rule = .Boundaries,
 			pass = "package example\nimport \"vendor:stb/image\"\n",
 			pass_path = "libs/odin/src/sample.odin",
 			fail = "package example\nimport \"vendor:sdl3\"\n",

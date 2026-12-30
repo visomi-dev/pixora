@@ -152,6 +152,13 @@ release_object :: proc(obj: ^Object) {
 
 @(private)
 object_redraw :: proc(obj: ^Object) {
+	object_redraw_ancestors(obj)
+
+	for user := obj.first_mask_user; user != nil; user = user.next_mask_user { object_redraw_ancestors(user) }
+}
+
+@(private)
+object_redraw_ancestors :: proc(obj: ^Object) {
 	for node := obj; node != nil; node = node.parent {
 		if node.redraw_pending != nil { node.redraw_pending^ = true }
 	}

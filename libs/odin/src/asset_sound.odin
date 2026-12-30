@@ -138,11 +138,13 @@ wav_chunks :: proc(bytes: []byte) -> (wav: Wav, ok: bool) {
 	for len(remaining) >= 8 {
 		kind := string(remaining[:4])
 		length := u64(wav_uint(remaining[4:8]))
-		padded := length + length % 2
+		available := u64(len(remaining) - 8)
 
-		if padded > u64(len(remaining) - 8) { return }
+		if length > available { return }
 
 		chunk := remaining[8:][:int(length)]
+		// Accept a missing pad at the RIFF boundary. Interior odd chunks still consume a pad.
+		padded := min(length + length % 2, available)
 
 		remaining = remaining[8 + int(padded):]
 

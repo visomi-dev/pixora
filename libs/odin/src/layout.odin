@@ -92,6 +92,7 @@ Layout_Node :: struct {
 	pending: Rect,
 	measure: Rect,
 	text: Text,
+	text_wrap_width: f32,
 }
 
 @(private)
@@ -235,7 +236,7 @@ layout_release :: proc(node: ^Layout_Node) {
 		layout_unlink_item(node)
 		object.layout_item = nil
 
-		if object.layout_offset != {} {
+		if object.layout_offset != {} || node.text_wrap_width > 0 {
 			object.layout_offset = {}
 			object_redraw(object)
 		}

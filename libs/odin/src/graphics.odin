@@ -116,9 +116,11 @@ round_rect :: proc(g: ^Graphics, x, y, width, height, radius: f32) {
 	begin_path(g, true)
 	centers := [?]Vec2{{x + width - r, y + r}, {x + width - r, y + height - r}, {x + r, y + height - r}, {x + r, y + r}}
 
+	segments := clamp(int(math.ceil(math.sqrt(r) * 2)), 4, 24)
+
 	for center, corner in centers {
-		for side in 0 ..= 6 {
-			angle := (f32(corner - 1) + f32(side) / 6) * math.PI / 2
+		for side in 0 ..= segments {
+			angle := (f32(corner - 1) + f32(side) / f32(segments)) * math.PI / 2
 			point := center + Vec2{math.cos(angle), math.sin(angle)} * r
 
 			if len(g.points) == g.paths[len(g.paths) - 1].start || length(point - g.points[len(g.points) - 1]) > 0.0001 {
@@ -241,9 +243,10 @@ ear_contains_vertex :: proc(polygon: []int, points: []Vec2, ear: [3]int, directi
 	ab, bc, ca := points[b] - points[a], points[c] - points[b], points[a] - points[c]
 
 	for p in polygon {
-		if p == a || p == b || p == c { continue }
-
 		point := points[p]
+
+		// A repeated corner does not obstruct the ear at the same position.
+		if point == points[a] || point == points[b] || point == points[c] { continue }
 
 		if direction * cross(ab, point - points[a]) >= 0 &&
 		   direction * cross(bc, point - points[b]) >= 0 &&

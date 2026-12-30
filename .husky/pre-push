@@ -17,10 +17,23 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   fi
 
   # Keep Git's ref list on stdin available for subsequent ref updates.
-  if { command -v odin >/dev/null && command -v odinfmt >/dev/null; } ||
-    [ -n "$(git diff --name-only "$base" "$local_sha" -- '*.odin')" ]; then
+  if command -v odin >/dev/null && command -v odinfmt >/dev/null; then
     run_hook nx affected -t lint typecheck odin-check odin-lint --base="$base" --head="$local_sha" --nxBail </dev/null
-  else
-    run_hook nx affected -t lint typecheck --base="$base" --head="$local_sha" --nxBail </dev/null
+    continue
   fi
+
+  odin_files=$(git diff --name-only "$base" "$local_sha" -- '*.odin' '*.mjs' '*.vert' '*.frag' '*.glsl' \
+    '.github/actions/setup-odin/')
+  odin_projects=
+  if [ -n "$odin_files" ]; then
+    odin_projects=$(printf '%s\n' "$odin_files" | run_hook nx show projects --affected --withTarget odin-lint --stdin)
+  fi
+
+  echo 'Skipping Odin checks because odin or odinfmt is missing.' >&2
+  if [ -n "$odin_projects" ]; then
+    echo "Install the pinned Odin compiler and formatter to check changed projects: $odin_projects" >&2
+    exit 1
+  fi
+
+  run_hook nx affected -t lint typecheck --base="$base" --head="$local_sha" --nxBail </dev/null
 done
