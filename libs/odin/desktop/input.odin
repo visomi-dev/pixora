@@ -14,13 +14,15 @@ Finger :: struct {
 Window_Input :: struct {
 	placement: px.Viewport_Placement,
 	size: [2]f64,
+	points_per_coord: f64,
 	fingers: [dynamic]Finger,
 	mouse: [2]f64,
 }
 
 @(private)
-window_input_size :: proc(input: ^Window_Input, width, height: i32, design: [2]f64) {
-	input.size = {f64(max(0, width)), f64(max(0, height))}
+window_input_size :: proc(input: ^Window_Input, size: [2]i32, scale: Window_Scale, design: [2]f64) {
+	input.points_per_coord = scale.points_per_coord
+	input.size = [2]f64{f64(max(0, size.x)), f64(max(0, size.y))} * scale.points_per_coord
 	input.placement = px.viewport_placement(input.size, design)
 }
 
@@ -28,14 +30,22 @@ window_input_size :: proc(input: ^Window_Input, width, height: i32, design: [2]f
 window_input_event :: proc(host: ^Host($D, $Payload), event: ^sdl.Event) {
 	#partial switch event.type {
 	case .WINDOW_RESIZED:
-		window_input_size(&host.input, event.window.data1, event.window.data2, host.app.viewport.design)
+		size := [2]i32{event.window.data1, event.window.data2}
+
+		window_input_size(&host.input, size, read_window_scale(host.window), host.app.viewport.design)
+	case .WINDOW_DISPLAY_SCALE_CHANGED:
+		size: [2]i32
+
+		if sdl.GetWindowSize(host.window, &size.x, &size.y) {
+			window_input_size(&host.input, size, read_window_scale(host.window), host.app.viewport.design)
+		}
 	case .WINDOW_FOCUS_LOST, .WINDOW_HIDDEN, .WINDOW_MINIMIZED:
 		clear(&host.input.fingers)
 		px.app_queue_input(host.app, px.Input_Reset{})
 	case .KEY_DOWN, .KEY_UP:
 		px.app_queue_input(host.app, window_key(event.key))
 	case .MOUSE_WHEEL:
-		if sample, ok := window_wheel(host.input.placement, event.wheel); ok { px.app_queue_input(host.app, sample) }
+		if sample, ok := window_wheel(&host.input, event.wheel); ok { px.app_queue_input(host.app, sample) }
 	case .SENSOR_UPDATE:
 		if host.app.input.motion.active {
 			if sample, ok := sensor_sample(&host.sensors, event.sensor); ok { px.app_queue_input(host.app, sample) }
@@ -99,7 +109,10 @@ window_pen :: proc(
 	px.Pointer_Event,
 	bool,
 ) {
-	return px.pointer_in_placement(input.placement, {phase, -i32(id), pos, .Pen, f64(ns) / 1e6, false})
+	return px.pointer_in_placement(
+		input.placement,
+		{phase, -i32(id), pos * input.points_per_coord, .Pen, f64(ns) / 1e6, false},
+	)
 }
 
 @(private)
@@ -125,7 +138,7 @@ window_mouse :: proc(input: ^Window_Input, event: ^sdl.Event) -> (px.Pointer_Eve
 
 	return px.pointer_in_placement(
 		input.placement,
-		{phase, 0, input.mouse, .Mouse, f64(event.common.timestamp) / 1e6, false},
+		{phase, 0, input.mouse * input.points_per_coord, .Mouse, f64(event.common.timestamp) / 1e6, false},
 	)
 }
 
@@ -200,13 +213,13 @@ find_finger :: proc(fingers: []Finger, finger: Finger) -> (slot, available: int)
 }
 
 @(private)
-window_wheel :: proc(placement: px.Viewport_Placement, event: sdl.MouseWheelEvent) -> (px.Wheel_Event, bool) {
-	// SDL has applied the user's scroll direction. Convert its axes to UI wheel deltas.
+window_wheel :: proc(input: ^Window_Input, event: sdl.MouseWheelEvent) -> (px.Wheel_Event, bool) {
+	// SDL has applied the user's scroll direction. One wheel unit scrolls 40 logical points.
 	sample := px.Wheel_Event {
-		position = {f64(event.mouse_x), f64(event.mouse_y)},
+		position = [2]f64{f64(event.mouse_x), f64(event.mouse_y)} * input.points_per_coord,
 		delta = [2]f64{f64(event.x), f64(event.y)} * -40,
 		control = sdl.GetModState() & sdl.KMOD_CTRL != {},
 	}
 
-	return px.wheel_in_placement(placement, sample)
+	return px.wheel_in_placement(input.placement, sample)
 }

@@ -26,3 +26,7 @@ The Linux smoke target checks startup, a menu pixel, and a clean shutdown. The P
 pnpm nx run native-workbench:odin-smoke-linux
 pnpm nx run native-workbench-e2e:e2e
 ```
+
+## Windows
+
+On Windows x64 with the pinned Odin SDK and MSVC, run `pnpm nx run native-workbench:odin-build-windows` from Git Bash to package the app in `dist/apps/native/workbench-windows/`. The CI artifact `pixora-odin-windows` contains the app when selected and the smoke test uses software OpenGL and dummy audio, so hardware GPUs, speakers, and real display scaling need manual verification.

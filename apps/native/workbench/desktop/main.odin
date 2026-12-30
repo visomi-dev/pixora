@@ -10,7 +10,10 @@ import bench "../src"
 main :: proc() {
 	host: Workbench_Host
 
-	if !bench.init(&host.workbench, desktop.sound_output(&host.audio)) { os.exit(1) }
+	if !bench.init(&host.workbench, desktop.sound_output(&host.audio)) {
+		desktop.report_error("Could not initialize Pixora Workbench")
+		os.exit(1)
+	}
 
 	options := desktop.Options {
 		title = "Pixora Workbench",

@@ -1,6 +1,6 @@
 # Lantern Harbor in Odin
 
-This experimental port includes the start menu, instructions, three-wave patrol, pause menu, and game-over and victory debriefs. It uses Pixora's Odin drawing layer and runs in a browser with WebGL 2 or in a native Linux window. The best score starts at zero and lasts while the game is open.
+This experimental port includes the start menu, instructions, three-wave patrol, pause menu, and game-over and victory debriefs. It uses Pixora's Odin drawing layer and runs in a browser with WebGL 2 or in a native Linux or Windows window. The best score starts at zero and lasts while the game is open.
 
 Build from the workspace root with Odin `dev-2026-12a` on your path.
 
@@ -10,7 +10,7 @@ Build from the workspace root with Odin `dev-2026-12a` on your path.
 NX_DAEMON=false pnpm nx run-many -t odin-check odin-lint odin-test odin-build odin-build-linux
 ```
 
-This runs compiler checks, formatting and lint, and headless AddressSanitizer tests for the Odin projects, plus the two app builds. The app's `odin-test` target exercises the simulation and the Linux input mappings, including touch IDs, resize fitting, and keyboard shortcuts. Put `odinfmt` from OLS `dev-2026-12` on your path for `odin-lint`. Both app builds depend on `odin-check`, which checks native simulation, WebAssembly, and the Linux and Windows desktop packages. The required CI Odin job runs formatting, lint, tests, and the WebAssembly build for selected projects, plus the Linux smoke test when Nx selects this app.
+This runs compiler checks, formatting and lint, and headless AddressSanitizer tests for the Odin projects, plus the browser and Linux builds. The app's `odin-test` target exercises the simulation and the Linux input mappings, including touch IDs, resize fitting, and keyboard shortcuts. Put `odinfmt` from OLS `dev-2026-12` on your path for `odin-lint`. The browser and Linux builds depend on `odin-check`, which checks native simulation, WebAssembly, and the Linux and Windows desktop packages. The required CI Odin job runs formatting, lint, tests, and the WebAssembly build for selected projects, plus the Linux smoke test when Nx selects this app.
 
 The app store holds the current screen and best score. Scene builders receive their scopes, assets, and state as parameters. The play scene keeps positions in plain values and reads them during frame assembly. The HUD, buttons, and tweens use signals.
 
@@ -64,3 +64,7 @@ NX_DAEMON=false pnpm nx run native-lantern-harbor:odin-smoke-linux
 - On game over, press Enter to retry or Esc to go back to the menu. On victory, press Enter or Esc to go back to the menu, or select Play again.
 
 The port uses embedded Inter 400 for body text and Inter 700 for the bold FIRE label.
+
+## Windows
+
+On Windows x64 with the pinned Odin SDK and MSVC, run `pnpm nx run native-lantern-harbor:odin-build-windows` from Git Bash to package the app in `dist/apps/native/lantern-harbor-windows/`. The CI artifact `pixora-odin-windows` contains the app when selected and the smoke test uses software OpenGL and dummy audio, so hardware GPUs, speakers, and real display scaling need manual verification.

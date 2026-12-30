@@ -3,8 +3,6 @@ package desktop
 import "core:testing"
 import sdl "vendor:sdl3"
 
-import px "pixora:src"
-
 @(test)
 window_events_invalidate_idle_drawables :: proc(t: ^testing.T) {
 	testing.expect(t, needs_redraw(.WINDOW_EXPOSED))
@@ -16,10 +14,9 @@ window_events_invalidate_idle_drawables :: proc(t: ^testing.T) {
 
 @(test)
 wheel_keeps_sdl_natural_scroll_direction :: proc(t: ^testing.T) {
-	placement := px.Viewport_Placement {
-		size = {100, 100},
-		scale = 1,
-	}
+	input: Window_Input
+
+	window_input_size(&input, {100, 100}, window_scale(1, 1), {100, 100})
 	event := sdl.MouseWheelEvent {
 		x = 0.5,
 		y = -1,
@@ -29,9 +26,46 @@ wheel_keeps_sdl_natural_scroll_direction :: proc(t: ^testing.T) {
 
 	for direction in ([?]sdl.MouseWheelDirection{.NORMAL, .FLIPPED}) {
 		event.direction = direction
-		wheel, ok := window_wheel(placement, event)
+		wheel, ok := window_wheel(&input, event)
 
 		testing.expect(t, ok)
 		testing.expect_value(t, wheel.delta, [2]f64{-20, 40})
 	}
+}
+
+@(test)
+window_scale_maps_logical_geometry_and_backing_density :: proc(t: ^testing.T) {
+	cases := [?]struct {
+		density, display: f32,
+		coords: [2]i32,
+		pixel_ratio: f32,
+	} {
+		{1, 1, {400, 300}, 1},
+		{1, 1.5, {600, 450}, 1.5},
+		{1, 2, {800, 600}, 2},
+		{1.5, 1.5, {400, 300}, 1.5},
+		{2, 2, {400, 300}, 2},
+		{2, 0, {400, 300}, 2},
+		{0, 0, {400, 300}, 1},
+	}
+
+	for sample in cases {
+		scale := window_scale(sample.density, sample.display)
+		logical := [2]i32{400, 300}
+
+		testing.expect_value(t, initial_size(logical, {1024, 768}, scale), sample.coords)
+		testing.expect_value(t, scale.pixel_ratio, sample.pixel_ratio)
+		testing.expect_value(t, rounded_size(([2]f64)(sample.coords) * scale.points_per_coord), logical)
+
+		safe := logical_bounds({0, sample.coords.y / 10, sample.coords.x, sample.coords.y * 9 / 10}, scale)
+
+		testing.expect_value(t, safe.origin, {0, 30})
+		testing.expect_value(t, safe.size, {400, 270})
+	}
+}
+
+@(test)
+initial_size_fits_within_usable_display_bounds :: proc(t: ^testing.T) {
+	testing.expect_value(t, initial_size({420, 740}, {1000, 740}, window_scale(1, 2)), {420, 740})
+	testing.expect_value(t, initial_size({640, 480}, {960, 1000}, window_scale(1, 2)), {960, 720})
 }

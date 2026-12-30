@@ -49,6 +49,16 @@
       },
       "inputs": ["default", "^default"]
     },
+    "odin-build-windows": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "outputs": ["{workspaceRoot}/dist/apps/native/lantern-harbor-windows"],
+      "options": {
+        "cwd": "apps/native/lantern-harbor",
+        "command": "sh ../../../libs/odin/app.sh build-windows lantern-harbor"
+      },
+      "inputs": ["default", "^default"]
+    },
     "odin-smoke-linux": {
       "executor": "nx:run-commands",
       "cache": false,

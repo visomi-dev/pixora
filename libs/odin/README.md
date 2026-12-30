@@ -96,6 +96,8 @@ main :: proc() {
 }
 ```
 
+On Windows x64, use the pinned Odin SDK and MSVC with the apps’ `odin-build-windows` targets. CI uploads the selected apps in `pixora-odin-windows` and checks menu rendering, resizing, and shutdown using software OpenGL and dummy audio, so hardware GPUs, speakers, and real display scaling need manual verification.
+
 Build the [desktop example](examples/desktop/main.odin) from the workspace root with the pinned SDK and SDL3 available.
 
 ```sh
