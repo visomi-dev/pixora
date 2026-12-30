@@ -23,9 +23,11 @@ Game :: struct($D: typeid) {
 
 @(private)
 Android_Lifecycle :: struct {
-	renderer: ^Renderer,
-	odin_context: runtime.Context,
+	surface: rawptr,
 	backgrounded, suspended, resumed: bool,
+	reset_input, rebuild_renderer, context_lost, swap_failed: bool,
+	hidden: Maybe(bool),
+	gl_error: u32,
 }
 
 @(private)
@@ -87,7 +89,7 @@ run :: proc(app: ^px.App($Payload), options: Options, data: ^$D, game: Game(D) =
 
 	defer { if game.stop != nil { game.stop(data) } }
 
-	defer { if host.renderer.program != 0 { renderer_destroy(&host.renderer) } }
+	defer close_renderer(&host)
 	defer delete(host.input.fingers)
 
 	host.pointer_cursor = sdl.CreateSystemCursor(.POINTER)
@@ -103,6 +105,19 @@ run :: proc(app: ^px.App($Payload), options: Options, data: ^$D, game: Game(D) =
 	if error := desktop_loop(&host); error != "" { return fail(error) }
 
 	return true
+}
+
+@(private)
+close_renderer :: proc(host: ^Host($D, $Payload)) {
+	if host.renderer.program == 0 { return }
+
+	when ODIN_PLATFORM_SUBTARGET == .Android {
+		current := !host.android.rebuild_renderer && android_current_context() == host.gl_context
+
+		renderer_destroy(&host.renderer, current)
+	} else {
+		renderer_destroy(&host.renderer)
+	}
 }
 
 @(private)
@@ -212,11 +227,6 @@ desktop_loop :: proc(host: ^Host($D, $Payload)) -> string {
 	host.last_frame = sdl.GetTicksNS()
 
 	when ODIN_PLATFORM_SUBTARGET == .Android {
-		host.android = {
-			renderer = &host.renderer,
-			odin_context = context,
-		}
-
 		if !sdl.AddEventWatch(android_lifecycle, &host.android) {
 			return sdl_message("Could not watch for Android lifecycle changes")
 		}
@@ -268,6 +278,18 @@ run_frame :: proc(host: ^Host($D, $Payload), redraw := false) {
 	host.drawing = true
 	defer { host.drawing = false }
 
+	when ODIN_PLATFORM_SUBTARGET == .Android {
+		if !android_prepare_frame(host) {
+			android_note_hidden(&host.android, true)
+			host.submitted = false
+			host.last_frame = sdl.GetTicksNS()
+
+			return
+		}
+
+		android_resume_frame(host)
+	}
+
 	now := sdl.GetTicksNS()
 	delta_ms := f64(now - host.last_frame) / 1e6
 
@@ -288,9 +310,9 @@ pump_events :: proc(host: ^Host($D, $Payload)) -> bool {
 		when ODIN_PLATFORM_SUBTARGET == .Android {
 			suspended := host.android.suspended || host.android.resumed
 
-			if !android_sync(host) { return false }
+			android_sync(host)
 
-			if suspended || host.android.backgrounded { continue }
+			if suspended || host.android.backgrounded || host.android.reset_input { continue }
 
 			if android_back_exits(host, &event) { return false }
 		}
@@ -301,7 +323,7 @@ pump_events :: proc(host: ^Host($D, $Payload)) -> bool {
 	}
 
 	when ODIN_PLATFORM_SUBTARGET == .Android {
-		if !android_sync(host) { return false }
+		android_sync(host)
 	}
 
 	return host.frame_error == ""
@@ -343,10 +365,19 @@ sample_surface :: proc(host: ^Host($D, $Payload), ms, time: f64) {
 
 	if host.pixels != pixels { px.request_render(host.app) }
 
+	hidden := window_hidden(sdl.GetWindowFlags(window), pixels)
+
+	when ODIN_PLATFORM_SUBTARGET == .Android {
+		hidden = hidden || min(host.input.size.x, host.input.size.y) <= 0
+		android_note_hidden(&host.android, hidden)
+
+		if host.pixels != pixels || host.window_size != logical {
+			sdl.Log("Pixora surface pixels=%dx%d points=%dx%d", pixels.x, pixels.y, logical.x, logical.y)
+		}
+	}
+
 	host.window_size, host.pixels = logical, pixels
 	host.submitted = false
-	flags := sdl.GetWindowFlags(window)
-	hidden := .HIDDEN in flags || .MINIMIZED in flags || pixels.x <= 0 || pixels.y <= 0
 	measurement := px.Viewport_Measurement {
 		size = host.input.size,
 		pixel_ratio = scale.pixel_ratio,
@@ -364,6 +395,16 @@ sample_surface :: proc(host: ^Host($D, $Payload), ms, time: f64) {
 }
 
 @(private)
+window_hidden :: proc(flags: sdl.WindowFlags, pixels: [2]i32) -> bool {
+	return .HIDDEN in flags || .MINIMIZED in flags || pixels.x <= 0 || pixels.y <= 0
+}
+
+@(private)
+drawable_matches :: proc(expected, current: sdl.GLContext, surface, draw_surface: rawptr) -> bool {
+	return expected != nil && surface != nil && expected == current && surface == draw_surface
+}
+
+@(private)
 pace_frame :: proc(start: u64) {
 	// Skipped swaps and drivers without vsync both need host pacing.
 	elapsed := sdl.GetTicksNS() - start
@@ -376,9 +417,16 @@ present_frame :: proc(host: ^Host($D, $Payload), render: px.App_Render) -> bool 
 	viewport := window_pixel_viewport(&host.input, render.placement, host.pixels)
 
 	renderer_draw(&host.renderer, render, viewport)
-	host.submitted = true
 
-	if !sdl.GL_SwapWindow(host.window) {
+	when ODIN_PLATFORM_SUBTARGET == .Android {
+		host.submitted = android_swap(host)
+
+		return host.submitted
+	}
+
+	host.submitted = sdl.GL_SwapWindow(host.window)
+
+	if !host.submitted {
 		host.frame_error = sdl_message("Could not present the frame")
 
 		return false

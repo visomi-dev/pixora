@@ -32,12 +32,15 @@ Render_Effects :: struct {
 }
 
 @(private)
-destroy_effects :: proc(e: ^Render_Effects) {
-	for &surface in e.surfaces { destroy_surface(&surface) }
-	delete(e.surfaces)
-	destroy_surface(&e.scratch)
+destroy_effects :: proc(e: ^Render_Effects, context_current: bool) {
+	if context_current {
+		for &surface in e.surfaces { destroy_surface(&surface) }
+		destroy_surface(&e.scratch)
 
-	if e.program != 0 { gl.DeleteProgram(e.program) }
+		if e.program != 0 { gl.DeleteProgram(e.program) }
+	}
+
+	delete(e.surfaces)
 }
 
 @(private)

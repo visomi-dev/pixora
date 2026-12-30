@@ -2,6 +2,8 @@
 package desktop
 
 import "base:runtime"
+import gl "vendor:OpenGL"
+import "vendor:egl"
 import sdl "vendor:sdl3"
 
 import px "pixora:src"
@@ -22,14 +24,7 @@ android_lifecycle :: proc "c" (data: rawptr, event: ^sdl.Event) -> bool {
 	// SDL delivers these events on the thread pumping the Android lifecycle queue.
 	#partial switch event.type {
 	case .WILL_ENTER_BACKGROUND:
-		context = state.odin_context
 		state.backgrounded, state.suspended = true, true
-
-		// Release resources while SDL still has the context bound.
-		if state.renderer.program != 0 {
-			renderer_destroy(state.renderer)
-			state.renderer^ = {}
-		}
 	case .DID_ENTER_FOREGROUND:
 		if state.backgrounded {
 			state.backgrounded, state.resumed = false, true
@@ -40,51 +35,169 @@ android_lifecycle :: proc "c" (data: rawptr, event: ^sdl.Event) -> bool {
 }
 
 @(private)
-android_sync :: proc(host: ^Host($D, $Payload)) -> bool {
+android_sync :: proc(host: ^Host($D, $Payload)) {
 	state := &host.android
 
 	if state.suspended {
 		state.suspended = false
+		state.reset_input = true
 		clear(&host.input.fingers)
-		px.app_run(host.app, {0, true}, host, present_frame)
+		android_note_hidden(state, true)
 		sdl.Log("Pixora suspended")
 	}
 
-	if state.backgrounded || !state.resumed { return true }
+	if state.backgrounded || !state.resumed { return }
 
 	state.resumed = false
 	sdl.FilterEvents(android_keep_queued_event, nil)
+}
 
-	if !android_restore_renderer(host) {
-		host.frame_error = sdl_message("Could not restore the Android OpenGL renderer")
+@(private)
+android_resume_frame :: proc(host: ^Host($D, $Payload)) {
+	if !host.android.reset_input { return }
 
-		return false
-	}
+	// Scene changes and texture disposals during the hidden tick may use GL.
+	host.android.reset_input = false
+	px.app_run(host.app, {0, true}, host, present_frame)
 
 	host.last_frame = sdl.GetTicksNS()
 	px.request_render(host.app)
 	sdl.Log("Pixora resumed")
+}
+
+@(private)
+android_prepare_frame :: proc(host: ^Host($D, $Payload)) -> bool {
+	state := &host.android
+
+	if state.backgrounded { return false }
+
+	current := sdl.GL_GetCurrentContext()
+
+	if current != nil && current != host.gl_context { android_adopt_context(host, current) }
+
+	surface := android_surface(host.window)
+
+	if surface == nil { return false }
+
+	rebind := state.swap_failed || !android_drawable_current(current, surface)
+
+	if rebind {
+		if !android_rebind(host) || state.backgrounded { return false }
+
+		surface = android_surface(host.window)
+
+		if !android_drawable_current(host.gl_context, surface) { return false }
+	}
+
+	surface_changed := state.surface != surface
+
+	if surface_changed {
+		state.surface = surface
+		sdl.Log("Pixora EGL surface changed")
+	}
+
+	if rebind || surface_changed || state.reset_input {
+		host.vsync = sdl.GL_SetSwapInterval(1)
+		px.request_render(host.app)
+	}
+
+	return !state.rebuild_renderer || android_rebuild_renderer(host)
+}
+
+@(private)
+android_surface :: proc(window: ^sdl.Window) -> rawptr {
+	properties := sdl.GetWindowProperties(window)
+
+	// SDL clears the native window property on destruction before replacing the EGL surface.
+	if sdl.GetPointerProperty(properties, sdl.PROP_WINDOW_ANDROID_WINDOW_POINTER, nil) == nil { return nil }
+
+	return sdl.GetPointerProperty(properties, sdl.PROP_WINDOW_ANDROID_SURFACE_POINTER, nil)
+}
+
+@(private)
+android_current_context :: proc() -> sdl.GLContext {
+	return cast(sdl.GLContext)egl.GetCurrentContext()
+}
+
+@(private)
+android_drawable_current :: proc(gl_context: sdl.GLContext, surface: rawptr) -> bool {
+	return drawable_matches(gl_context, android_current_context(), surface, rawptr(egl.GetCurrentSurface(egl.DRAW)))
+}
+
+@(private)
+android_rebind :: proc(host: ^Host($D, $Payload)) -> bool {
+	// SDL shortcuts a repeated window/context pair even if Android replaced its EGL surface.
+	if !sdl.GL_MakeCurrent(nil, nil) { return false }
+
+	if !host.android.context_lost && sdl.GL_MakeCurrent(host.window, host.gl_context) { return true }
+
+	gl_context := sdl.GL_CreateContext(host.window)
+
+	if gl_context == nil { return false }
+
+	// SDL can report success with no drawable while Android is replacing the surface.
+	if !android_drawable_current(gl_context, android_surface(host.window)) {
+		_ = sdl.GL_DestroyContext(gl_context)
+
+		return false
+	}
+
+	android_adopt_context(host, gl_context)
 
 	return true
 }
 
 @(private)
-android_restore_renderer :: proc(host: ^Host($D, $Payload)) -> bool {
-	// SDL binds the old context again or creates a replacement before DID_ENTER_FOREGROUND.
-	current := sdl.GL_GetCurrentContext()
+android_adopt_context :: proc(host: ^Host($D, $Payload), current: sdl.GLContext) {
+	_ = sdl.GL_DestroyContext(host.gl_context)
+	host.gl_context = current
+	host.android.rebuild_renderer, host.android.context_lost = true, false
+}
 
-	if current == nil { current = sdl.GL_CreateContext(host.window) }
+@(private)
+android_rebuild_renderer :: proc(host: ^Host($D, $Payload)) -> bool {
+	// A replacement context owns different GL names. Release only CPU bookkeeping.
+	renderer_destroy(&host.renderer, false)
+	host.android.rebuild_renderer = false
+	sdl.Log("Pixora EGL context recreated")
 
-	if current == nil { return false }
+	if !renderer_init(&host.renderer, sdl.gl_set_proc_address, true) {
+		host.frame_error = "Could not restore the Android OpenGL renderer"
 
-	if current != host.gl_context {
-		_ = sdl.GL_DestroyContext(host.gl_context)
-		host.gl_context = current
+		return false
 	}
 
-	host.vsync = sdl.GL_SetSwapInterval(1)
+	px.request_render(host.app)
 
-	return renderer_init(&host.renderer, sdl.gl_set_proc_address, true)
+	return true
+}
+
+@(private)
+android_note_hidden :: proc(state: ^Android_Lifecycle, hidden: bool) {
+	if last, sampled := state.hidden.?; sampled && last == hidden { return }
+
+	state.hidden = hidden
+	sdl.Log("Pixora surface hidden=%d", i32(hidden))
+}
+
+@(private)
+android_swap :: proc(host: ^Host($D, $Payload)) -> bool {
+	state := &host.android
+	error := gl.GetError()
+
+	if error != gl.NO_ERROR && error != state.gl_error { sdl.Log("Pixora GL error 0x%04x", error) }
+
+	state.gl_error = error
+	state.context_lost = error == gl.CONTEXT_LOST
+	swapped := !state.context_lost && sdl.GL_SwapWindow(host.window)
+
+	if !swapped && !state.swap_failed { sdl.Log("Pixora swap failed") }
+
+	if swapped && state.swap_failed { sdl.Log("Pixora swap recovered") }
+
+	state.swap_failed = !swapped
+
+	return swapped
 }
 
 @(private)

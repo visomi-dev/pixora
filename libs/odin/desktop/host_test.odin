@@ -13,6 +13,27 @@ window_events_invalidate_idle_drawables :: proc(t: ^testing.T) {
 }
 
 @(test)
+drawable_requires_the_current_context_and_window_surface :: proc(t: ^testing.T) {
+	gl_context := sdl.GLContext(rawptr(uintptr(1)))
+	surface := rawptr(uintptr(2))
+	old_surface := rawptr(uintptr(3))
+
+	testing.expect(t, drawable_matches(gl_context, gl_context, surface, surface))
+	testing.expect(t, !drawable_matches(gl_context, gl_context, surface, old_surface))
+	testing.expect(t, !drawable_matches(gl_context, nil, surface, surface))
+	testing.expect(t, !drawable_matches(nil, nil, surface, surface))
+	testing.expect(t, !drawable_matches(gl_context, gl_context, nil, nil))
+}
+
+@(test)
+hidden_window_or_empty_backing_skips_drawing :: proc(t: ^testing.T) {
+	testing.expect(t, !window_hidden({}, {400, 300}))
+	testing.expect(t, window_hidden({.HIDDEN}, {400, 300}))
+	testing.expect(t, window_hidden({.MINIMIZED}, {400, 300}))
+	testing.expect(t, window_hidden({}, {0, 300}))
+}
+
+@(test)
 wheel_keeps_sdl_natural_scroll_direction :: proc(t: ^testing.T) {
 	input: Window_Input
 
